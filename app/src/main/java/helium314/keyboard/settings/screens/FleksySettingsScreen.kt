@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -24,11 +26,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +42,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -140,8 +148,22 @@ fun FleksySettingsScreen(
         mutableStateOf(prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) ?: KeyboardTheme.THEME_FLEKSY_JET_BLACK)
     }
 
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var previewText by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
+
     fun reloadKeyboard() {
-        runCatching { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        runCatching {
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            KeyboardSwitcher.getInstance().updateKeyboardTheme(ctx)
+        }
     }
 
     SearchSettingsScreen(
@@ -152,11 +174,41 @@ fun FleksySettingsScreen(
         Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .imePadding()
             ) {
+                // Pinned live-test bar so the real keyboard stays open below while customizing
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = previewText,
+                        onValueChange = { previewText = it },
+                        placeholder = { Text("Live keyboard preview...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                    )
+                    if (previewText.isNotEmpty()) {
+                        TextButton(onClick = { previewText = "" }) {
+                            Text("Clear")
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 FleksySectionCard(title = "Gestures") {
                     Preference(
                         name = "Gesture tutorial",
@@ -438,6 +490,7 @@ fun FleksySettingsScreen(
                     ) { NextScreenIcon() }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }

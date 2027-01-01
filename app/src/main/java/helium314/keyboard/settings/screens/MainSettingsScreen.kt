@@ -1,45 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
-import androidx.core.net.toUri
-import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.common.Links
-import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils.displayName
 import helium314.keyboard.latin.utils.SubtypeSettings
-import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.settings.NextScreenIcon
 import helium314.keyboard.settings.SearchSettingsScreen
-import helium314.keyboard.settings.updates.AppUpdatesManager
+import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
@@ -63,80 +54,49 @@ fun MainSettingsScreen(
     onClickAIIntegration: () -> Unit,
     onClickBack: () -> Unit,
 ) {
+    val enabledSubtypes = remember { SubtypeSettings.getEnabledSubtypes(true) }
+    val enabledSubtypesDescription = remember(enabledSubtypes) {
+        enabledSubtypes.joinToString(", ") { it.displayName() }
+    }
+    var testText by remember { mutableStateOf("") }
+
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.ime_settings),
+        title = "FlexyType",
         settings = emptyList(),
     ) {
-        val enabledSubtypes = remember { SubtypeSettings.getEnabledSubtypes(true) }
-        val enabledSubtypesDescription = remember(enabledSubtypes) {
-            enabledSubtypes.joinToString(", ") { it.displayName() }
-        }
-        val ctx = LocalContext.current
-        val prefs = ctx.prefs()
-        LaunchedEffect(Unit) {
-            AppUpdatesManager.checkUpdatesIfNeeded(ctx)
-        }
-        val updateTrigger by AppUpdatesManager.updateState.collectAsState()
-        val hasAnyUpdate = remember(updateTrigger) { AppUpdatesManager.hasAnyUpdate(ctx) }
-        val hasPluginUpdate = remember(updateTrigger) { AppUpdatesManager.hasAnyPluginUpdate(ctx) }
-
         Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
                     .padding(innerPadding)
+                    .imePadding()
                     .padding(vertical = 8.dp)
             ) {
-                // Group 0: FlexyType core
-                Card(
+                OutlinedTextField(
+                    value = testText,
+                    onValueChange = { testText = it },
+                    placeholder = { Text("Tap to test keyboard...") },
+                    singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column {
-                        Preference(
-                            name = "Fleksy",
-                            description = "Gestures, invisible mode, themes & size",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyMode) },
-                            icon = R.drawable.ic_settings_gesture
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = "Tutorial",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyTutorial) },
-                            icon = R.drawable.ic_settings_about
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = "Hotkeys",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PhraseBank) },
-                            icon = R.drawable.ic_edit
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = "Shortcuts",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.TextExpander) },
-                            icon = R.drawable.ic_settings_correction
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = "Personal dictionary",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PersonalDictionaries) },
-                            icon = R.drawable.ic_settings_languages
-                        ) { NextScreenIcon() }
-                    }
-                }
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                )
 
-                // Group 1: Languages, Voice, AI & Appearance
+                // Core Fleksy
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
                     Column {
+                        Preference(
+                            name = "Customize",
+                            description = "Live preview · Themes, invisible, size & gestures",
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.FleksyMode) },
+                            icon = R.drawable.ic_settings_appearance
+                        ) { NextScreenIcon() }
                         Preference(
                             name = stringResource(R.string.language_and_layouts_title),
                             description = enabledSubtypesDescription,
@@ -144,8 +104,39 @@ fun MainSettingsScreen(
                             icon = R.drawable.ic_settings_languages
                         ) { NextScreenIcon() }
                         Preference(
+                            name = "Personal dictionary",
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.PersonalDictionaries) },
+                            icon = R.drawable.ic_settings_languages
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Hotkeys",
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.PhraseBank) },
+                            icon = R.drawable.ic_edit
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Shortcuts",
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.TextExpander) },
+                            icon = R.drawable.ic_settings_correction
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Tutorial",
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.FleksyTutorial) },
+                            icon = R.drawable.ic_settings_gesture
+                        ) { NextScreenIcon() }
+                    }
+                }
+
+                // Extras (Whisper Offline, AI Proofread, Learning)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Column {
+                        Preference(
                             name = "Voice (Whisper Offline)",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.OfflineVoice) },
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.OfflineVoice) },
                             icon = R.drawable.sym_keyboard_voice_rounded
                         ) { NextScreenIcon() }
                         Preference(
@@ -155,84 +146,8 @@ fun MainSettingsScreen(
                         ) { NextScreenIcon() }
                         Preference(
                             name = "Learning",
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.LearningLog) },
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.LearningLog) },
                             icon = R.drawable.ic_edit
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_preferences),
-                            onClick = onClickPreferences,
-                            icon = R.drawable.ic_settings_preferences
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_appearance),
-                            onClick = onClickAppearance,
-                            icon = R.drawable.ic_settings_appearance
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_toolbar),
-                            onClick = onClickToolbar,
-                            icon = R.drawable.ic_settings_toolbar
-                        ) { NextScreenIcon() }
-                    }
-                }
-
-                // Group 2: Typing (Gesture, Correction, Dictionaries)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column {
-                        Preference(
-                            name = stringResource(R.string.settings_screen_gesture),
-                            onClick = onClickGestureTyping,
-                            icon = R.drawable.ic_settings_gesture
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_correction),
-                            onClick = onClickTextCorrection,
-                            icon = R.drawable.ic_settings_correction
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_suggestions),
-                            onClick = onClickSuggestions,
-                            icon = R.drawable.ic_settings_suggestions
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.text_expander_title),
-                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.TextExpander) },
-                            icon = R.drawable.ic_edit
-                        ) { NextScreenIcon() }
-                    }
-                }
-
-                // Group 3: Other (Advanced, About)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column {
-                        Preference(
-                            name = stringResource(R.string.settings_screen_advanced),
-                            onClick = onClickAdvanced,
-                            icon = R.drawable.ic_settings_advanced
-                        ) { NextScreenIcon() }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_updates),
-                            onClick = onClickUpdates,
-                            icon = R.drawable.ic_settings_updates
-                        ) { NextScreenIcon(hasUpdateBadge = hasAnyUpdate) }
-                        Preference(
-                            name = stringResource(R.string.settings_screen_about),
-                            onClick = onClickAbout,
-                            icon = R.drawable.ic_settings_about
                         ) { NextScreenIcon() }
                     }
                 }

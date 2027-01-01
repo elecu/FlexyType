@@ -199,20 +199,9 @@ object AppUpdatesManager {
     }
 
     suspend fun checkUpdatesIfNeeded(context: Context) {
-        if (BuildConfig.FLAVOR != "standard") return
-        val prefs = context.prefs()
-        val isAutoCheckEnabled = prefs.getBoolean(PREF_AUTO_CHECK, true)
-        if (!isAutoCheckEnabled) return
-
-        val freqDays = prefs.getString(PREF_FREQUENCY, "7")?.toLongOrNull() ?: 7L
-        val lastCheck = prefs.getLong(PREF_LAST_CHECK, 0L)
-        val now = System.currentTimeMillis()
-        val intervalMs = freqDays * 24 * 60 * 60 * 1000L
-
-        if (now - lastCheck >= intervalMs) {
-            if (!NetworkUtils.isNetworkAvailable(context)) return
-            checkAllUpdates(context)
-        }
+        // Disabled for personal FlexyType fork so upstream LeanType releases do not trigger false update prompts.
+        context.prefs().edit { putBoolean(PREF_APP_UPDATE_AVAILABLE, false) }
+        return
     }
 
     suspend fun checkAllUpdates(context: Context): Pair<Boolean, List<PluginUpdateStatus>> {
