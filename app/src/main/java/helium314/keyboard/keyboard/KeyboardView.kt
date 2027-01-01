@@ -330,7 +330,7 @@ open class KeyboardView @JvmOverloads constructor(
         }
         val progress = 1f - (elapsed.toFloat() / FLEKSY_FLASH_DURATION_MS)
         val alpha = (progress * 115f).toInt().coerceIn(0, 255)
-        val baseColor = if (dir == KeyboardActionListener.FLEKSY_LEFT) Color.rgb(239, 68, 68) else mColors.get(ColorType.ACCENT)
+        val baseColor = if (dir == KeyboardActionListener.FLEKSY_LEFT) Color.rgb(239, 68, 68) else mColors.get(ColorType.ACTION_KEY_BACKGROUND)
         val startColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
         val w = width.toFloat()
         val h = height.toFloat()
@@ -369,7 +369,7 @@ open class KeyboardView @JvmOverloads constructor(
         if (invisibleMode == Settings.FLEKSY_INVISIBLE_FULL) {
             if (key.isPressed && !key.isSpacer) {
                 paint.style = Paint.Style.FILL
-                paint.color = mColors.get(ColorType.ACCENT)
+                paint.color = mColors.get(ColorType.ACTION_KEY_BACKGROUND)
                 paint.alpha = 70
                 val cx = key.drawWidth * 0.5f
                 val cy = key.height * 0.5f

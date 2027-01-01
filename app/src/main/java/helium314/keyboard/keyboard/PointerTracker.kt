@@ -812,7 +812,7 @@ class PointerTracker private constructor(
                     for (tracker in sTrackers) {
                         if (tracker.mKeySwipeAllowed) {
                             tracker.mFullSwipeStarted = true
-                            tracker.getTimerProxy().cancelKeyTimersOf(tracker)
+                            getTimerProxy().cancelKeyTimersOf(tracker)
                             tracker.mCurrentKey?.let { tracker.setReleasedKeyGraphics(it, false) }
                         }
                     }
