@@ -24,10 +24,10 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.previewDark
@@ -46,6 +46,8 @@ fun ThreeButtonAlertDialogContent(
     confirmButtonText: String? = stringResource(android.R.string.ok),
     cancelButtonText: String? = null,
     neutralButtonText: String? = null,
+    confirmButtonColor: Color = Color.Unspecified, // for destructive actions
+    dismissOnConfirm: Boolean = true, // false when confirming opens something inside this dialog
 ) {
     PreferenceDialogContent(
         onDismissRequest = onDismissRequest,
@@ -70,9 +72,9 @@ fun ThreeButtonAlertDialogContent(
                         if (confirmButtonText != null)
                             TextButton(
                                 enabled = checkOk(),
-                                onClick = { onConfirmed(); onDismissRequest() },
+                                onClick = { onConfirmed(); if (dismissOnConfirm) onDismissRequest() },
                             ) {
-                                Text(confirmButtonText, maxLines = 1, softWrap = false)
+                                Text(confirmButtonText, color = confirmButtonColor, maxLines = 1, softWrap = false)
                             }
                     }
                 } else {
@@ -95,9 +97,9 @@ fun ThreeButtonAlertDialogContent(
                             if (confirmButtonText != null)
                                 TextButton(
                                     enabled = checkOk(),
-                                    onClick = { onConfirmed(); onDismissRequest() },
+                                    onClick = { onConfirmed(); if (dismissOnConfirm) onDismissRequest() },
                                 ) {
-                                    Text(confirmButtonText, maxLines = 1, softWrap = false)
+                                    Text(confirmButtonText, color = confirmButtonColor, maxLines = 1, softWrap = false)
                                 }
                         }
                     }
@@ -121,10 +123,12 @@ fun ThreeButtonAlertDialog(
     confirmButtonText: String? = stringResource(android.R.string.ok),
     cancelButtonText: String? = null,
     neutralButtonText: String? = null,
+    confirmButtonColor: Color = Color.Unspecified, // for destructive actions
+    dismissOnConfirm: Boolean = true, // false when confirming opens something inside this dialog
     reducePadding: Boolean = false,
     properties: DialogProperties = DialogProperties()
 ) {
-    Dialog(
+    DialogWindow(
         onDismissRequest = onDismissRequest,
         properties = properties
     ) {
@@ -140,7 +144,9 @@ fun ThreeButtonAlertDialog(
             checkOk = checkOk,
             confirmButtonText = confirmButtonText,
             cancelButtonText = cancelButtonText,
-            neutralButtonText = neutralButtonText
+            neutralButtonText = neutralButtonText,
+            confirmButtonColor = confirmButtonColor,
+            dismissOnConfirm = dismissOnConfirm
         )
     }
 }

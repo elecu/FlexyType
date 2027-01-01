@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">"查找联系人姓名"</string>
     <string name="vibrate_on_keypress">"按键振动"</string>
     <string name="sound_on_keypress">"按键音效"</string>
     <string name="popup_on_keypress">按键弹出字符</string>
     <string name="settings_screen_preferences">首选项</string>
-    <string name="settings_screen_gesture">"滑行输入"</string>
     <string name="settings_screen_correction">文本更正</string>
     <string name="settings_screen_advanced">"高级"</string>
     <string name="settings_screen_theme">主题</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">"语言切换键"</string>
     <string name="abbreviation_unit_milliseconds">%s 毫秒</string>
     <string name="settings_system_default">"系统默认值"</string>
-    <string name="use_contacts_dict_summary">使用联系人中的姓名提供建议和更正</string>
     <string name="use_personalized_dicts">"个性化建议"</string>
     <string name="use_double_space_period">双击空格插入句号</string>
     <string name="use_double_space_period_summary">双击空格键可插入句号并后跟空格</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"极大幅度改动"</string>
     <string name="bigram_prediction">后续字词建议</string>
     <string name="bigram_prediction_summary">根据上一个字词提供建议</string>
-    <string name="gesture_input">"启用滑行输入"</string>
-    <string name="gesture_input_summary">以滑行方式写出字词中字母来输入字词</string>
     <string name="gesture_preview_trail">"显示滑行输入轨迹"</string>
     <string name="gesture_floating_preview_text">动态漂浮预览</string>
     <string name="gesture_space_aware">"词组滑行输入"</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">无语言</string>
     <string name="subtype_emoji">"表情符号"</string>
     <string name="add">"添加"</string>
-    <string name="remove">移除</string>
     <string name="save">"保存"</string>
     <string name="subtype_locale">"语言"</string>
     <string name="keyboard_layout_set">"布局"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">物理 Alt 键显示表情符号调色板</string>
     <string name="button_default">"默认"</string>
     <string name="setup_welcome_title">欢迎使用 %s</string>
-    <string name="setup_welcome_additional_description">带有滑行输入</string>
     <string name="setup_start_action">"开始"</string>
     <string name="setup_steps_title">设置 %s</string>
     <string name="setup_step1_title">启用 %s</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"恭喜，您已完成了设置！"</string>
     <string name="setup_step3_instruction">现在，您可以在您喜欢的所有应用中使用 %s 输入内容了。</string>
     <string name="setup_finish_action">完成了</string>
-    <string name="show_setup_wizard_icon">"显示应用图标"</string>
-    <string name="show_setup_wizard_icon_summary">"在启动器中显示应用图标"</string>
     <string name="dictionary_category_title">附加字典</string>
     <string name="dictionary_available">字典可供下载</string>
     <string name="settings">"设置"</string>
@@ -89,15 +80,12 @@
     <string name="user_dict_settings_add_shortcut_hint">可选快捷键</string>
     <string name="user_dict_settings_edit_dialog_title">修改字词</string>
     <string name="user_dict_settings_all_languages">对于所有语言</string>
-    <string name="user_dict_settings_more_languages">"更多语言…"</string>
     <string name="settings_category_suggestions">建议</string>
-    <string name="settings_category_miscellaneous">杂项</string>
     <string name="settings_category_clipboard_history">剪贴板历史</string>
     <string name="settings_category_correction">更正</string>
     <string name="settings_category_experimental">实验性</string>
     <string name="settings_no_limit">无限制</string>
     <string name="enable_clipboard_history">启用剪贴板历史</string>
-    <string name="clipboard_history_retention_time">历史保留时间</string>
     <string name="delete_swipe_summary">从删除键滑动，一次选择并删除较大的文本部分</string>
     <string name="incognito">强制隐身模式</string>
     <string name="show_hints_summary">显示长按提示</string>
@@ -118,8 +106,7 @@
     <string name="key_borders">按键边框</string>
     <string name="day_night_mode">自动日间/夜间模式</string>
     <string name="day_night_mode_summary">外观将遵循系统设置</string>
-    <string name="settings_category_input">输入</string>
-    <string name="ime_settings">设置</string>
+    <string name="ime_settings">LeanType</string>
     <string name="settings_category_additional_keys">额外键</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">长按空格键将提示输入法选择菜单</string>
     <string name="prefs_long_press_keyboard_to_change_lang">使用空格键更改输入法</string>
@@ -165,11 +152,9 @@
     <string name="select_color_accent">强调</string>
     <string name="language_switch_key_behavior">语言切换键行为</string>
     <string name="button_restore">还原</string>
-    <string name="load_gesture_library_summary">提供本地库以启用滑行输入</string>
     <string name="load_gesture_library_message">您将需要“%s”的库。使用滑行输入时，不兼容的库可能会崩溃。
 \n
 \n警告：加载外部代码可能存在安全风险。仅使用您信任来源的库。</string>
-    <string name="load_gesture_library_button_load">加载库</string>
     <string name="right" tools:keep="@string/right">右</string>
     <string name="up" tools:keep="@string/up">上</string>
     <string name="popup_keys_number" tools:keep="@string/popup_keys_number">数字行</string>
@@ -177,20 +162,15 @@
     <string name="select_color_suggestion">建议条文本</string>
     <string name="split_spacer_scale">分离距离</string>
     <string name="language_switch_key_switch_both">切换两者</string>
-    <string name="add_to_personal_dictionary">将字词添加到个人字典</string>
-    <string name="add_to_personal_dictionary_summary">使用设备个人字典存储学习到的字词</string>
-    <string name="disable_personalized_dicts_message">警告：禁用此设置将清除学习数据</string>
     <string name="prefs_always_show_suggestions">始终显示建议</string>
     <string name="prefs_always_show_suggestions_summary">忽略其他应用禁用建议的请求（可能会导致问题）</string>
     <string name="more_autocorrect_summary">即使输入字段没有明确要求，也会自动更正</string>
     <string name="more_autocorrect">更多自动更正</string>
     <string name="hint_source">选择提示源</string>
-    <string name="no_dictionary_dont_show_again_button">不再显示</string>
     <string name="center_suggestion_text_to_enter">始终使用中间建议</string>
     <string name="center_suggestion_text_to_enter_summary">按空格键或标点时，将输入中间的建议</string>
     <string name="backup_error">备份错误：%s</string>
     <string name="button_backup">备份</string>
-    <string name="load_gesture_library_button_delete">删除库</string>
     <string name="backup_restore_message">保存或从文件加载。警告：还原将覆盖现有数据</string>
     <string name="show_popup_keys_title">弹出显示更多带有变音符号的字母</string>
     <string name="show_popup_keys_normal">显示以键盘语言定义的变体</string>
@@ -213,7 +193,6 @@
     <string name="dictionary_settings_category">字典</string>
     <string name="replace_dictionary_message">确定要替换用户添加的字典“%1$s”？\n\n当前字典：\n%2$s\n\n新字典：\n%3$s</string>
     <string name="replace_dictionary">替换字典</string>
-    <string name="remove_dictionary_message">确定要移除用户添加的字典“%s”？</string>
     <string name="add_dictionary">选择要添加的字典。可以下载 .dict 格式的字典 %s。</string>
     <string name="theme_name_holo_white" tools:keep="@string/theme_name_holo_white">全息白</string>
     <string name="theme_name_dark" tools:keep="@string/theme_name_dark">深色</string>
@@ -266,12 +245,9 @@
     <string name="clear_clipboard" tools:keep="@string/clear_clipboard">清除剪贴板</string>
     <string name="prefs_narrow_key_gaps">缩小键间隔</string>
     <string name="load">加载</string>
-    <string name="button_load_custom">加载文件</string>
-    <string name="setup_step3_action">配置键盘</string>
     <string name="user_dict_word_already_present">此字词已存在于 %s 用户字典中。请再输入一个。</string>
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">圆形</string>
     <string name="auto_user_color">自动选择颜色</string>
-    <string name="main_colors">仅显示主要颜色</string>
     <string name="theme_name_blue_gray" tools:keep="@string/theme_name_blue_gray">蓝灰色</string>
     <string name="theme_name_brown" tools:keep="@string/theme_name_brown">棕色</string>
     <string name="theme_name_chocolate" tools:keep="@string/theme_name_chocolate">巧克力色</string>
@@ -284,6 +260,7 @@
     <string name="button_save_file">保存到文件</string>
     <string name="delete_layout">确定要删除自定义布局 %s？</string>
     <string name="layout_symbols_arabic" tools:keep="@string/layout_symbols_arabic">符号（阿拉伯语）</string>
+    <string name="layout_symbols_cjk" tools:keep="@string/layout_symbols_cjk">符号（中文 / CJK）</string>
     <string name="theme_name_user" tools:keep="@string/theme_name_user">用户自定义</string>
     <string name="select_color_gesture">滑行输入法</string>
     <string name="switch_keyboard_after">切换到主键盘后…</string>
@@ -296,7 +273,6 @@
     <string name="copy_to_clipboard">复制到剪贴板</string>
     <string name="button_select_language">选择语言</string>
     <string name="no_dictionary_message">"没有字典，您只能得到之前输入的文本的建议。&lt;br&gt;\n        您可以下载字典 %1$s，或检查是否可以直接下载“%2$s”的字典 %3$s。"</string>
-    <string name="user_dict_add_word_button">添加字词</string>
     <string name="remove_redundant_popups_summary">移除基础布局上已存在的弹出键</string>
     <string name="remove_redundant_popups">移除多余弹出</string>
     <string name="subtype_generic_student">%s (Student)</string>
@@ -304,9 +280,6 @@
     <string name="layout_symbols" tools:keep="@string/layout_symbols">符号</string>
     <string name="select_color_background">键盘背景</string>
     <string name="select_color_key">按键文本</string>
-    <string name="more_colors">显示更多颜色</string>
-    <string name="all_colors">显示所有颜色</string>
-    <string name="all_colors_warning">此设置显示内部使用的所有颜色。颜色列表可能随时更改。默认颜色基于常规颜色，名称不会被翻译。</string>
     <string name="customize_background_image">设置背景图片</string>
     <string name="day_or_night_image">为日间或夜间模式设置图片？</string>
     <string name="day_or_night_day">日间</string>
@@ -324,7 +297,6 @@
     <string name="checksum_mismatch_message">未知库文件。您确定是从可信来源获得并且是“%s”的？</string>
     <string name="text_tap_languages">点按语言以打开设置</string>
     <string name="hidden_features_title">隐藏功能的描述</string>
-    <string name="auto_show_toolbar">自动显示工具栏</string>
     <string name="auto_hide_toolbar_summary">建议可用时隐藏工具栏</string>
     <string name="hidden_features_text">设备保护的存储</string>
     <string name="show_horizontal_space_swipe">水平空格键滑动手势</string>
@@ -391,7 +363,6 @@
     <string name="discussion_section_link">讨论部分</string>
     <string name="get_layouts_message">您可以在 %s 中查找和分享布局。</string>
     <string name="get_colors_message">您可以在 %s 中查找和分享颜色。</string>
-    <string name="custom_subtype">自定义子类型</string>
     <string name="subtype_baishakhi_bn_IN">%s (Baishakhi)</string>
     <string name="show_tld_popup_keys_summary">输入 URL 和电子邮件地址时，用顶级域替换句点键弹出</string>
     <string name="show_tld_popup_keys">显示顶级域弹出键</string>
@@ -424,14 +395,13 @@
     <string name="toolbar_hiding_global">同时隐藏剪贴板和表情符号工具栏</string>
     <string name="popup_order_and_hint_source">弹出键顺序和提示源</string>
     <string name="landscape">横屏</string>
+    <string name="portrait">竖屏</string>
     <string name="show_emoji_descriptions">长按时显示表情符号描述</string>
     <string name="suggest_emojis">建议表情符号</string>
     <string name="suggest_emojis_summary">在常规建议中使用表情符号字典</string>
     <string name="suggest_punctuation">标点建议</string>
     <string name="suggest_punctuation_summary">无其他建议时显示标点</string>
     <string name="space_swipe_hide_keyboard_entry">隐藏键盘</string>
-    <string name="about_wiki_link_description">任何 GitHub 用户都可以改进 Wiki！</string>
-    <string name="about_wiki_link">前往 Wiki</string>
     <string name="save_subtype_per_app">为每个应用记住语言设置</string>
     <string name="subtype_khipro_bn">%s (Khipro)</string>
     <string name="clipboard_history_pinned_first">在顶部显示已固定项目</string>
@@ -444,66 +414,16 @@
     <string name="number_row_in_symbols">在符号视图中显示数字行</string>
     <string name="custom_emoji_font">从文件设置自定义表情符号字体</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">功能键（Khipro）</string>
-    <string name="emoji_search_title">搜索表情符号</string>
-    <string name="search_field_placeholder">搜索</string>
-    <string name="gesture_data_screen">滑行输入数据收集</string>
-    <string name="gesture_data_info">这是什么？</string>
-    <string name="gesture_data_privacy">隐私</string>
-    <string name="gesture_data_get_data">分享滑行输入数据文件</string>
-    <string name="gesture_data_delete_data">清除滑行输入数据</string>
-    <string name="gesture_data_send_mail">通过电子邮件发送数据</string>
-    <string name="gesture_data_copy_mail">复制电子邮件地址</string>
-    <string name="gesture_data_mail_use">请注意，此电子邮件地址仅用于数据提交，可能不会及时或定期回复。</string>
-    <string name="gesture_data_please_type">请滑行输入：</string>
-    <string name="gesture_data_next_save">已输入 %s。如果您确定滑行输入正确，请点击</string>
-    <string name="gesture_data_next">跳过字词</string>
-    <string name="gesture_data_active_count">本次会话已输入 %1$s 个字词，总计 %2$s 个字词（%3$s 个已提交或删除）</string>
-    <string name="gesture_data_review_screen_title">审阅和分享滑行输入数据</string>
-    <string name="gesture_data_words_selected">%s 个字词</string>
-    <string name="gesture_data_date_range">日期范围</string>
-    <string name="gesture_data_much_data">您有大量未提交的数据。请先提交，然后移除旧数据。</string>
-    <string name="gesture_data_how_to_use">使用方法</string>
-    <string name="gesture_data_active_start">开始主动收集</string>
-    <string name="gesture_data_active_stop">停止主动收集</string>
-    <string name="gesture_data_ends_at">滑行输入数据收集阶段将于 %s 结束。请在此日期之前提交您的数据。</string>
-    <string name="gesture_data_ended">滑行输入数据收集阶段已于 %s 结束。您可以分享现有数据，但不能添加任何新数据。</string>
-    <string name="gesture_data_share_all">分享全部 %s 个字词</string>
-    <string name="gesture_data_share_new">分享 %s 个未提交过的字词</string>
-    <string name="gesture_data_delete_dialog">您有 %1$s 个新字词和 %2$s 个已分享字词的数据。</string>
-    <string name="gesture_data_delete_dialog_all">删除全部 %s 个字词</string>
-    <string name="gesture_data_delete_dialog_confirm">您确定吗？这将删除 %s 个字词。请确保您已提交共享数据！</string>
-    <string name="gesture_data_delete_dialog_submitted">删除 %s 个已提交的字词</string>
-    <string name="gesture_data_many_not_shared_words">您有超过 %s 个字词等待提交</string>
-    <string name="ask_later">稍后询问</string>
-    <string name="gesture_data_take_me_there">前往查看</string>
-    <string name="gesture_data_description">欢迎来到滑行输入数据收集界面！&lt;br/&gt;&lt;br/&gt; 这是由 &lt;a href=https://nlnet.nl/project/GestureTyping&gt;NLnet 基金会资助的一个项目&lt;/a&gt;，旨在开发一个完全开源的滑行输入库，以替代闭源的 Google 库。&lt;br/&gt; 最终目标是使其成为基于 AOSP 的键盘的简单替代品，同时也适用于其他键盘，例如 FlorisBoard。&lt;br/&gt;&lt;br/&gt; 为了更好地开发该库，我们需要收集不同语言、不同用户的详细滑行输入数据。&lt;br/&gt; 通过收集和提交滑行输入数据，您可以为用于库开发的开放滑行输入数据集做出贡献。该数据集将于 %s 在数据收集阶段结束后，以 CC BY-SA 4.0 许可协议发布。收集完数据后，您可以使用此屏幕底部的分享图标提交数据。</string>
-    <string name="gesture_data_description_modes">目前仅提供主动收集模式，会显示一个特定字词，您需要使用滑行输入该字词。\n后续会添加被动收集模式，您可从其他应用中提取日常滑行输入的样本数据。由于此模式涉及敏感信息，因此需要用户选择是否启用，并且可以进行配置，在提交数据前提供审阅界面。</string>
-    <string name="gesture_data_description_privacy">隐私\n\n您提交的数据包括目标字词、键盘布局和尺寸、滑行输入（次数和坐标）、当前库的建议、所用字典的哈希值、应用版本、数据收集模式、滑行输入库是否为默认的 Google 库，以及每个滑行输入对应的 ID。\n提交的数据将被下载并从 ProtonMail 邮箱中尽快删除。滑行输入数据收集阶段结束后，所有用户汇总的数据集将根据知识共享署名-相同方式共享 4.0 国际许可协议发布。\n\n为了保护您的隐私，您不会被明确列为作者。您的贡献将统一记作“LeanType 滑行输入数据项目贡献者”。您在此界面生成的数据原则上无法与您的身份关联。但是，我们或许可以确定哪些滑行输入是由同一人完成的。例如，可以通过自定义键盘布局、键盘尺寸、语言或个人滑行输入风格来判断。</string>
-    <string name="gesture_data_active_description">点按“开始主动收集”，可选择切换字典，然后开始滑行输入显示的字词。&lt;br/&gt; 如果您的滑行输入与字词匹配，数据将被保存并显示下一个字词。否则，您可以重试、跳过该字词或确认您的滑行输入正确。&lt;br/&gt; 您只能使用应用内置或&lt;a href=%s&gt;字典仓库&lt;/a&gt;中的字典，不会使用其他字词。</string>
-    <string name="gesture_data_email_body">重要提示：\n\n 您好！\n 温馨提醒，您的数据将根据 CC BY-SA 4.0 许可协议公开分享，为保护您的隐私，您不会被列为作者。\n\n 感谢您与我们共享数据使用权，我们会妥善利用这些数据！\n\n 请注意，更改此提示的措辞不会改变我们对您数据的处理方式。本提示并非可修改的合同，仅为友好提醒！\n 如果您想随提交的数据一并给我们留言，请在下方横线处填写。\n ---------------------------------------------</string>
-    <string name="gesture_data_promotion_message">您好！\n 既然您已经安装了滑行输入库，您或许会对 LeanType 的完全开源滑行输入库项目感兴趣。您可以贡献滑行输入数据来提供帮助。如需了解详情，请访问滑行输入数据收集界面。</string>
-    <string name="gesture_data_reminder_message">您好！\n 您之前使用过滑行输入数据收集功能，但已经很久没有添加数据了。要再次贡献数据吗？</string>
-    <string name="timestamp_description">您可以使用自定义布局添加时间戳键，使用“timestamp”键或键码 -10043</string>
-    <string name="prefs_bottom_row_scale">底行比例</string>
-    <string name="gesture_data_links">关于滑行输入数据收集的信息：</string>
-    <string name="toolbar_swipe_down_to_hide">滑动隐藏键盘</string>
-    <string name="toolbar_swipe_down_to_hide_summary">在工具栏上向下滑动即可关闭键盘</string>
-    <string name="gesture_data_please_switch_keyboard">请切换到 %s</string>
-    <string name="gesture_data_share_limit">为避免超出大小限制，仅导出前 %s 个字词</string>
-<string name="ime_name">LeanType</string>
     <string name="settings_screen_suggestions">建议</string>
     <string name="settings_category_prediction">预测与学习</string>
     <string name="settings_category_smart_suggestions">智能建议与工具</string>
     <string name="settings_category_configuration">配置</string>
     <string name="settings_category_visuals">外观与预览</string>
-    <string name="settings_category_behavior">行为</string>
     <string name="settings_category_gestures_advanced">高级手势</string>
-    <string name="settings_category_touchpad">触控板</string>
     <string name="add_to_personal_dict_threshold">学习阈值</string>
     <string name="add_to_personal_dict_threshold_times_1">输入 1 次后添加</string>
     <string name="add_to_personal_dict_threshold_times_many">输入 %d 次后添加</string>
     <string name="edit_blocked_words">已屏蔽的词</string>
-    <string name="blocked_words_summary">管理从建议中屏蔽的词</string>
     <string name="add_blocked_word">屏蔽词语</string>
     <string name="blocked_word_already_present">该词已被屏蔽</string>
     <string name="clear_all_blocked_words_confirmation">确定要取消屏蔽所有词语吗？</string>
@@ -517,50 +437,30 @@
     <string name="physical_keyboard_shortcut_alt">Alt + 数字 (Alt+1, Alt+2, Alt+3)</string>
     <string name="physical_keyboard_shortcut_ctrl">Ctrl + 数字 (Ctrl+1, Ctrl+2, Ctrl+3)</string>
     <string name="physical_keyboard_shortcut_number">数字键 (在拼写时按 1, 2, 3)</string>
-    <string name="large_screen_layout_note">此屏幕上的设置适用于大屏幕布局</string>
     <string name="auto_correct_aggressiveness_title">自动更正强度</string>
-    <string name="auto_correct_aggressiveness_1">保守</string>
-    <string name="auto_correct_aggressiveness_2">平衡 (默认)</string>
-    <string name="auto_correct_aggressiveness_3">积极</string>
-    <string name="auto_correct_aggressiveness_4">非常积极</string>
     <string name="auto_correct_aggressiveness_desc_1">保守\n仅在标准输入字段中自动更正拼写非常接近的词。</string>
     <string name="auto_correct_aggressiveness_desc_2">平衡 (默认)\n在支持的输入字段中使用标准的更正置信度。</string>
     <string name="auto_correct_aggressiveness_desc_3">积极\n将自动更正扩展到更多应用和无辅助文本字段。</string>
     <string name="auto_correct_aggressiveness_desc_4">非常积极\n对所有字段中任何接近的匹配进行无条件更正。</string>
-    <string name="fine_tune_autocorrect_summary">配置触发条件、额外情况和快捷键展开</string>
-    <string name="fine_tune_prediction_summary">手动调整个人词汇优先级、上下文匹配和句首</string>
     <string name="prioritize_personal_suggestions">优先显示个人与已学习的词</string>
     <string name="prioritize_personal_suggestions_summary">在预测下一个词时，赋予个人词典和已学习的词更高的分数优先级</string>
     <string name="suggestion_balance_title">建议平衡</string>
     <string name="suggestion_balance_summary">调整词典准确性与个人输入历史之间的平衡</string>
-    <string name="suggestion_balance_1">侧重词典</string>
-    <string name="suggestion_balance_2">保守</string>
-    <string name="suggestion_balance_3">平衡 (默认)</string>
-    <string name="suggestion_balance_4">个性化</string>
-    <string name="suggestion_balance_5">高度个性化</string>
     <string name="suggestion_balance_desc_1">侧重词典\n优先使用标准语言词典；尽量减少未经验证的已学习词汇。</string>
     <string name="suggestion_balance_desc_2">保守\n轻微偏好标准词典，个人词汇提升较低。</string>
     <string name="suggestion_balance_desc_3">平衡 (默认)\n词典词汇与个人输入习惯之间的标准平衡。</string>
     <string name="suggestion_balance_desc_4">个性化\n优先显示您经常输入的词语和短语。</string>
     <string name="suggestion_balance_desc_5">高度个性化\n强烈偏好已学习的历史和个人词汇，而非标准词汇。</string>
-    <string name="next_word_boost_level">已学习词汇提升级别</string>
-    <string name="next_word_boost_level_summary">设置已学习词条和个人词典词条的分数优先级提升强度</string>
     <string name="next_word_strict_ngram">要求已学习词汇的上下文匹配</string>
     <string name="next_word_strict_ngram_summary">仅当前一个词的上下文匹配时才建议已学习的词</string>
     <string name="immediate_auto_space">立即自动空格</string>
     <string name="immediate_auto_space_summary">选择建议时立即提交空格，以防止输入下一个字母时出现延迟</string>
-    <string name="pref_foldable_mode_title">折叠屏配置文件</string>
-    <string name="pref_foldable_mode_summary">为折叠设备启用自动屏幕配置文件检测和分离键盘缩放</string>
     <string name="suggest_screenshots">建议最近的截图</string>
     <string name="suggest_screenshots_summary">将最近截取的屏幕截图显示为建议</string>
-    <string name="auto_read_otp">自动读取短信中的 OTP</string>
-    <string name="auto_read_otp_summary">将传入短信中的验证码显示为建议，点击即可插入</string>
-    <string name="spoken_otp_suggestion">关闭 OTP 建议</string>
     <string name="compress_screenshots">压缩截图建议</string>
     <string name="compress_screenshots_summary">降低截图建议的质量和大小以节省空间</string>
     <string name="clipboard_fold_pinned">默认折叠固定项目</string>
     <string name="clear_clipboard_icon">清除剪贴板图标</string>
-    <string name="clear_clipboard_icon_summary">选择清除剪贴板按钮的图标样式</string>
     <string name="clear_clipboard_icon_bin">垃圾桶</string>
     <string name="clear_clipboard_icon_sweep">扫除 / 清除全部</string>
     <string name="clear_clipboard_icon_sweep_slanted">斜线</string>
@@ -571,57 +471,31 @@
     <string name="clipboard_empty_text">未找到项目</string>
     <string name="clipboard_item_deleted">项目已删除</string>
     <string name="clipboard_no_search_results">未找到结果</string>
-    <string name="clipboard_clear_all_confirmation">确定要清除所有历史记录吗？</string>
     <string name="clear_all">清除全部</string>
-    <string name="gesture_method">手势输入方法</string>
-    <string name="gesture_method_summary">选择滑动输入的算法</string>
-    <string name="gesture_method_native">原生库 (需要 swypelib)</string>
-    <string name="gesture_method_fallback">后备引擎 (纯 Java)</string>
-    <string name="load_gesture_library_button_download">下载库</string>
     <string name="load_gesture_library_downloading">正在下载手势库…</string>
     <string name="load_gesture_library_download_success">下载完成！正在重启…</string>
     <string name="load_gesture_library_download_failed">下载失败：%s</string>
     <string name="load_handwriting_plugin">加载手写插件</string>
-    <string name="load_handwriting_plugin_summary">提供 APK 插件以启用手写输入</string>
-    <string name="load_handwriting_plugin_message">提供手写插件 APK。\n\n警告：加载外部代码可能存在安全风险。请仅使用来自您信任的来源的插件。</string>
-    <string name="load_handwriting_plugin_button_load">加载插件 APK</string>
-    <string name="load_handwriting_plugin_button_delete">删除插件</string>
-    <string name="load_handwriting_plugin_success">手写插件导入成功</string>
     <string name="load_handwriting_plugin_failed">加载手写插件 APK 失败</string>
     <string name="load_translation_plugin">加载翻译插件</string>
-    <string name="load_translation_plugin_summary">提供 APK 插件以启用翻译引擎</string>
-    <string name="load_translation_plugin_button_delete">删除插件</string>
-    <string name="load_translation_plugin_success">翻译插件导入成功</string>
     <string name="load_translation_plugin_failed">加载翻译插件 APK 失败</string>
     <string name="load_offline_ai_plugin">离线 AI 插件</string>
     <string name="load_offline_ai_plugin_summary">提供 APK 插件以启用设备端 GGUF 模型</string>
-    <string name="load_offline_ai_plugin_button_delete">删除插件</string>
-    <string name="load_offline_ai_plugin_success">离线 AI 插件导入成功</string>
     <string name="load_offline_ai_plugin_failed">加载离线 AI 插件 APK 失败</string>
     <string name="ocr">文本识别 (OCR)</string>
     <string name="ocr_title">文本识别 (OCR)</string>
     <string name="ocr_settings_title">文本识别设置</string>
-    <string name="ocr_settings_summary">离线从相机和屏幕截图中提取文本</string>
     <string name="load_ocr_plugin">加载 OCR 插件</string>
-    <string name="load_ocr_plugin_summary">提供 APK 插件以启用设备端文本识别</string>
-    <string name="load_ocr_plugin_button_delete">删除插件</string>
     <string name="load_ocr_plugin_success">OCR 插件导入成功</string>
     <string name="load_ocr_plugin_failed">加载 OCR 插件 APK 失败</string>
     <string name="ocr_plugin_required_title">需要 OCR 插件</string>
     <string name="ocr_plugin_required_summary">安装文本识别插件 APK 以启用相机和截图 OCR。</string>
     <string name="ocr_plugin_open_settings">打开 OCR 设置</string>
-    <string name="ocr_result_title">提取的文本</string>
-    <string name="ocr_insert_button">插入文本</string>
-    <string name="ocr_retake_button">重拍</string>
-    <string name="ocr_screenshot_button_desc">从最新截图中提取文本</string>
     <string name="ocr_flash_button_desc">切换相机闪光灯</string>
     <string name="ocr_shutter_button_desc">从相机捕获文本</string>
     <string name="ocr_camera_permission_required">OCR 取景器需要相机权限</string>
-    <string name="ocr_camera_start_error">无法启动相机取景器</string>
-    <string name="ocr_no_screenshot_found">未找到最近的截图</string>
     <string name="ocr_screenshot_load_failed">加载截图图像失败</string>
     <string name="ocr_no_text_detected">未检测到文本</string>
-    <string name="ocr_processing_text">正在识别文本…</string>
     <string name="ocr_keep_line_breaks">保留换行符</string>
     <string name="ocr_keep_line_breaks_summary">在识别的文本块中保留换行符</string>
     <string name="ocr_suggest_screenshot_text">建议从截图中提取文本</string>
@@ -692,41 +566,25 @@
     <string name="languages_title">语言</string>
     <string name="compact_number_row_in_symbols">紧凑符号数字行</string>
     <string name="compact_number_row_in_symbols_summary">替换第一行符号，而不是添加单独的行</string>
-    <string name="popup_keys_language">@string/subtype_locale</string>
-    <string name="paste">@android:string/paste</string>
-    <string name="copy">@android:string/copy</string>
-    <string name="cut">@android:string/cut</string>
     <string name="clipboard_search">剪贴板搜索</string>
     <string name="download">下载</string>
     <string name="downloading">正在下载…</string>
     <string name="download_failed">下载失败</string>
     <string name="installed">已安装</string>
     <string name="voice_input_title">语音输入</string>
-    <string name="offline_voice_title">离线语音输入</string>
-    <string name="pref_offline_voice_summary">使用本地语音模型离线口述文本</string>
     <string name="pref_voice_language_title">语音识别语言</string>
     <string name="voice_lang_follow_keyboard">跟随键盘语言</string>
     <string name="voice_lang_auto_detect">自动检测口语语言</string>
-    <string name="voice_commands_title">语音命令</string>
-    <string name="voice_commands_summary">通过语音执行编辑操作 (例如 \"换行\"、\"删除词语\"、\"清除全部\"、\"发送\")</string>
-    <string name="voice_smart_punctuation_title">智能口语标点</string>
-    <string name="voice_smart_punctuation_summary">将口语词汇 (\"逗号\"、\"问号\"、\"句号\") 转换为标点符号</string>
     <string name="voice_command_executed">语音命令已执行</string>
     <string name="voice_status_connecting">正在连接语音引擎…</string>
     <string name="voice_status_listening">正在聆听… 请说话</string>
     <string name="voice_status_processing">正在处理…</string>
     <string name="voice_action_done">完成</string>
-    <string name="voice_action_cancel">取消</string>
-    <string name="online_voice_title">在线语音转文本</string>
-    <string name="pref_online_voice_summary">使用您配置的 AI 提供商和语音模型在线口述文本</string>
     <string name="voice_provider_title">语音输入提供商</string>
     <string name="voice_provider_summary">选择处理语音口述的方式</string>
     <string name="voice_provider_offline">离线语音输入 (插件)</string>
-    <string name="voice_provider_offline_summary">私有的设备端 Whisper 语音转文本</string>
     <string name="voice_provider_online">在线 AI 语音输入</string>
-    <string name="voice_provider_online_summary">高精度云端 AI 语音转文本</string>
     <string name="voice_provider_third_party">系统 / 第三方语音输入</string>
-    <string name="voice_provider_third_party_summary">使用系统默认或已安装的语音输入应用</string>
     <string name="voice_provider_none">已禁用</string>
     <string name="voice_provider_none_summary">关闭语音输入并隐藏麦克风键</string>
     <string name="voice_third_party_app_title">语音输入应用</string>
@@ -735,32 +593,17 @@
     <string name="voice_open_system_settings_summary">在 Android 设置中启用或配置已安装的语音输入应用</string>
     <string name="voice_app_not_enabled">语音输入应用已安装但未启用。请在 Android 设置 → 屏幕键盘中启用它。</string>
     <string name="voice_no_app_found">未找到语音输入应用。请安装类似 FUTO Voice Input 的应用，或在 LeanType 设置中启用离线语音。</string>
-    <string name="numpad">@string/layout_numpad</string>
-    <string name="select_all">@android:string/selectAll</string>
     <string name="floating">悬浮</string>
     <string name="proofread">校对</string>
-    <string name="proofread_loading">正在校对…</string>
-    <string name="proofread_success">文本已校对</string>
-    <string name="proofread_error">校对失败：%s</string>
-    <string name="proofread_no_text">没有可校对的文本</string>
     <string name="api_error_rate_limit">已达到速率限制。请稍等片刻再试。</string>
     <string name="api_error_service_unavailable">服务暂时不可用。请稍后再试。</string>
-    <string name="proofread_no_api_key">未设置 Gemini API 密钥。请前往设置 → AI 集成。</string>
     <string name="gemini_api_key_title">Gemini API 密钥</string>
     <string name="gemini_api_key_summary">输入您的 Google Gemini API 密钥以进行校对</string>
     <string name="gemini_api_key_hint">输入 API 密钥</string>
     <string name="get_api_key">获取 API 密钥</string>
     <string name="gemini_model_title">Gemini 模型</string>
     <string name="gemini_model_summary">选择用于校对的 AI 模型</string>
-    <string name="gemini_test_api_key">测试 API 密钥</string>
     <string name="gemini_api_key_valid">API 密钥有效！</string>
-    <string name="gemini_api_key_invalid">API 密钥测试失败：%s</string>
-    <string name="gemini_testing_api_key">正在测试 API 密钥…</string>
-    <string name="disable_network_title">禁用所有网络访问</string>
-    <string name="disable_network_summary">内部锁定：阻止此应用的所有网络请求。要完全撤销权限，请使用系统的应用信息设置。</string>
-    <string name="open_app_info">打开系统应用信息</string>
-    <string name="open_app_info_summary">在 Android 设置中管理权限和电池使用情况</string>
-    <string name="gemini_network_disabled">LeanType 设置中已禁用网络访问</string>
     <string name="ai_provider_title">AI 提供商</string>
     <string name="ai_provider_summary">选择用于校对的 AI 服务</string>
     <string name="ai_provider_gemini">Google Gemini</string>
@@ -793,20 +636,12 @@
     <string name="ai_allow_insecure_connections_summary">允许 HTTP 连接并忽略 SSL 证书错误。警告：会使输入内容面临局域网窃听风险。</string>
     <string name="backup_category_layouts">布局</string>
     <string name="backup_category_theme">主题与自定义背景</string>
-    <string name="backup_category_dictionary">词典与输入历史</string>
     <string name="backup_category_clipboard">剪贴板历史</string>
     <string name="backup_category_general">常规设置</string>
     <string name="backup_select_items">选择要包含的项目：</string>
-    <string name="config_gemini_models_endpoint">https://generativelanguage.googleapis.com/v1beta/models?key=%1$s</string>
-    <string name="config_groq_models_endpoint">https://api.groq.com/openai/v1/models</string>
-    <string name="config_default_hf_endpoint">https://api.openai.com/v1/chat/completions</string>
-    <string name="config_groq_chat_endpoint">https://api.groq.com/openai/v1/chat/completions</string>
-    <string name="config_groq_audio_transcriptions_endpoint">https://api.groq.com/openai/v1/audio/transcriptions</string>
     <string name="offline_keep_model_loaded_title">保持模型加载状态</string>
     <string name="offline_keep_model_loaded_summary">将离线 AI 模型保留在内存中以避免重新加载延迟 (占用更多 RAM)</string>
     <string name="translate">翻译</string>
-    <string name="translate_loading">正在翻译…</string>
-    <string name="translate_success">文本已翻译</string>
     <string name="translate_error">翻译失败：%s</string>
     <string name="translate_no_text">没有可翻译的文本</string>
     <string name="translate_target_language_title">翻译目标语言</string>
@@ -839,19 +674,10 @@
     <string name="toolbar_keys_alignment_left">左对齐</string>
     <string name="toolbar_keys_alignment_center">居中</string>
     <string name="toolbar_keys_alignment_right">右对齐</string>
-    <string name="clipboard_keys_alignment">剪贴板按键对齐</string>
-    <string name="clipboard_keys_alignment_left">左对齐</string>
-    <string name="clipboard_keys_alignment_center">居中</string>
-    <string name="clipboard_keys_alignment_right">右对齐</string>
     <string name="toolbar_long_press_hint">显示长按提示气泡</string>
     <string name="toolbar_long_press_hint_summary">在具有长按操作的工具栏按键上显示提示气泡</string>
     <string name="prefs_popup_keys_vertical_offset">长按弹出位置</string>
     <string name="prefs_narrow_key_gaps_level">键距狭窄程度</string>
-    <string name="narrowness_level_low">最小</string>
-    <string name="narrowness_level_medium_low">较小</string>
-    <string name="narrowness_level_medium">中等</string>
-    <string name="narrowness_level_medium_high">较大</string>
-    <string name="narrowness_level_high">最大</string>
     <string name="prefs_use_system_emoji">使用系统 emoji 字体</string>
     <string name="prefs_use_system_emoji_summary">在设置和搜索中使用系统 emoji 字体 (重启应用)</string>
     <string name="edit">编辑</string>
@@ -866,7 +692,6 @@
     <string name="prefs_keypress_sound_style_system">系统默认</string>
     <string name="prefs_keypress_sound_style_dialog_title">按键声音风格</string>
     <string name="sound_packs_title">按键音频</string>
-    <string name="sound_pack_import_button">导入声音包</string>
     <string name="prefs_sound_acoustics_category">声学与播放</string>
     <string name="prefs_sound_pitch_scale">音调偏移</string>
     <string name="prefs_sound_random_pitch">随机音调变化</string>
@@ -898,9 +723,7 @@
     <string name="theme_name_leanbitlab_light">LeanBitLab 浅色</string>
     <string name="theme_name_leanbitlab_dark">LeanBitLab 深色</string>
     <string name="sponsor_dialog_title">赞助此项目</string>
-    <string name="sponsor_dialog_message">此项目完全由社区驱动，并依靠捐赠来维持开发。如果您觉得此键盘有用，请考虑赞助！</string>
     <string name="sponsor_dialog_never_show_again">不再显示</string>
-    <string name="sponsor_dialog_sponsor">赞助</string>
     <string name="sponsor_dialog_not_now">暂不</string>
     <string name="about_features_link">前往 FEATURES.md</string>
     <string name="about_features_link_description">主要功能列表和键盘手册</string>
@@ -908,18 +731,15 @@
     <string name="updates_check_title">检查更新</string>
     <string name="updates_checking">正在检查更新…</string>
     <string name="updates_up_to_date">您正在使用最新版本</string>
-    <string name="updates_available">有新版本可用：%s</string>
     <string name="updates_auto_check_title">自动检查更新</string>
     <string name="updates_auto_check_summary">定期在后台检查新版本</string>
     <string name="updates_frequency_title">检查频率</string>
-    <string name="updates_changelog_title">更新日志</string>
     <string name="updates_support_title">支持开发</string>
-    <string name="updates_support_summary">LeanType 100% 免费、开源且独立。您的支持直接帮助我们继续积极开发！</string>
+    <string name="updates_support_summary" formatted="false">LeanType 100% 免费、开源且独立。您的支持直接帮助我们继续积极开发！</string>
     <string name="updates_github_sponsor_title">GitHub Sponsors</string>
     <string name="updates_github_sponsor_desc">通过 GitHub Sponsors 按月或一次性赞助</string>
     <string name="updates_opencollective_title">在 Open Collective 上捐赠</string>
     <string name="updates_opencollective_desc">通过 Open Collective 支持我们的开源开发</string>
-    <string name="updates_offline_notice">离线构建版本没有互联网权限，无法自动检查更新。</string>
     <string name="updates_community_title">社区与社交媒体</string>
     <string name="updates_community_summary">加入我们的官方频道以获取更新、反馈和讨论</string>
     <string name="social_website">网站</string>
@@ -928,16 +748,10 @@
     <string name="social_x">X</string>
     <string name="social_youtube">YouTube</string>
     <string name="libraries_hub_title">库</string>
-    <string name="libraries_hub_summary">管理手势输入库、词典和 emoji 库。</string>
-    <string name="libraries_hub_gesture_title">手势输入库</string>
-    <string name="libraries_hub_dictionary_title">主要词典</string>
     <string name="libraries_hub_emoji_title">Emoji 库</string>
     <string name="libraries_hub_handwriting_title">手写输入插件</string>
     <string name="pref_handwriting_language_title">手写语言</string>
-    <string name="pref_handwriting_language_summary">选择用于手写识别的专用语言</string>
     <string name="handwriting_lang_follow_keyboard">跟随键盘语言</string>
-    <string name="libraries_hub_dict_guide_title">词典加载指南</string>
-    <string name="libraries_hub_dict_guide_text">添加新词典：\n1. 获取适用于您语言的 .dict 文件。\n2. 点击 \"管理词典\"。\n3. 使用加号 (+) 按钮导入文件。</string>
     <string name="libraries_status_active">活动</string>
     <string name="libraries_status_not_installed">未安装</string>
     <string name="log_options_title">日志选项</string>
@@ -965,8 +779,6 @@
     <string name="auto_show_toolbar_select_summary">选择文本时显示工具栏</string>
     <string name="auto_show_toolbar_no_suggestions">无建议时自动显示工具栏</string>
     <string name="auto_show_toolbar_no_suggestions_summary">当没有词语建议可用时显示工具栏</string>
-    <string name="toolbar_swipe_down_dismiss">向下滑动以关闭</string>
-    <string name="toolbar_swipe_down_dismiss_summary">在工具栏上向下滑动以隐藏键盘</string>
     <string name="auto_hide_pinned_keys">自动隐藏固定按键</string>
     <string name="auto_hide_pinned_keys_summary">展开工具栏时隐藏固定按键</string>
     <string name="remember_toolbar_state">记住工具栏状态</string>
@@ -975,17 +787,12 @@
     <string name="offline_model_title">离线模型</string>
     <string name="offline_model_summary">管理本地 LLM</string>
     <string name="offline_max_tokens_title">离线 AI 最大 Tokens</string>
-    <string name="offline_max_tokens_summary">生成的更正的最大长度</string>
     <string name="offline_max_tokens_custom_option">自定义…</string>
     <string name="offline_max_tokens_custom_desc">自定义 (%1$d tokens)</string>
     <string name="offline_temp_title">温度</string>
-    <string name="offline_temp_summary">控制随机性：越低越专注和确定</string>
     <string name="offline_top_p_title">Top-P (核心采样)</string>
-    <string name="offline_top_p_summary">控制词汇多样性：越低截断的可能性较小的选项越多</string>
     <string name="offline_top_k_title">Top-K</string>
-    <string name="offline_top_k_summary">将选择限制为 K 个最可能的 tokens</string>
     <string name="offline_min_p_title">Min-P</string>
-    <string name="offline_min_p_summary">相对于最可能 token 的最小概率阈值</string>
     <string name="offline_show_thinking_title">显示思考过程</string>
     <string name="offline_show_thinking_summary">如果模型生成，则显示推理过程和内部思考 tokens</string>
     <string name="cloud_ai_max_tokens_title">云端 AI 最大 Tokens</string>
@@ -994,7 +801,6 @@
     <string name="cloud_ai_max_tokens_custom_desc">自定义 (%1$d tokens)</string>
     <string name="image_pasting_not_supported">此应用不支持粘贴图像</string>
     <string name="clear_emoji_history_title">清除 emoji 历史</string>
-    <string name="clear_emoji_history_message">确定要清除最近使用的 emoji 吗？</string>
     <string name="floating_keyboard_drag_handle">拖动以移动键盘</string>
     <string name="floating_keyboard_resize_handle">拖动以调整键盘大小</string>
     <string name="floating_keyboard_dock_handle">停靠键盘</string>
@@ -1018,19 +824,14 @@
     <string name="text_expander_custom_shortcuts_title">自定义快捷方式</string>
     <string name="text_expander_add_shortcut">添加快捷方式</string>
     <string name="text_expander_edit_shortcut">编辑快捷方式</string>
-    <string name="text_expander_quick_guide">💡 快速功能指南</string>
-    <string name="text_expander_template_placeholders_title">支持的模板占位符：</string>
     <string name="text_expander_prefix_title">前缀 (可选)</string>
     <string name="text_expander_shortcut_title">快捷方式 (例如 \'brb\')</string>
     <string name="text_expander_regex_pattern_title">正则表达式模式</string>
     <string name="text_expander_regex_title">正则表达式</string>
     <string name="text_expander_regex_invalid">⚠️ 无效的正则表达式模式</string>
     <string name="text_expander_template_title">模板展开</string>
-    <string name="text_expander_template_hint">马上回来！或我的电子邮件是 %clipboard%</string>
+    <string name="text_expander_template_hint" formatted="false">马上回来！或我的电子邮件是 %clipboard%</string>
     <string name="text_expander_quick_placeholders_title">快速占位符 (点击以在光标处插入)：</string>
-    <string name="text_expander_save">保存</string>
-    <string name="text_expander_add">添加</string>
-    <string name="text_expander_delete">删除</string>
     <string name="custom_ai_keys_what_are_keywords">什么是关键词？</string>
     <string name="custom_ai_keys_keywords_description">关键词 (如 #proofread 或 #summarize) 充当 AI 的快速指令。在配置按键时选择它们以定义其行为。您还必须添加自己的自定义提示词来创建按键。</string>
     <string name="custom_ai_keys_show_tags_title">在键盘上显示标签</string>
@@ -1041,13 +842,10 @@
     <string name="custom_ai_keys_prompt_label">按键 %1$d 的自定义提示词</string>
     <string name="custom_ai_keys_tag_label">标签 / 标记 (例如 \'French\'、\'Grammar\'、\'Rewrite\')</string>
     <string name="custom_ai_keys_selected_functions">已选择的关键词功能：</string>
-    <string name="settings_category_app_profiles">应用配置文件</string>
     <string name="settings_category_window_modes">窗口与悬浮模式</string>
     <string name="settings_category_key_appearance">按键外观与提示</string>
     <string name="app_quirks_title">应用配置文件</string>
     <string name="app_quirks_summary">每个应用的键盘行为、网页兼容性和自动隐身模式</string>
-    <string name="app_quirks_search_hint">按名称或包名搜索应用</string>
-    <string name="app_quirks_empty">未找到应用</string>
     <string name="app_quirks_force_web_editor">网页编辑器兼容性</string>
     <string name="app_quirks_force_web_editor_summary">强制对文本字段使用网页安全的退格键、批量同步和绕过缓存</string>
     <string name="app_quirks_force_incognito">自动隐身</string>
@@ -1125,21 +923,6 @@
     <string name="toolbar_swipe_more_suggestions_entry">更多建议</string>
     <string name="vertical_swipe_threshold">垂直滑动阈值</string>
     <string name="vertical_swipe_threshold_summary">在空格键和工具栏上触发垂直手势所需的距离</string>
-    <string name="emoticon_group_classic">经典</string>
-    <string name="emoticon_group_smiling">微笑</string>
-    <string name="emoticon_group_love">喜爱</string>
-    <string name="emoticon_group_hugging">拥抱</string>
-    <string name="emoticon_group_cheering">欢呼</string>
-    <string name="emoticon_group_flexing">加油</string>
-    <string name="emoticon_group_animals">动物</string>
-    <string name="emoticon_group_surprise">惊讶</string>
-    <string name="emoticon_group_worried">担忧</string>
-    <string name="emoticon_group_crying">哭泣</string>
-    <string name="emoticon_group_look_of_disapproval">不赞同</string>
-    <string name="emoticon_group_pointing">指向</string>
-    <string name="emoticon_group_dancing">跳舞</string>
-    <string name="emoticon_group_shruggie">耸肩</string>
-    <string name="emoticon_group_table_flip">掀桌</string>
 
     <string name="caps_control_on">开启</string>
     <string name="caps_control_off">关闭</string>
@@ -1164,8 +947,6 @@
     <string name="setup_choose_languages_button">选择语言</string>
     <string name="setup_step4_title_libraries">支持库</string>
     <string name="setup_step4_instruction_libraries">下载表情符号和手势库以改善输入和建议。</string>
-    <string name="setup_enable_gesture_typing">启用手势输入</string>
-    <string name="setup_gesture_typing_summary">在按键上滑动以输入词语</string>
     <string name="setup_step5_title_offline_ai">离线 AI 集成</string>
     <string name="setup_step5_instruction_offline_ai">配置设备端 GGUF AI 模型，无需网络即可进行本地校对和翻译。</string>
     <string name="setup_step5_title_cloud_ai">AI 集成</string>
@@ -1181,10 +962,10 @@
     <string name="setup_step6_title_screenshots">截图建议</string>
     <string name="setup_step6_instruction_screenshots">在建议栏中建议最近截取的屏幕截图。注意：此权限还允许将截图保存到剪贴板。</string>
     <string name="setup_step7_title_height">键盘高度</string>
-    <string name="setup_step7_instruction_height">调整键盘高度。建议：77% 适合更方正的按键，100% 适合更高的按键。</string>
+    <string name="setup_step7_instruction_height" formatted="false">调整键盘高度。建议：77% 适合更方正的按键，100% 适合更高的按键。</string>
     <string name="setup_step0_headline">欢迎体验更出色的打字方式</string>
     <string name="setup_step0_subtitle">LeanType 从底层专为隐私、速度和深度定制而设计。</string>
-    <string name="setup_step0_feature1_title">100% 私密且安全</string>
+    <string name="setup_step0_feature1_title" formatted="false">100% 私密且安全</string>
     <string name="setup_step0_feature1_desc">无遥测、无网络追踪、无云端日志。您的输入始终留在设备本地。</string>
     <string name="setup_step0_feature2_title">深度可定制</string>
     <string name="setup_step0_feature2_desc">根据个人喜好定制布局、键盘主题、尺寸、手势及多语言输入。</string>
@@ -1192,32 +973,6 @@
     <string name="setup_step0_feature3_desc">快速词语建议、剪贴板管理器、语音输入及丰富的编辑快捷键。</string>
     <string name="text_expander_no_shortcuts_title">尚未配置任何快捷短语。</string>
     <string name="text_expander_no_shortcuts_desc">点击底部的“添加快捷短语”浮动按钮，快速创建您的第一个智能文本扩展模板。</string>
-    <string name="text_expander_how_it_works_title">工作原理：</string>
-    <string name="text_expander_step1_title">指定快捷前缀</string>
-    <string name="text_expander_step1_desc">在编辑界面为每个快捷短语配置可选前缀（如 \'.\' 或 \';\'），以防意外展开。</string>
-    <string name="text_expander_step2_title">添加自定义快捷短语</string>
-    <string name="text_expander_step2_desc">定义触发词（例如 \'brb\'）及其扩展模板（例如 \'马上回来！\'）。</string>
-    <string name="text_expander_step3_title">输入前缀 + 快捷短语</string>
-    <string name="text_expander_step3_desc">输入前缀和快捷短语关键词（例如 \'.brb\'），然后按空格键或标点符号即可瞬间展开。</string>
-    <string name="text_expander_tag_desc_date">日期 (YYYY-MM-DD)</string>
-    <string name="text_expander_tag_desc_time">时间 (24小时制, HH:MM)</string>
-    <string name="text_expander_tag_desc_time12">时间 (12小时制, hh:mm AM/PM)</string>
-    <string name="text_expander_tag_desc_year">年份 (YYYY)</string>
-    <string name="text_expander_tag_desc_week">年内周数 (1-53)</string>
-    <string name="text_expander_tag_desc_battery">电池电量 (例如 85%)</string>
-    <string name="text_expander_tag_desc_greeting">分时段问候语</string>
-    <string name="text_expander_tag_desc_tomorrow">明天日期 (YYYY-MM-DD)</string>
-    <string name="text_expander_tag_desc_clipboard">剪贴板内容</string>
-    <string name="text_expander_tag_desc_clipboard_clean">剪贴板（去除引用来源）</string>
-    <string name="text_expander_tag_desc_clipboard_singleline">剪贴板（单行）</string>
-    <string name="text_expander_tag_desc_clipboard_title">剪贴板（首字母大写）</string>
-    <string name="text_expander_tag_desc_clipboard_slug">剪贴板（URL kebab-slug）</string>
-    <string name="text_expander_tag_desc_day">星期名称（例如 星期一）</string>
-    <string name="text_expander_tag_desc_month">月份（例如 六月）</string>
-    <string name="text_expander_tag_desc_language">键盘语言（例如 中文）</string>
-    <string name="text_expander_tag_desc_cursor">展开后光标位置</string>
-    <string name="text_expander_tag_desc_bullets">项目符号列表 (例如 %bullets_5%)</string>
-    <string name="text_expander_tag_desc_list">编号列表 (例如 %list_5%)</string>
     <string name="updates_new_update_title">发现新版本</string>
     <string name="updates_new_update_desc">版本 %s 已准备好安装</string>
     <string name="updates_view_release">查看版本详情</string>
@@ -1229,7 +984,6 @@
     <string name="updates_frequency_daily">每天</string>
     <string name="updates_frequency_weekly">每周</string>
     <string name="updates_frequency_monthly">每月</string>
-    <string name="updates_check_failed_http">检查更新失败 (HTTP %d)</string>
     <string name="updates_network_error">检查更新时发生网络错误</string>
     <string name="updates_update_available">有可用更新：%s</string>
     <string name="sponsor_github_button">在 GitHub 上赞助</string>
@@ -1239,12 +993,9 @@
     <string name="emoji_dict_load_failed">从文件加载表情符号词典失败</string>
     <string name="emoji_dict_download_failed">下载表情符号词典失败</string>
     <string name="word_learning_category">词汇学习</string>
-    <string name="dictionary_installed_on_device">已在设备上安装</string>
     <string name="dictionary_available_in_repo">词典库中可用</string>
-    <string name="dictionary_download_from_github">从 GitHub 下载</string>
     <string name="dictionary_no_active">无已启用的词典</string>
     <string name="downloading_in_browser_import">正在浏览器中下载… 完成后导入词典</string>
-    <string name="personal_dict_import_gboard">导入 Gboard 词典</string>
     <string name="personal_dict_imported_count">已导入 %1$d 个词语</string>
     <string name="personal_dict_import_failed">导入失败：%1$s</string>
     <string name="libraries_active_engines_title">活动引擎与功能</string>
@@ -1312,7 +1063,6 @@
     <string name="translation_import_failed">导入翻译模型失败</string>
     <string name="translation_model_browser_note">在浏览器中下载模型，然后导入 .zip</string>
     <string name="translation_model_app_note">在应用内下载或导入 .zip</string>
-    <string name="translation_import_zip_button">导入 .zip</string>
     <string name="translation_model_builtin">内置</string>
     <string name="translation_model_downloaded_offline_ready">已下载（离线就绪）</string>
     <string name="translation_model_removed">已移除 %s 模型</string>
@@ -1321,7 +1071,6 @@
     <string name="translation_model_url_not_available">下载链接不可用</string>
     <string name="handwriting_models_title">手写模型</string>
     <string name="handwriting_import_model_title">导入手写模型</string>
-    <string name="handwriting_import_files_button">导入文件</string>
     <string name="handwriting_browser_download_note">在浏览器中下载模型，然后导入</string>
     <string name="handwriting_app_download_note">在应用内下载或导入文件</string>
     <string name="handwriting_status_ready_full">就绪（完整：模型 + FST）</string>
@@ -1366,7 +1115,6 @@
     <string name="error_getting_suggestions">获取建议时出错</string>
     <string name="ai_error_format">AI 错误：%s</string>
     <string name="suggestion_word_removed">已移除“%1$s”</string>
-    <string name="error_loading_keyboard_fallback">加载键盘出错，已恢复为默认值</string>
     <string name="key_set">已设置按键</string>
     <string name="key_not_set">未设置</string>
     <string name="default_proofreading">默认（校对）</string>
@@ -1396,9 +1144,6 @@
     <string name="label_all">全选</string>
     <string name="label_word">词语</string>
     <string name="next_step">下一步</string>
-    <string name="button_download">下载</string>
-    <string name="button_load_from_file">从文件加载</string>
-    <string name="button_delete">删除</string>
 <string name="handwriting_plugin_update_available_dialog">手写插件有可用更新！
 本地版本：%1$s
 最新版本：%2$s
@@ -1432,8 +1177,6 @@
 警告：加载外部代码可能存在安全风险。请仅使用来自可信来源的插件。</string>
     <string name="ocr_plugin_button_update_version">更新至 %s</string>
     <string name="ocr_plugin_button_download_version">下载插件 (%s)</string>
-    <string name="ocr_plugin_button_download">下载插件</string>
-    <string name="ocr_plugin_button_load_storage">从存储加载 APK</string>
     <string name="ocr_plugin_removed_restarting">OCR 插件已移除。正在重启...</string>
     <string name="ocr_plugin_open_browser_toast">正在浏览器中打开 GitHub Releases… 请下载 APK 并使用\'从存储加载 APK\'</string>
     <string name="ocr_plugin_downloading">正在下载插件...</string>
@@ -1482,11 +1225,10 @@
     <string name="voice_model_installed_success">模型 %s 安装成功！</string>
     <string name="voice_plugin_import_failed">向语音插件导入模型失败。请确保语音插件已更新。</string>
     <string name="voice_opening_browser_for">正在为 %s 打开浏览器</string>
-    <string name="voice_whisper_models_title">Whisper 模型</string>
-    <string name="voice_custom_model_title">自定义 GGML 模型</string>
+    <string name="voice_custom_model_title">自定义模型</string>
     <string name="voice_loaded_external_model">已加载外部模型</string>
     <string name="voice_imported_and_ready">已导入并就绪</string>
-    <string name="voice_load_external_bin">加载外部 .bin 文件</string>
+    <string name="voice_load_external_bin">加载外部 .bin / .tzf 文件</string>
     <string name="voice_custom_model_removed">已移除自定义模型</string>
     <string name="voice_model_replace">替换</string>
     <string name="voice_model_removed">模型 %s 已移除</string>
@@ -1495,20 +1237,12 @@
     <string name="button_import">导入</string>
     <string name="sound_pack_browser_note">在浏览器中下载，然后导入 .zip</string>
     <string name="sound_pack_app_note">在应用内下载或导入 .zip</string>
-    <string name="sound_pack_import_zip">导入 .zip</string>
     <string name="search_sound_pack_placeholder">搜索按键音效包…</string>
     <string name="sound_pack_default_system_desc">系统默认按键音</string>
     <string name="sound_pack_installed_title">已安装的音效包</string>
     <string name="sound_pack_available_title">可用的音效包</string>
     <string name="sound_pack_imported_success">音效包导入成功</string>
     <string name="sound_pack_import_failed">导入音效包失败（必须包含有效的音频文件或 pack.json）</string>
-    <string name="sound_pack_delete_title">删除音效包</string>
-    <string name="sound_pack_delete_message">确定要删除音效包“%s”吗？</string>
-    <string name="sound_pack_status_active">已启用</string>
-    <string name="sound_pack_size_mb_format">%.1f MB</string>
-    <string name="sound_pack_download_dialog_title">按键音效包</string>
-    <string name="sound_pack_download_dialog_desc">下载社区按键音效包或导入自定义 .zip 压缩包。</string>
-    <string name="sound_pack_delete_button">删除</string>
 <string name="sound_pack_downloaded_activated">%s 已下载并启用</string>
     <string name="sound_pack_download_failed">下载 %s 失败</string>
     <string name="sound_pack_deleted_format">%s 已删除</string>
@@ -1561,15 +1295,11 @@
     <string name="clipboard_action_deselect_all">取消全选</string>
     <string name="clipboard_action_pin">固定</string>
     <string name="clipboard_action_unpin">取消固定</string>
-    <string name="clipboard_action_edit">编辑</string>
-    <string name="clipboard_action_delete">删除</string>
     <string name="clipboard_action_select">选择</string>
-    <string name="clipboard_options_title">剪辑选项</string>
     <string name="clipboard_items_deleted">%1$d 项已删除</string>
     <string name="shift_recapitalizes_word">Shift 更改键入单词的大小写</string>
     <string name="shift_recapitalizes_word_summary">在单词末尾按 Shift 键可在小写、大写和大写之间循环（带大写锁定）</string>
     <string name="action_back">后退</string>
-    <string name="action_clear_search">清除搜索</string>
     <string name="touchpad_close">关闭触摸板模式</string>
     <string name="text_expander_greeting_morning">早上好</string>
     <string name="text_expander_greeting_afternoon">下午好</string>
@@ -1587,7 +1317,7 @@
     <string name="voice_plugin_connect">连接</string>
     <string name="voice_plugin_uninstall">卸载</string>
     <string name="voice_plugin_update_available_msg">语音插件有更新！\n已安装版本：%1$s\n最新版本：%2$s\n\n访问 GitHub 发布页面下载和更新。</string>
-    <string name="voice_plugin_active_msg">语音插件处于活动状态（版本%1$s）。\n\nLeanType 语音插件可处理高性能设备上 Whisper 语音到文本推理。</string>
+    <string name="voice_plugin_active_msg">语音插件处于活动状态（版本%1$s）。</string>
     <string name="voice_plugin_disconnected_msg">语音插件已安装在此设备上，但当前已断开连接。\n\n点击“连接”以建立连接。</string>
     <string name="voice_plugin_download_latest_msg">从 GitHub 下载最新的语音插件（版本%1$s），以实现私密、快速的离线语音输入。</string>
     <string name="voice_plugin_download_required_msg">离线语音输入需要 LeanType 语音插件 (com.leanbitlab.leantype.voice.offline)。\n\n从 GitHub 下载语音插件以启用私密、快速的离线语音输入。</string>
@@ -1636,15 +1366,13 @@
     <string name="voice_cpu_threads_6">6线程（高性能）</string>
     <string name="voice_cpu_threads_8">8 线程（最大速度）</string>
     <string name="voice_custom_prompt_title">词汇和上下文提示</string>
-    <string name="voice_custom_prompt_desc">指导 Whisper 使用技术术语、名称、俚语或行话</string>
-    <string name="voice_whisper_keep_loaded_title">保持耳语加载</string>
+    <string name="voice_custom_prompt_desc">技术术语、名称、俚语或行话</string>
     <string name="voice_keep_loaded_always">永远铭记在心</string>
     <string name="voice_keep_loaded_15m">记住15分钟</string>
     <string name="voice_keep_loaded_5m">记住5分钟</string>
     <string name="voice_keep_loaded_1m">记住1分钟</string>
     <string name="voice_keep_loaded_never">会话结束后立即卸载</string>
     <string name="voice_ai_provider_model_title">AI提供商和语音模型</string>
-    <string name="voice_whisper_import_dispatched">Whisper模型进口发货</string>
     <string name="voice_model_import_failed_format">模型导入失败：%s</string>
     <string name="voice_model_multilingual">多种语言</string>
     <string name="app_quirks_hide_suggestion_strip">隐藏建议条</string>
@@ -1653,7 +1381,6 @@
     <string name="app_quirks_hide_toolbar_summary">在此应用程序中键入内容时隐藏工具栏键、操作和展开按钮</string>
     <string name="app_quirks_badge_no_suggestions">没有建议</string>
     <string name="app_quirks_badge_no_toolbar">无工具栏</string>
-    <string name="text_expander_tag_desc_date_format">格式化日期（例如%date:yyyy/MM/dd% 或%date:format(pattern)%）</string>
     <string name="app_quirks_always_show_suggestions">始终显示建议</string>
     <string name="app_quirks_always_show_suggestions_summary">忽略此应用程序的禁用建议的请求</string>
     <string name="app_quirks_badge_always_suggestions">总是建议</string>
@@ -1673,32 +1400,24 @@
     <string name="gif_error_timeout">超时</string>
     <string name="gif_error_busy">GIF 插件繁忙，请重试</string>
     <string name="gif_error_generic">无法加载 GIF</string>
-    <string name="gif_insertion_unsupported">应用程序不支持GIF插入</string>
-    <string name="gif_install_plugin">安装 GIF 插件</string>
     <string name="gif_settings_title">GIF 搜索</string>
     <string name="gif_plugin_status_title">插件状态</string>
     <string name="gif_plugin_not_installed_desc">GIF 插件为 GIPHY、Klipy 和其他提供商提供搜索和插入功能，而无需授予键盘的网络访问权限。</string>
     <string name="gif_plugin_untrusted_desc">安装的 GIF 插件签名与受信任的证书不匹配。</string>
     <string name="gif_plugin_unavailable_desc">GIF 插件服务没有响应。请启动该插件一次或验证其权限。</string>
-    <string name="gif_download_plugin">下载插件</string>
     <string name="gif_providers_title">可用的提供商</string>
     <string name="gif_dialog_title">配置API密钥</string>
     <string name="gif_provider_configured">已配置</string>
     <string name="gif_provider_not_configured">需要 API 密钥</string>
     <string name="gif_enter_api_key">输入 API 密钥</string>
-    <string name="gif_clear_key">清除</string>
-    <string name="gif_save">节省</string>
     <string name="gif_connecting">正在连接…</string>
     <string name="gif_api_key_saved">API 密钥已保存</string>
     <string name="gif_api_key_cleared">API密钥已清除</string>
     <string name="gif_provider_active">积极的</string>
-    <string name="gif_set_as_active">设置为活动状态</string>
-    <string name="gif_search_hint_provider">搜索%s…</string>
     <string name="gif_search_clear">清除搜索</string>
     <string name="gif_retry">重试</string>
     <string name="gif_open_settings">打开设置</string>
     <string name="gif_no_results_query">找不到“%s”的 GIF</string>
-    <string name="gif_inserting">正在发送 GIF...</string>
     <string name="gif_category_gifs">动图</string>
     <string name="gif_category_stickers">贴纸</string>
     <string name="gif_category_memes">梗图</string>
@@ -1736,25 +1455,19 @@
     <string name="cjk_candidate_prev_page">以前的候选人</string>
     <string name="cjk_candidate_next_page">下一位候选人</string>
     <string name="cjk_settings_title">中日韩输入</string>
-    <string name="cjk_settings_summary">中日韩作文引擎</string>
     <string name="cjk_plugin_management">插件管理</string>
     <string name="load_cjk_plugin">加载 CJK 配套插件</string>
-    <string name="load_cjk_plugin_summary">提供中文拼音和日文罗马字-假名-汉字转换</string>
-    <string name="load_cjk_plugin_button_delete">删除插件</string>
     <string name="load_cjk_plugin_success">CJK 插件导入成功</string>
     <string name="load_cjk_plugin_failed">无法加载 CJK 插件 APK</string>
     <string name="cjk_plugin_active_status">插件活跃</string>
     <string name="cjk_plugin_active_version_status">插件处于活动状态（v%s）</string>
-    <string name="cjk_plugin_not_installed">插件未安装</string>
     <string name="cjk_plugin_downloading">正在下载 CJK 插件...</string>
     <string name="cjk_plugin_update_available_dialog">CJK 插件有更新！\n本地版本：%1$s\n最新版本：%2$s\n\n您要下载并更新吗？</string>
     <string name="cjk_plugin_active_warning">CJK 配套插件处于活动状态（版本%s）。\n\n警告：加载外部代码可能存在安全风险。仅使用您信任来源的插件。</string>
     <string name="cjk_plugin_download_dialog_msg">下载或加载官方 LeanType CJK 配套插件 (APK) 以启用中文拼音和日文罗马字假名汉字输入。\n\n警告：加载外部代码可能存在安全风险。仅使用您信任来源的插件。</string>
     <string name="cjk_plugin_download_dialog_version_msg">下载或加载 LeanType CJK 插件 (%s) 以启用中文拼音和日文罗马字假名汉字输入。\n\n警告：加载外部代码可能存在安全风险。仅使用您信任来源的插件。</string>
-    <string name="cjk_plugin_button_download">下载并安装</string>
     <string name="cjk_plugin_button_download_version">下载并安装 (%s)</string>
     <string name="cjk_plugin_button_update_version">更新至%s</string>
-    <string name="cjk_plugin_button_load_storage">从存储加载 (APK)</string>
     <string name="cjk_plugin_loaded_restarting">CJK 插件已加载。正在重新启动...</string>
     <string name="cjk_plugin_removed_restarting">CJK 插件已删除。正在重新启动...</string>
     <string name="cjk_plugin_open_browser_toast">在浏览器中打开 GitHub 版本...下载 APK 并使用“从存储加载”</string>
@@ -1788,33 +1501,226 @@
     <string name="message_keycodes_reference">键码和操作参考：%s</string>
     <string name="updates_plugins_title">配套插件</string>
     <string name="updates_plugin_update_available">新版本%s可用</string>
-    <string name="updates_plugin_updates_found">可用插件更新</string>
-    <string name="fine_tune_theme_summary">调整角半径、导航栏颜色、背景模糊和自定义图标</string>
-    <string name="fine_tune_key_previews_summary">配置弹出预览大小、半径、垂直偏移和动画速度</string>
-    <string name="fine_tune_keyboard_layout_summary">调整侧面和底部填充、缩小按键间隙、分割间距和字体比例</string>
-    <string name="fine_tune_haptics_summary">配置触觉引擎选择、振动幅度和请勿打扰覆盖</string>
-    <string name="fine_tune_additional_keys_summary">配置本地化数字、符号编号行、切换键和弹出行为</string>
-    <string name="fine_tune_clipboard_summary">调整固定项目顺序、折叠和剪贴板字体大小</string>
-    <string name="fine_tune_toolbar_summary">配置自动扩展、键入自动隐藏、按键对齐和硬件键盘模式</string>
-    <string name="fine_tune_gesture_summary">配置浮动预览位置、轨迹淡出速度和空间感知手势打字</string>
-    <string name="fine_tune_swipes_summary">配置垂直滑动操作、滑动距离、灵敏度和触摸板设置</string>
-    <string name="fine_tune_advanced_summary">配置硬件键盘布局、URL 检测和实验标志</string>
     <string name="fine_tune_foldable_title">可折叠大显示屏</string>
-    <string name="fine_tune_foldable_summary">配置键盘高度、分割布局和展开时的填充</string>
     <string name="unfolded_keyboard_height_scale">展开键盘高度</string>
     <string name="unfolded_bottom_padding_scale">展开底部衬垫</string>
     <string name="unfolded_split_keyboard">展开时拆分键盘</string>
     <string name="unfolded_split_spacer_scale">展开的分离式间隔标尺</string>
-    <string name="fine_tune_autocorrect_title">自动更正</string>
-    <string name="fine_tune_prediction_title">预测详情</string>
-    <string name="fine_tune_theme_title">主题和边框</string>
     <string name="fine_tune_key_previews_title">关键弹出窗口和预览</string>
-    <string name="fine_tune_keyboard_layout_title">键盘大小和字体</string>
-    <string name="fine_tune_haptics_title">触觉和振动</string>
-    <string name="fine_tune_additional_keys_title">辅助键和布局键</string>
-    <string name="fine_tune_clipboard_title">剪贴板行为</string>
     <string name="fine_tune_toolbar_title">工具栏行为</string>
     <string name="fine_tune_gesture_title">手势打字</string>
     <string name="fine_tune_swipes_title">滑动手势和触摸板</string>
     <string name="fine_tune_advanced_title">物理键盘和实验</string>
+    <string name="import_blocked_words">导入屏蔽词</string>
+    <string name="export_blocked_words">导出被阻止的单词</string>
+    <string name="blocked_words_imported_count">导入的%1$d块单词（跳过%2$d重复项）</string>
+    <string name="blocked_words_exported_count">已导出%1$d阻止的字词</string>
+    <string name="blocked_words_no_words_to_export">没有要导出的屏蔽词</string>
+    <string name="blocked_words_import_failed">无法导入阻止的字词：%1$s</string>
+    <string name="blocked_words_export_failed">无法导出阻止的字词：%1$s</string>
+    <string name="select_import_language">为没有语言标签的导入单词选择默认语言：</string>
+    <string name="clear_learned_words_title">清晰学过的单词</string>
+    <string name="clear_learned_words_success">已学单词清除</string>
+    <string name="space_swipe_delete_word_entry">删除单词</string>
+    <string name="personal_dict_export">导出词典</string>
+    <string name="personal_dict_exported_count">已导出%1$d个字</string>
+    <string name="personal_dict_export_failed">导出失败：%1$s</string>
+    <string name="auto_pair_symbols_title">自动配对符号</string>
+    <string name="auto_pair_symbols_summary">自动插入右括号、引号和标题标记</string>
+    <string name="font_style">字体样式</string>
+    <string name="style_active_indicator">活跃风格：%s</string>
+    <string name="style_active_none">无（纯文本）</string>
+    <string name="style_plain">普通的</string>
+    <string name="setup_skip_action">跳至设置</string>
+    <string name="setup_wizard_title">设置向导</string>
+    <string name="setup_not_active_title">启用%s</string>
+    <string name="setup_not_active_summary">点击完成键盘设置</string>
+    <string name="setup_welcome_summary">运行初始设置和配置向导</string>
+    <string name="localized_numbers_in_popups">弹出窗口中的本地化数字</string>
+    <string name="localized_numbers_in_popups_summary">当数字行使用拉丁数字时，在数字行弹出窗口中显示本地化数字</string>
+    <string name="text_expander_suggestions_title">在建议中显示</string>
+    <string name="text_expander_suggestions_summary">键入时在建议条中显示可扩展的文本片段。</string>
+    <string name="text_expander_suggestions_only_title">仅建议（无自动扩展）</string>
+    <string name="text_expander_suggestions_only_summary">仅当从建议中选择时才展开文本，从而防止自动插入。</string>
+    <string name="proofread_error">校对失败：%s</string>
+    <string name="proofread_no_text">没有文字需要校对</string>
+    <string name="proofread_no_api_key">Gemini API 密钥未设置。进入设置 → AI 集成。</string>
+    <string name="restart_ime_title">重启键盘</string>
+    <string name="restart_ime_summary">重新加载所有模型、插件和后台服务</string>
+    <string name="restart_ime_dialog_title">进程重新加载</string>
+    <string name="restart_ime_dialog_message">这将终止键盘进程并重新启动“设置”。所有模型、插件和后台服务都将被干净地重新加载。</string>
+    <string name="restart_ime_confirm">立即重新启动</string>
+    <string name="text_expander_all_as_text">批量编辑器</string>
+    <string name="text_expander_all_title">批量编辑器</string>
+    <string name="text_expander_shortcuts_count">%d 个快捷方式</string>
+    <string name="text_expander_all_hint">格式：=== 快捷方式 === 后跟扩展文本</string>
+    <string name="text_expander_save_file">另存为文件</string>
+    <string name="text_expander_file_name">文本快捷方式.txt</string>
+    <string name="text_expander_file_error">无法读取或写入文件</string>
+    <string name="text_expander_restore_previous">恢复以前的</string>
+    <string name="text_expander_restore_previous_confirm">将快捷方式恢复为上次保存之前的状态？当前状态将被保留，因此您可以切换回来。</string>
+    <string name="text_expander_no_changes">没有变化</string>
+    <string name="text_expander_saved">已保存</string>
+    <string name="text_expander_save_question">保存更改吗？</string>
+    <string name="text_expander_changes">%1$d新，%2$d已更改，%3$d已删除</string>
+    <string name="text_expander_changes_deleted">已删除：%s</string>
+    <string name="text_expander_errors_title">请更正</string>
+    <string name="text_expander_error_text_before">第%d行：第一行 === 快捷方式 === 行之前的文本</string>
+    <string name="text_expander_error_empty_shortcut">第%d行：缺少快捷方式</string>
+    <string name="text_expander_error_space">第%1$d行：\"%2$s\" 中不允许有空格</string>
+    <string name="text_expander_error_empty_text">第%1$d行：\"%2$s\" 没有文本</string>
+    <string name="text_expander_error_duplicate">第%1$d行：\"%2$s\" 出现两次</string>
+    <string name="text_expander_error_regex">第%1$d行：无效的正则表达式 \"%2$s\"</string>
+    <string name="text_expander_discard_title">放弃您的更改吗？</string>
+    <string name="text_expander_discard">丢弃</string>
+    <string name="text_expander_options_category">配置</string>
+    <string name="text_expander_tools_category">管理与工具</string>
+    <string name="text_expander_guide_title">在线指南和语法参考</string>
+    <string name="text_expander_guide_summary">动态占位符、正则表达式模式和修饰符的完整指南</string>
+    <string name="text_expander_all_as_text_summary">以纯文本形式编辑、导出和导入快捷方式</string>
+    <string name="text_expander_attach_image">附上照片或图像</string>
+    <string name="text_expander_attach_image_desc">从存储中选择照片、图表或图像</string>
+    <string name="text_expander_change_image">更改照片</string>
+    <string name="text_expander_remove_image">删除照片</string>
+    <string name="text_expander_image_shortcut_badge">照片</string>
+    <string name="text_expander_image_optional_label">可选标题或标签</string>
+    <string name="text_expander_delete_confirm_title">删除快捷方式</string>
+    <string name="text_expander_delete_confirm_message">您确定要删除\"%s\"吗？</string>
+    <string name="text_expander_create_first_button">创建快捷方式</string>
+    <string name="text_expander_file_too_large">所选图像超出最大大小限制 (20 MB)</string>
+    <string name="text_expander_image_attached">附照片</string>
+    <string name="active_keyboards_title">有源键盘</string>
+    <string name="add_language_title">添加语言</string>
+    <string name="add_language_summary">管理和启用输入语言</string>
+    <string name="auto_correct_indicator_underline_title">自动更正指示器下划线</string>
+    <string name="auto_correct_indicator_underline_summary">在键入时自动更正的单词下显示下划线</string>
+    <string name="after_keyboard_reopen">重新打开键盘</string>
+    <string name="text_expander_image_missing">未找到图像文件。编辑快捷方式以重新附加它。</string>
+    <string name="text_expander_image_missing_short">图片丢失 - 点击重新连接</string>
+    <string name="text_expander_image_load_failed">无法加载或处理所选图像</string>
+    <string name="text_expander_image_processing">正在准备图像...</string>
+    <string name="voice_max_duration_10m">10分钟</string>
+    <string name="text_expander_prefix_autocomplete_title">自动完成快捷方式</string>
+    <string name="text_expander_prefix_autocomplete_summary">输入 2 个以上字符后，建议对无前缀文本和图像快捷方式进行部分匹配（带前缀的快捷方式也会自动完成）。</string>
+    <string name="unfolded_side_padding_scale">展开侧垫</string>
+    <string name="voice_futo_models_title">FUTO 语音模型 (ACFT)</string>
+    <string name="button_browse">浏览</string>
+    <string name="voice_transcribe_while_speaking_title">说话时转录</string>
+    <string name="voice_piecewise_field_changed">听写停止：文本字段发生变化，其余部分未插入</string>
+    <string name="settings_search_show_in_screen">在其屏幕上显示</string>
+    <string name="custom_text_styles_title">自定义文本样式</string>
+    <string name="custom_text_styles_summary">每行一种样式。格式：名称：样式为 A-Z a-z 0-9（52 或 62 个字符）。</string>
+    <string name="voice_transcribe_while_speaking_summary">缩短长时间听写的等待时间</string>
+    <string name="backup_category_personal_dictionary">个人词典</string>
+    <string name="backup_category_text_expander">文本扩展器</string>
+    <string name="gif_pack_close">关闭表情包</string>
+    <string name="settings_screen_gestures_swipes">手势和滑动</string>
+    <string name="settings_category_input_sound_vibration">输入、声音和振动</string>
+    <string name="settings_category_size_layout_fonts">大小、布局和字体</string>
+    <string name="settings_group_keyboard">键盘</string>
+    <string name="settings_group_typing">打字</string>
+    <string name="settings_group_extras">附加功能</string>
+    <string name="settings_group_system">系统</string>
+    <string-array name="translate_language_names">
+        <item>英语</item>
+        <item>西班牙语</item>
+        <item>法语</item>
+        <item>德语</item>
+        <item>意大利语</item>
+        <item>葡萄牙语</item>
+        <item>中文 (简体)</item>
+        <item>中文 (繁体)</item>
+        <item>日语</item>
+        <item>韩语</item>
+        <item>阿拉伯语</item>
+        <item>俄语</item>
+        <item>印地语</item>
+        <item>孟加拉语</item>
+        <item>印度尼西亚语</item>
+        <item>荷兰语</item>
+        <item>土耳其语</item>
+        <item>波兰语</item>
+        <item>乌克兰语</item>
+        <item>瑞典语</item>
+        <item>丹麦语</item>
+        <item>挪威语</item>
+        <item>芬兰语</item>
+        <item>希腊语</item>
+        <item>希伯来语</item>
+        <item>泰语</item>
+        <item>越南语</item>
+        <item>泰米尔语</item>
+        <item>泰卢固语</item>
+        <item>马拉地语</item>
+        <item>古吉拉特语</item>
+        <item>卡纳达语</item>
+        <item>马拉雅拉姆语</item>
+        <item>乌尔都语</item>
+        <item>波斯语</item>
+        <item>斯瓦希里语</item>
+        <item>罗马尼亚语</item>
+        <item>捷克语</item>
+        <item>匈牙利语</item>
+        <item>菲律宾语 (他加禄语)</item>
+        <item>马来语</item>
+        <item>塞尔维亚语</item>
+        <item>克罗地亚语</item>
+        <item>保加利亚语</item>
+        <item>斯洛伐克语</item>
+        <item>斯洛文尼亚语</item>
+        <item>立陶宛语</item>
+        <item>拉脱维亚语</item>
+        <item>爱沙尼亚语</item>
+        <item>加泰罗尼亚语</item>
+        <item>巴斯克语</item>
+    </string-array>
+    <string name="language_pack_title">应用翻译</string>
+    <string name="language_pack_installed">%s：已安装</string>
+    <string name="language_pack_missing">%s：未安装，应用将显示英文</string>
+    <string name="language_pack_dialog_title">%s 的翻译</string>
+    <string name="language_pack_dialog_message">为了保持应用体积小巧，翻译文件需单独下载。请下载 %s 的翻译，或从文件导入。</string>
+    <string name="language_pack_download_failed">下载失败。此应用版本暂无可用翻译。</string>
+    <string name="language_pack_wrong_build">此翻译文件适用于其他应用版本。</string>
+    <string name="language_pack_invalid">此文件不是翻译文件。</string>
+    <string name="storage_language_packs">应用翻译（%d）</string>
+    <string name="storage_item_language_pack_desc">已下载的应用翻译（界面文字）</string>
+    <string name="storage_type_language_pack">应用翻译</string>
+    <string name="ocr_camera_failed">相机无法启动。点按即可重试。</string>
+    <string name="handwriting_not_recognized">无法识别手写内容。请重试。</string>
+    <string name="cursor_swipe_step">滑动光标时的步长</string>
+    <string name="cursor_swipe_step_summary">在空格键或删除键上滑动时，每个字符所需的手指移动距离。数值越大，移动越慢</string>
+    <string name="ai_cancelled">AI 请求已取消</string>
+    <string name="learned_words">已学习的词语</string>
+    <string name="learned_words_summary">查看并删除通过输入学习到的单个词语</string>
+    <string name="learned_words_empty">当前键盘语言暂无已学习的词语</string>
+    <string name="clear_learned_words_details">这将删除您在所有语言中输入时学习到的所有词语和下一个词建议。您的个人词典和已屏蔽的词语将保留。此操作无法撤销。</string>
+    <string name="auto_add_learned_words">自动添加已学习的词语</string>
+    <string name="auto_add_learned_words_summary">将键盘从您的输入中学到的词语保存到设备的个人词典中</string>
+    <string name="prefs_physical_key_long_press_popup">按住实体键显示弹出字符</string>
+    <string name="prefs_physical_key_long_press_popup_summary">按住实体键时，候选栏会显示其弹出字符，选择一个即可替换已输入的字母</string>
+    <string name="clipboard_history_retention">历史记录保留时间</string>
+    <string name="abbreviation_unit_hours">%s 小时</string>
+    <string name="abbreviation_unit_days">%s 天</string>
+    <string name="abbreviation_unit_months">%s 月</string>
+    <string name="abbreviation_unit_years">%s 年</string>
+    <string name="theme_name_dynamic_vivid">动态配色（鲜艳）</string>
+    <string name="theme_name_warm_night">暖夜</string>
+    <string name="theme_name_high_contrast_light">高对比度浅色</string>
+    <string name="theme_name_high_contrast_dark">高对比度深色</string>
+    <string name="theme_name_arctic">极地</string>
+    <string name="theme_name_solar_light">日光浅色</string>
+    <string name="theme_name_solar_dark">日光深色</string>
+    <string name="theme_name_ocean">海洋</string>
+    <string name="theme_name_dynamic_subtle">动态配色（柔和）</string>
+    <string name="theme_name_clean_light">简洁浅色</string>
+    <string name="theme_name_clean_dark">简洁深色</string>
+    <string name="theme_name_graphite">石墨</string>
+    <string name="theme_name_pure_black">纯黑（调暗）</string>
+    <string name="theme_name_deep_sea">深海</string>
+    <string name="theme_name_pastel">粉彩</string>
+    <string name="auto">自动</string>
+    <string name="layout_handwriting_bottom_row">手写底部行</string>
+    <string name="layout_handwriting_bottom_row_with_action">带操作键的手写底部行</string>
+    <string name="fade_unavailable_toolbar_keys">淡化不可用的按键</string>
+    <string name="sponsor_dialog_monthly_message">LeanType 免费使用，没有广告，也不进行追踪。如果有 25 人每月捐助 5 美元，它就能持续积极开发。您愿意成为其中一员吗？</string>
 </resources>

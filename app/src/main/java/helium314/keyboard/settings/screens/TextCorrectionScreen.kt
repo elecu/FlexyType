@@ -26,12 +26,11 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.CategorizedSettingsScreen
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.preferences.ExpandablePreference
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SliderPreference
@@ -49,9 +48,8 @@ fun TextCorrectionScreen(
     val prefChanged = (activity?.prefChanged ?: MutableStateFlow(0)).collectAsState()
 
     val autocorrectEnabled = prefs.getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION)
-    val fineTuneAutocorrectExpanded = prefs.getBoolean(Settings.PREF_EXPAND_FINE_TUNE_AUTOCORRECT, Defaults.PREF_EXPAND_FINE_TUNE_AUTOCORRECT)
 
-    val items = remember(autocorrectEnabled, fineTuneAutocorrectExpanded, prefChanged.value) {
+    val items = remember(autocorrectEnabled, prefChanged.value) {
         listOf(
             // Corrections
             R.string.settings_category_correction,
@@ -59,12 +57,12 @@ fun TextCorrectionScreen(
             Settings.PREF_AUTO_CORRECTION,
             if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS else null,
             if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_TRIGGER else null,
+            if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS else null,
             if (autocorrectEnabled) Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT else null,
-            Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS,
-            if (autocorrectEnabled) Settings.PREF_EXPAND_FINE_TUNE_AUTOCORRECT else null,
-            if (autocorrectEnabled && fineTuneAutocorrectExpanded) Settings.PREF_AUTO_CORRECT_THRESHOLD else null,
-            if (autocorrectEnabled && fineTuneAutocorrectExpanded) Settings.PREF_MORE_AUTO_CORRECTION else null,
-            if (autocorrectEnabled && fineTuneAutocorrectExpanded) Settings.PREF_AUTOCORRECT_SHORTCUTS else null,
+            if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_INDICATOR_UNDERLINE else null,
+            if (autocorrectEnabled) Settings.PREF_AUTO_CORRECT_THRESHOLD else null,
+            if (autocorrectEnabled) Settings.PREF_MORE_AUTO_CORRECTION else null,
+            if (autocorrectEnabled) Settings.PREF_AUTOCORRECT_SHORTCUTS else null,
 
             // Capitalization
             R.string.auto_cap,
@@ -75,9 +73,11 @@ fun TextCorrectionScreen(
             // Space
             R.string.settings_category_space,
             Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
+            Settings.PREF_AUTO_PAIR_SYMBOLS,
             Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION,
             Settings.PREF_AUTOSPACE_AFTER_EMOJI,
             Settings.PREF_AUTOSPACE_AFTER_SUGGESTION,
+            Settings.PREF_IMMEDIATE_AUTO_SPACE,
             Settings.PREF_SHIFT_REMOVES_AUTOSPACE,
             Settings.PREF_PRESERVE_SPACE_BEFORE_PUNCTUATION,
 
@@ -86,11 +86,12 @@ fun TextCorrectionScreen(
             Settings.PREF_ABC_AFTER_SYMBOL_SPACE,
             Settings.PREF_ABC_AFTER_NUMPAD_SPACE,
             Settings.PREF_ABC_AFTER_EMOJI,
-            Settings.PREF_ABC_AFTER_CLIP
+            Settings.PREF_ABC_AFTER_CLIP,
+            Settings.PREF_ABC_ON_REOPEN
         )
     }
 
-    SearchSettingsScreen(
+    CategorizedSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_correction),
         settings = items
@@ -112,12 +113,17 @@ fun createCorrectionSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS,
         R.string.auto_correct_aggressiveness_title
     ) { setting ->
-        val prefs = LocalContext.current.prefs()
+        val ctx = LocalContext.current
+        val prefs = ctx.prefs()
+        val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
+        if ((b?.value ?: 0) < 0)
+            Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
         val defaultLevel = Settings.readAutoCorrectAggressiveness(prefs)
         SliderPreference(
             name = setting.title,
             key = setting.key,
             default = defaultLevel,
+            resetDefault = Defaults.PREF_AUTO_CORRECT_AGGRESSIVENESS,
             range = 1f..4f,
             stepSize = 1,
             onConfirmed = { value ->
@@ -132,11 +138,6 @@ fun createCorrectionSettings(context: Context) = listOf(
                 }
             }
         )
-    },
-    Setting(context, Settings.PREF_EXPAND_FINE_TUNE_AUTOCORRECT,
-        R.string.fine_tune_autocorrect_title, R.string.fine_tune_autocorrect_summary
-    ) {
-        ExpandablePreference(it, Defaults.PREF_EXPAND_FINE_TUNE_AUTOCORRECT)
     },
     Setting(context, Settings.PREF_AUTO_CORRECT_TRIGGER, R.string.auto_correction_trigger) {
         val items = listOf(
@@ -153,15 +154,8 @@ fun createCorrectionSettings(context: Context) = listOf(
         SwitchPreference(
             setting = setting,
             default = Defaults.PREF_MORE_AUTO_CORRECTION,
-            onCheckedChange = { more ->
-                val threshold = prefs.getFloat(Settings.PREF_AUTO_CORRECT_THRESHOLD, Defaults.PREF_AUTO_CORRECT_THRESHOLD)
-                val level = when {
-                    threshold < 0f -> Settings.AUTO_CORRECT_LEVEL_VERY_AGGRESSIVE
-                    more -> Settings.AUTO_CORRECT_LEVEL_AGGRESSIVE
-                    threshold >= 0.18f -> Settings.AUTO_CORRECT_LEVEL_MODEST
-                    else -> Settings.AUTO_CORRECT_LEVEL_BALANCED
-                }
-                prefs.edit { putInt(Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS, level) }
+            onCheckedChange = {
+                prefs.edit { remove(Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS) } // the level follows from the other settings
             }
         )
     },
@@ -181,25 +175,23 @@ fun createCorrectionSettings(context: Context) = listOf(
             setting = setting,
             items = items,
             default = Defaults.PREF_AUTO_CORRECT_THRESHOLD,
-            onChanged = { threshold ->
-                val more = prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION)
-                val level = when {
-                    threshold < 0f -> Settings.AUTO_CORRECT_LEVEL_VERY_AGGRESSIVE
-                    more -> Settings.AUTO_CORRECT_LEVEL_AGGRESSIVE
-                    threshold >= 0.18f -> Settings.AUTO_CORRECT_LEVEL_MODEST
-                    else -> Settings.AUTO_CORRECT_LEVEL_BALANCED
-                }
-                prefs.edit { putInt(Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS, level) }
+            onChanged = {
+                prefs.edit { remove(Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS) } // the level follows from the other settings
             }
         )
+    },
+    Setting(Settings.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS, // "Auto-correction: Numbers", from existing strings
+        "${context.getString(R.string.autocorrect)}: ${context.getString(R.string.layout_number)}"
+    ) {
+        SwitchPreference(it, Defaults.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS)
     },
     Setting(context, Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, R.string.backspace_reverts_autocorrect) {
         SwitchPreference(it, Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT)
     },
-    Setting(context, Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS,
-        R.string.backspace_repeat_deletes_words, R.string.backspace_repeat_deletes_words_summary
+    Setting(context, Settings.PREF_AUTO_CORRECT_INDICATOR_UNDERLINE,
+        R.string.auto_correct_indicator_underline_title, R.string.auto_correct_indicator_underline_summary
     ) {
-        SwitchPreference(it, Defaults.PREF_BACKSPACE_REPEAT_DELETES_WORDS)
+        SwitchPreference(it, Defaults.PREF_AUTO_CORRECT_INDICATOR_UNDERLINE)
     },
     Setting(context, Settings.PREF_AUTO_CAP,
         R.string.auto_cap, R.string.auto_cap_summary
@@ -219,6 +211,11 @@ fun createCorrectionSettings(context: Context) = listOf(
     ) {
         SwitchPreference(it, Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD)
     },
+    Setting(context, Settings.PREF_AUTO_PAIR_SYMBOLS,
+        R.string.auto_pair_symbols_title, R.string.auto_pair_symbols_summary
+    ) {
+        SwitchPreference(it, Defaults.PREF_AUTO_PAIR_SYMBOLS)
+    },
     Setting(context, Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION,
         R.string.autospace_after_punctuation, R.string.autospace_after_punctuation_summary
     ) {
@@ -233,7 +230,12 @@ fun createCorrectionSettings(context: Context) = listOf(
         SwitchPreference(it, Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION)
     },
     Setting(context, Settings.PREF_IMMEDIATE_AUTO_SPACE, R.string.immediate_auto_space, R.string.immediate_auto_space_summary) {
-        SwitchPreference(it, Defaults.PREF_IMMEDIATE_AUTO_SPACE)
+        val prefs = LocalContext.current.prefs()
+        SwitchPreference(
+            it,
+            Defaults.PREF_IMMEDIATE_AUTO_SPACE,
+            enabled = prefs.getBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION)
+        )
     },
     Setting(context, Settings.PREF_SHIFT_REMOVES_AUTOSPACE, R.string.shift_removes_autospace, R.string.shift_removes_autospace_summary) {
         SwitchPreference(it, Defaults.PREF_SHIFT_REMOVES_AUTOSPACE)
@@ -256,6 +258,9 @@ fun createCorrectionSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_ABC_AFTER_CLIP, R.string.switch_keyboard_after, R.string.after_clip) {
         SwitchPreference(it, Defaults.PREF_ABC_AFTER_CLIP)
+    },
+    Setting(context, Settings.PREF_ABC_ON_REOPEN, R.string.switch_keyboard_after, R.string.after_keyboard_reopen) {
+        SwitchPreference(it, Defaults.PREF_ABC_ON_REOPEN)
     },
 )
 

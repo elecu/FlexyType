@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import helium314.keyboard.latin.utils.Log
 import java.util.Collections
 
@@ -17,8 +16,8 @@ object BrowserDetector {
         // Standard Browsers
         "com.android.chrome", "org.chromium.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
         "org.mozilla.fennec_fdroid", "org.mozilla.fenix", "org.mozilla.firefox_beta", "org.mozilla.focus",
-        "org.mozilla.klar", "org.mozilla.firefox", "org.ironfoxoss.ironfox", "net.waterfox.android.release",
-        "io.github.forkmaintainers.iceraven", "com.zen.web.tools.browser",
+        "org.mozilla.klar", "org.mozilla.firefox", "org.ironfoxoss.ironfox", "org.ironfoxoss.ironfox.nightly",
+        "net.waterfox.android.release", "io.github.forkmaintainers.iceraven", "com.zen.web.tools.browser",
         "com.brave.browser", "com.vivaldi.browser", "com.kiwibrowser.browser", "com.opera.browser",
         "mark.via.gp", "com.microsoft.emmx", "org.bromite.bromite", "com.duckduckgo.mobile.android",
         "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta",
@@ -44,11 +43,7 @@ object BrowserDetector {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).apply {
                     addCategory(Intent.CATEGORY_BROWSABLE)
                 }
-                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    PackageManager.MATCH_ALL
-                } else {
-                    0
-                }
+                val flags = PackageManager.MATCH_ALL
                 val resolveInfos = appContext.packageManager.queryIntentActivities(intent, flags)
                 for (info in resolveInfos) {
                     val pkg = info.activityInfo?.packageName
@@ -65,8 +60,8 @@ object BrowserDetector {
 
     private val GECKO_BROWSER_PACKAGES = setOf(
         "org.mozilla.fennec_fdroid", "org.mozilla.fenix", "org.mozilla.firefox_beta", "org.mozilla.focus",
-        "org.mozilla.klar", "org.mozilla.firefox", "org.ironfoxoss.ironfox", "net.waterfox.android.release",
-        "io.github.forkmaintainers.iceraven", "com.zen.web.tools.browser",
+        "org.mozilla.klar", "org.mozilla.firefox", "org.ironfoxoss.ironfox", "org.ironfoxoss.ironfox.nightly",
+        "net.waterfox.android.release", "io.github.forkmaintainers.iceraven", "com.zen.web.tools.browser",
         "us.spotco.fennec_dos", "org.torproject.torbrowser", "org.torproject.torbrowser_alpha",
         "org.mozilla.fenix.nightly", "jp.ablaze.floorp", "net.mullvad.mullvadbrowser"
     )

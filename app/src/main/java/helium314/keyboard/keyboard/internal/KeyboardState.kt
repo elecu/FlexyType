@@ -51,6 +51,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         fun setOneHandedModeEnabled(enabled: Boolean)
         fun switchOneHandedMode()
         fun toggleFloatingKeyboard()
+        val isDisplayedAlphabetShifted: Boolean get() = false
 
         companion object {
             const val DEBUG_ACTION = false
@@ -62,6 +63,8 @@ class KeyboardState(private val switchActions: SwitchActions) {
     val isShiftChording: Boolean get() = shiftKeyState.isChording
     private val symbolKeyState = ModifierKeyState("Symbol")
     private val alphabetShiftState = AlphabetShiftState()
+    val isAlphabetShiftLocked: Boolean get() = alphabetShiftState.isShiftLocked
+    val isAlphabetShifted: Boolean get() = alphabetShiftState.isShiftedOrShiftLocked
 
     private var switchState = SwitchState.ALPHA
 
@@ -97,7 +100,12 @@ class KeyboardState(private val switchActions: SwitchActions) {
         }
     }
 
-    fun onLoadKeyboard(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?, onHandedModeEnabled: Boolean) {
+    fun onLoadKeyboard(
+        autoCapsFlags: Int,
+        recapitalizeMode: RecapitalizeMode?,
+        onHandedModeEnabled: Boolean,
+        abcOnReopen: Boolean = false
+    ) {
         if (DEBUG_EVENT) {
             Log.d(TAG, "onLoadKeyboard: " + stateToString(autoCapsFlags, recapitalizeMode))
         }
@@ -107,15 +115,27 @@ class KeyboardState(private val switchActions: SwitchActions) {
         prevSymbolsKeyboardWasShifted = false
         shiftKeyState.onRelease()
         symbolKeyState.onRelease()
-        if (savedKeyboardState.isValid) {
+        if (savedKeyboardState.isValid && !abcOnReopen) {
             onRestoreKeyboardState(autoCapsFlags, recapitalizeMode)
             savedKeyboardState.isValid = false
         } else {
             // Reset keyboard to alphabet mode.
+            savedKeyboardState.isValid = false
             lastCustomIndex = 0
             setAlphabetKeyboard(autoCapsFlags, recapitalizeMode)
         }
         switchActions.setOneHandedModeEnabled(onHandedModeEnabled)
+    }
+
+    fun clearSavedKeyboardState() {
+        savedKeyboardState.isValid = false
+        lastCustomIndex = 0
+    }
+
+    fun resetToAlphabet(autoCapsFlags: Int = 0, recapitalizeMode: RecapitalizeMode? = null) {
+        savedKeyboardState.isValid = false
+        lastCustomIndex = 0
+        setAlphabetKeyboard(autoCapsFlags, recapitalizeMode)
     }
 
     fun onSaveKeyboardState() {
@@ -145,9 +165,10 @@ class KeyboardState(private val switchActions: SwitchActions) {
         when (savedKeyboardState.mode) {
             Mode.ALPHABET -> {
                 setAlphabetKeyboard(autoCapsFlags, recapitalizeMode)
-                setShiftLocked(savedKeyboardState.isAlphabetShiftLocked)
-                if (!savedKeyboardState.isAlphabetShiftLocked) {
-                    setShifted(savedKeyboardState.shiftMode)
+                if (savedKeyboardState.isAlphabetShiftLocked) {
+                    setShiftLocked(true)
+                } else if (savedKeyboardState.shiftMode == ShiftMode.MANUAL) {
+                    setShifted(ShiftMode.MANUAL)
                 }
             }
             Mode.SYMBOLS -> if (savedKeyboardState.shiftMode == ShiftMode.MANUAL) setSymbolsShiftedKeyboard() else setSymbolsKeyboard()
@@ -176,17 +197,17 @@ class KeyboardState(private val switchActions: SwitchActions) {
         when (shiftMode) {
             ShiftMode.UNSHIFT -> {
                 alphabetShiftState.setShifted(false)
-                if (shiftMode != prevShiftMode)
+                if (shiftMode != prevShiftMode || switchActions.isDisplayedAlphabetShifted)
                     switchActions.setAlphabetKeyboard()
             }
             ShiftMode.MANUAL -> {
                 alphabetShiftState.setShifted(true)
-                if (shiftMode != prevShiftMode)
+                if (shiftMode != prevShiftMode || !switchActions.isDisplayedAlphabetShifted)
                     switchActions.setAlphabetManualShiftedKeyboard()
             }
             ShiftMode.AUTOMATIC -> {
                 alphabetShiftState.setAutomaticShifted()
-                if (shiftMode != prevShiftMode)
+                if (shiftMode != prevShiftMode || !switchActions.isDisplayedAlphabetShifted)
                     switchActions.setAlphabetAutomaticShiftedKeyboard()
             }
             ShiftMode.SHIFT_LOCKED -> {
@@ -274,6 +295,7 @@ class KeyboardState(private val switchActions: SwitchActions) {
         isSymbolShifted = false
         this.recapitalizeMode = null
         switchState = SwitchState.ALPHA
+        alphabetShiftState.setShifted(false)
         switchActions.requestUpdatingShiftState(autoCapsFlags, recapitalizeMode)
     }
 
@@ -462,7 +484,11 @@ class KeyboardState(private val switchActions: SwitchActions) {
         }
         when (code) {
             KeyCode.SHIFT        -> onReleaseShift(withSliding, autoCapsFlags, recapitalizeMode)
-            KeyCode.CAPS_LOCK    -> setShiftLocked(!alphabetShiftState.isShiftLocked)
+            KeyCode.CAPS_LOCK    -> {
+                setShiftLocked(!alphabetShiftState.isShiftLocked)
+                // a long press on shift sends this code instead of the release of shift
+                shiftKeyState.onRelease()
+            }
             KeyCode.SYMBOL_ALPHA -> onReleaseAlphaSymbol(withSliding, autoCapsFlags, recapitalizeMode)
             KeyCode.SYMBOL       -> onReleaseSymbol(withSliding, autoCapsFlags, recapitalizeMode)
             KeyCode.ALPHA        -> onReleaseAlpha(withSliding, autoCapsFlags, recapitalizeMode)
@@ -521,6 +547,20 @@ class KeyboardState(private val switchActions: SwitchActions) {
             Log.d(TAG, "onResetKeyboardStateToAlphabet: ${stateToString(autoCapsFlags, recapitalizeMode)}")
         }
         resetKeyboardStateToAlphabet(autoCapsFlags, recapitalizeMode)
+        clearTransientShiftState()
+    }
+
+    fun clearTransientShiftState() {
+        isInDoubleTapShiftKey = false
+        isInAlphabetUnshiftedFromShifted = false
+        switchActions.cancelDoubleTapShiftKeyTimer()
+        shiftKeyState.onRelease()
+        if (savedKeyboardState.isValid && !savedKeyboardState.isAlphabetShiftLocked) {
+            savedKeyboardState.shiftMode = ShiftMode.UNSHIFT
+        }
+        if (mode == Mode.ALPHABET && !alphabetShiftState.isShiftLocked) {
+            setShifted(ShiftMode.UNSHIFT)
+        }
     }
 
     private fun updateShiftStateForRecapitalize(recapitalizeMode: RecapitalizeMode?) {

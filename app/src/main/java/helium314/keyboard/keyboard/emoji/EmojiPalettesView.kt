@@ -7,7 +7,16 @@
 
 package helium314.keyboard.keyboard.emoji
 
-import android.app.AlertDialog
+import helium314.keyboard.latin.utils.keyboardPillBackground
+import androidx.core.content.ContextCompat
+import android.graphics.drawable.ColorDrawable
+import android.widget.PopupWindow
+import helium314.keyboard.latin.utils.keyboardSearchBarBackground
+import androidx.core.graphics.ColorUtils
+import android.view.Gravity
+import android.annotation.SuppressLint
+import kotlin.math.abs
+import kotlin.math.max
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -25,7 +34,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.Window
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -40,6 +48,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.keyboard.InlineCursorTextView
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardActionListener
@@ -57,6 +66,8 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.SingleDictionaryFacilitator
+import helium314.keyboard.latin.common.startOfLastCharacter
+import helium314.keyboard.latin.common.moveByCharacters
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.common.Constants
@@ -70,7 +81,6 @@ import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.latin.utils.ResourceUtils
-import helium314.keyboard.latin.utils.getPlatformDialogThemeContext
 import helium314.keyboard.settings.SettingsActivity
 import java.io.File
 import java.io.FileOutputStream
@@ -139,7 +149,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             val recyclerView = getRecyclerView(holder.itemView)
             mViews[position] = recyclerView
             recyclerView.adapter = EmojiPalettesAdapter(mEmojiCategory, holder.mCategoryId.toInt(), this@EmojiPalettesView)
-            setupEmoticonGroups(holder.itemView, recyclerView, holder.mCategoryId.toInt() == EmojiCategory.ID_EMOTICONS)
+            setupEmoticonGroups(holder.itemView, recyclerView, holder.mCategoryId.toInt())
 
             if (!mInitialized) {
                 recyclerView.scrollToPosition(mEmojiCategory.getCurrentCategoryPageId())
@@ -170,7 +180,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             val offset = recyclerView.computeVerticalScrollOffset()
             val extent = recyclerView.computeVerticalScrollExtent()
             val range = recyclerView.computeVerticalScrollRange()
-            val percentage = offset / (range - extent).toFloat()
+            val percentage = if (range > extent) offset / (range - extent).toFloat() else 0f
 
             val currentCategorySize = mEmojiCategory.getCurrentCategoryPageCount()
             val a = (percentage * currentCategorySize).toInt()
@@ -190,6 +200,7 @@ class EmojiPalettesView @JvmOverloads constructor(
     private var mColors: Colors
     private val mEmojiLayoutParams: EmojiLayoutParams
     private var mTabStrip: LinearLayout? = null
+    private var clearRecentsPopup: PopupWindow? = null
     private var mEmojiCategoryPageIndicatorView: EmojiCategoryPageIndicatorView? = null
     private var mKeyboardActionListener: KeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER
     private val mEmojiCategory: EmojiCategory
@@ -200,15 +211,60 @@ class EmojiPalettesView @JvmOverloads constructor(
     private var mSearchResultsList: RecyclerView? = null
     private var mSearchEmptyView: TextView? = null
     private var mSearchAdapter: EmojiSearchAdapter? = null
-    private var mSearchBar: EditText? = null
+    private var mSearchBar: InlineCursorTextView? = null
     private var mInSearchMode = false
     private var mIsDownloadingEmojiDict = false
     private var mDownloadBtn: Button? = null
     private var mOriginalActionListener: KeyboardActionListener? = null
     private var mSearchKeyboardLayoutSet: KeyboardLayoutSet? = null
     private var mSearchAlphabetKeyboardId = KeyboardId.ELEMENT_ALPHABET
+    private var isCursorBlinkVisible = true
+    private var mIgnoreNextShiftRelease = false
+    private var mDeleteSwipeStartSel = -1
+    private var mCurrentDeleteSwipeStart = -1
+    private var mSearchStripLayoutListener: Pair<View, View.OnLayoutChangeListener>? = null
+
+    private fun detachSearchStripLayoutListener() {
+        mSearchStripLayoutListener?.let { (view, listener) ->
+            view.removeOnLayoutChangeListener(listener)
+        }
+        mSearchStripLayoutListener = null
+    }
+
+    private fun stripContentWidth(parentView: View?, fallbackContext: Context): Int {
+        val measured = parentView?.let { it.width - it.paddingLeft - it.paddingRight } ?: 0
+        return measured.takeIf { it > 0 } ?: ResourceUtils.getKeyboardWidth(fallbackContext, Settings.getValues())
+    }
+
+    private val cursorBlinkRunnable = object : Runnable {
+        override fun run() {
+            if (!mInSearchMode || !isAttachedToWindow || visibility != View.VISIBLE || windowVisibility != View.VISIBLE) return
+            isCursorBlinkVisible = !isCursorBlinkVisible
+            mSearchBar?.showInlineCursor = isCursorBlinkVisible
+            postDelayed(this, 500)
+        }
+    }
+
+    private fun resetCursorBlink() {
+        isCursorBlinkVisible = true
+        mSearchBar?.showInlineCursor = true
+        removeCallbacks(cursorBlinkRunnable)
+        if (mInSearchMode && isAttachedToWindow && visibility == View.VISIBLE && windowVisibility == View.VISIBLE) {
+            postDelayed(cursorBlinkRunnable, 500)
+        }
+    }
+
+    fun stopCursorBlink() {
+        removeCallbacks(cursorBlinkRunnable)
+    }
 
     val isInSearchMode: Boolean get() = mInSearchMode
+
+    fun isShowingPopupKeysPanel(): Boolean {
+        val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
+        if (bottomRow?.isShowingPopupKeysPanel() == true) return true
+        return getCurrentPageKeyboardView()?.isShowingPopupKeysPanel() == true
+    }
 
     fun onSearchTextInput(text: String?) {
         if (!mInSearchMode || text == null) return
@@ -217,6 +273,15 @@ class EmojiPalettesView @JvmOverloads constructor(
         var sel = searchBar.selectionStart
         if (sel < 0) sel = content.length
         content.insert(sel, text)
+        resetCursorBlink()
+        val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
+        if (bottomRow.keyboard?.mId?.mElementId == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
+            mSearchKeyboardLayoutSet?.let { layoutSet ->
+                PointerTracker.switchTo(bottomRow)
+                bottomRow.setKeyboard(layoutSet.getKeyboard(mSearchAlphabetKeyboardId))
+                bottomRow.setKeyPreviewPopupEnabled(Settings.getValues().mKeyPreviewPopupOn)
+            }
+        }
     }
 
     private var mEditorInfo: EditorInfo? = null
@@ -295,7 +360,7 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         findViewById<View>(R.id.emoji_search_close_btn).setOnClickListener { stopSearchMode() }
 
-        val searchBar: EditText = findViewById(R.id.emoji_search_bar)
+        val searchBar: InlineCursorTextView = findViewById(R.id.emoji_search_bar)
         mSearchBar = searchBar
         searchBar.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -329,7 +394,11 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         iconView.tag = categoryId.toLong()
         host.addView(iconView)
-        iconView.layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        val tabWidth = max(
+            ResourceUtils.getSuggestionsStripHeight(resources),
+            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width)
+        )
+        iconView.layoutParams = LayoutParams(tabWidth, ViewGroup.LayoutParams.MATCH_PARENT)
         iconView.setOnClickListener(this)
 
         if (categoryId == mEmojiCategory.getCurrentCategoryId()) {
@@ -339,27 +408,40 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         if (categoryId == EmojiCategory.ID_RECENTS) {
             iconView.setOnLongClickListener {
-                val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(context))
-                    .setTitle(R.string.clear_emoji_history_title)
-                    .setMessage(R.string.clear_emoji_history_message)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        getRecentsKeyboard().clearRecentKeys()
-                        mPager?.adapter?.notifyDataSetChanged()
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .create()
-                val window = dialog.window
-                if (window != null) {
-                    val lp = window.attributes
-                    lp.token = iconView.windowToken
-                    lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
-                    window.attributes = lp
-                    window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
-                }
-                dialog.show()
+                showClearRecentsPill(iconView)
                 true
             }
         }
+    }
+
+    /** A pill at the recents tab, a tap outside closes it without clearing. */
+    private fun showClearRecentsPill(anchor: View) {
+        val colors = Settings.getValues().mColors
+        val button = TextView(context).apply {
+            setText(R.string.clear_emoji_history_title)
+            setTextColor(colors.get(ColorType.KEY_TEXT))
+            textSize = 14f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            val icon = ContextCompat.getDrawable(context, R.drawable.ic_bin_rounded)?.mutate()
+            icon?.setTint(colors.get(ColorType.KEY_ICON))
+            icon?.setBounds(0, 0, toPx(20f), toPx(20f))
+            setCompoundDrawablesRelative(icon, null, null, null)
+            compoundDrawablePadding = toPx(8f)
+            setPadding(toPx(14f), toPx(10f), toPx(14f), toPx(10f))
+            background = keyboardPillBackground(resources)
+        }
+        val popup = PopupWindow(button, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        popup.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        popup.isOutsideTouchable = true
+        popup.elevation = toPx(8f).toFloat()
+        button.setOnClickListener {
+            popup.dismiss()
+            getRecentsKeyboard().clearRecentKeys()
+            mPager?.adapter?.notifyDataSetChanged()
+        }
+        clearRecentsPopup?.dismiss()
+        clearRecentsPopup = popup
+        popup.showAsDropDown(anchor)
     }
 
     private fun toPx(dp: Float): Int {
@@ -367,7 +449,9 @@ class EmojiPalettesView @JvmOverloads constructor(
     }
 
     private fun setupCategoryTabs() {
+        detachSearchStripLayoutListener()
         val tabStrip = mTabStrip ?: return
+        (tabStrip.parent as? EmojiTabStripScrollView)?.isHorizontalScrollLocked = false
         tabStrip.removeAllViews()
         if (Settings.getValues().mSecondaryStripVisible) {
             addTab(tabStrip, ID_SEARCH_TAB)
@@ -376,21 +460,49 @@ class EmojiPalettesView @JvmOverloads constructor(
                 if (splitToolbar && properties.mCategoryId == EmojiCategory.ID_RECENTS) continue
                 addTab(tabStrip, properties.mCategoryId)
             }
+            tabStrip.findViewWithTag<View>(mEmojiCategory.getCurrentCategoryId().toLong())?.let {
+                scrollToTab(it, smooth = false)
+            }
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility") // touch listeners handle caret placement and scroll locking, not clicks
     private fun startSearchMode() {
         Log.d("EmojiSearch", "startSearchMode() called")
         if (mInSearchMode) return
         mInSearchMode = true
+        detachSearchStripLayoutListener()
 
+        val parentView = mTabStrip?.parent as? View
+        (parentView as? EmojiTabStripScrollView)?.isHorizontalScrollLocked = true
+        (parentView as? HorizontalScrollView)?.scrollTo(0, 0)
         mTabStrip?.removeAllViews()
         val ctx = context
 
+        val containerWidth = stripContentWidth(parentView, ctx)
         val stripContainer = LinearLayout(ctx)
         stripContainer.orientation = HORIZONTAL
-        stripContainer.layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        stripContainer.layoutParams = LayoutParams(containerWidth, ViewGroup.LayoutParams.MATCH_PARENT)
         mTabStrip?.addView(stripContainer)
+        if (parentView != null) {
+            val layoutListener = View.OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                if (!mInSearchMode) return@OnLayoutChangeListener
+                val updatedWidth = stripContentWidth(v, ctx)
+                val lp = stripContainer.layoutParams
+                if (updatedWidth > 0 && lp != null && lp.width != updatedWidth) {
+                    stripContainer.post {
+                        if (!mInSearchMode || !stripContainer.isAttachedToWindow) return@post
+                        val currentLp = stripContainer.layoutParams
+                        if (currentLp != null && currentLp.width != updatedWidth) {
+                            currentLp.width = updatedWidth
+                            stripContainer.layoutParams = currentLp
+                        }
+                    }
+                }
+            }
+            parentView.addOnLayoutChangeListener(layoutListener)
+            mSearchStripLayoutListener = parentView to layoutListener
+        }
 
         val inputContainer = LinearLayout(ctx)
         inputContainer.orientation = HORIZONTAL
@@ -399,27 +511,50 @@ class EmojiPalettesView @JvmOverloads constructor(
         inputContainer.layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, inputWeight)
         inputContainer.setPadding(toPx(4f), 0, toPx(4f), 0)
 
-        val searchIcon = ImageView(ctx)
-        searchIcon.setImageResource(R.drawable.sym_keyboard_search_rounded)
-        mColors.setColor(searchIcon, ColorType.KEY_TEXT)
-        searchIcon.alpha = 0.7f
-        val iconSize = toPx(20f)
-        searchIcon.layoutParams = LayoutParams(iconSize, iconSize)
-        inputContainer.addView(searchIcon)
-
-        val searchBar = EditText(ctx).apply {
-            background = null
+        val searchBar = InlineCursorTextView(ctx).apply {
+            background = keyboardSearchBarBackground(resources)
             hint = "Search"
-            setTextColor(mColors.get(ColorType.KEY_TEXT))
-            setHintTextColor(mColors.get(ColorType.KEY_TEXT) and 0x00FFFFFF or -0x80000000)
+            val textColor = mColors.get(ColorType.KEY_TEXT)
+            setTextColor(textColor)
+            cursorColor = textColor
+            setHintTextColor(textColor and 0x00FFFFFF or -0x80000000)
             textSize = 14f
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            setPadding(toPx(4f), 0, toPx(4f), 0)
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            maxLines = 1
+            setHorizontallyScrolling(true)
+            isHorizontalScrollBarEnabled = false
+            setPadding(toPx(12f), 0, toPx(12f), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(toPx(4f), toPx(4f), toPx(4f), toPx(4f))
+            }
             isFocusable = false
             isFocusableInTouchMode = false
-            showSoftInputOnFocus = false
+            var touchDownX = 0f
+            var touchDownY = 0f
+            val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+            setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        touchDownX = event.x
+                        touchDownY = event.y
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (abs(event.x - touchDownX) < slop && abs(event.y - touchDownY) < slop) {
+                            val l = layout
+                            if (l != null) {
+                                val x = event.x - totalPaddingLeft + scrollX
+                                val y = event.y - totalPaddingTop + scrollY
+                                val line = l.getLineForVertical(y.toInt().coerceIn(0, (l.height - 1).coerceAtLeast(0)))
+                                val offset = l.getOffsetForHorizontal(line, x)
+                                setSelection(offset.coerceIn(0, text.length))
+                                resetCursorBlink()
+                            }
+                        }
+                    }
+                }
+                false
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -445,7 +580,7 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         if (!Settings.getValues().mSplitToolbar) {
             val divider = View(ctx)
-            divider.setBackgroundColor(0x55888888)
+            divider.setBackgroundColor(ColorUtils.setAlphaComponent(Settings.getValues().mColors.get(ColorType.KEY_HINT_TEXT), 0x55))
             val divParams = LayoutParams(toPx(1f), ViewGroup.LayoutParams.MATCH_PARENT)
             divParams.setMargins(0, toPx(4f), 0, toPx(4f))
             divider.layoutParams = divParams
@@ -454,10 +589,12 @@ class EmojiPalettesView @JvmOverloads constructor(
 
         if (Settings.getValues().mSplitToolbar) {
             mSearchAdapter = null
+            mSearchResultsList = null
             updateSplitToolbarEmojiSuggestions()
         } else if (sDictionaryFacilitator == null) {
+            mSearchResultsList = null
             val downloadBtn = Button(ctx)
-            downloadBtn.text = ctx.getString(R.string.button_download)
+            downloadBtn.text = ctx.getString(R.string.download)
             downloadBtn.textSize = 12f
             downloadBtn.isAllCaps = false
             downloadBtn.setOnClickListener {
@@ -479,12 +616,32 @@ class EmojiPalettesView @JvmOverloads constructor(
             val resultsList = RecyclerView(ctx)
             resultsList.layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.6f)
             resultsList.layoutManager = LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
+            // Keep parent HorizontalScrollView from intercepting horizontal drags over search results.
+            resultsList.isNestedScrollingEnabled = false
+            resultsList.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                            rv.parent?.requestDisallowInterceptTouchEvent(true)
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                            rv.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    return false
+                }
+
+                override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+                    if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        rv.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+            })
 
             mSearchAdapter = EmojiSearchAdapter { emoji ->
                 mKeyboardActionListener.onTextInput(emoji)
                 addRecentKey(emoji)
             }
             resultsList.adapter = mSearchAdapter
+            mSearchResultsList = resultsList
             stripContainer.addView(resultsList)
         }
 
@@ -492,42 +649,63 @@ class EmojiPalettesView @JvmOverloads constructor(
         mPager?.visibility = View.GONE
         mSearchContainer?.visibility = View.GONE
 
+        mIgnoreNextShiftRelease = false
+        mDeleteSwipeStartSel = -1
+        mCurrentDeleteSwipeStart = -1
+        resetCursorBlink()
+
         val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
         mOriginalActionListener = mKeyboardActionListener
 
         bottomRow.setKeyboardActionListener(object : KeyboardActionListener {
-            private var mDeleteSwipeStartSel = -1
-            private var mCurrentDeleteSwipeStart = -1
             private var mLastShiftPressTime = 0L
 
             override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+                val searchBar = mSearchBar ?: return
+                val content = searchBar.text ?: return
+                var selStart = searchBar.selectionStart
+                var selEnd = searchBar.selectionEnd
+                if (selStart < 0) selStart = content.length
+                if (selEnd < 0) selEnd = content.length
+                val minSel = minOf(selStart, selEnd)
+                val maxSel = maxOf(selStart, selEnd)
+
                 if (primaryCode != KeyCode.SHIFT) {
                     mLastShiftPressTime = 0L
                 }
-                val searchBar = mSearchBar
                 if (primaryCode == KeyCode.DELETE) {
-                    val text = searchBar?.text ?: return
-                    if (text.isNotEmpty()) {
-                        val selStart = if (searchBar.selectionStart >= 0) searchBar.selectionStart else text.length
-                        val selEnd = if (searchBar.selectionEnd >= 0) searchBar.selectionEnd else text.length
-                        if (selEnd > selStart) {
-                            text.delete(selStart, selEnd)
-                        } else if (selStart > 0) {
-                            text.delete(selStart - 1, selStart)
-                        }
+                    if (minSel != maxSel) {
+                        content.delete(minSel, maxSel)
+                    } else if (minSel > 0) {
+                        content.delete(startOfLastCharacter(content, minSel), minSel)
                     }
+                    resetCursorBlink()
                 } else if (primaryCode == Constants.CODE_SPACE) {
-                    val text = searchBar?.text ?: return
-                    var sel = searchBar.selectionStart
-                    if (sel < 0) sel = text.length
-                    text.insert(sel, " ")
-                } else if (primaryCode > 0) {
-                    val text = searchBar?.text ?: return
-                    var sel = searchBar.selectionStart
-                    if (sel < 0) sel = text.length
-                    text.insert(sel, primaryCode.toChar().toString())
+                    content.replace(minSel, maxSel, " ")
+                    resetCursorBlink()
+                } else if (primaryCode == KeyCode.ARROW_LEFT) {
+                    if (minSel > 0) {
+                        searchBar.setSelection(moveByCharacters(content, minSel, -1))
+                        resetCursorBlink()
+                    }
+                } else if (primaryCode == KeyCode.ARROW_RIGHT) {
+                    if (maxSel < content.length) {
+                        searchBar.setSelection(moveByCharacters(content, maxSel, 1))
+                        resetCursorBlink()
+                    }
                 } else if (primaryCode == Constants.CODE_ENTER) {
                     stopSearchMode()
+                } else if (primaryCode > 0) {
+                    content.replace(minSel, maxSel, StringUtils.newSingleCodePointString(primaryCode))
+                    resetCursorBlink()
+                    val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
+                    if (bottomRow.keyboard?.mId?.mElementId == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
+                        mSearchKeyboardLayoutSet?.let { layoutSet ->
+                            PointerTracker.switchTo(bottomRow)
+                            bottomRow.setKeyboard(layoutSet.getKeyboard(mSearchAlphabetKeyboardId))
+                            bottomRow.setKeyPreviewPopupEnabled(Settings.getValues().mKeyPreviewPopupOn)
+                        }
+                    }
                 } else if (primaryCode == KeyCode.SYMBOL || primaryCode == KeyCode.SYMBOL_ALPHA || primaryCode == KeyCode.ALPHA) {
                     mSearchKeyboardLayoutSet?.let { layoutSet ->
                         val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
@@ -539,6 +717,10 @@ class EmojiPalettesView @JvmOverloads constructor(
                         bottomRow.setKeyPreviewPopupEnabled(Settings.getValues().mKeyPreviewPopupOn)
                     }
                 } else if (primaryCode == KeyCode.SHIFT || primaryCode == KeyCode.CAPS_LOCK) {
+                    if (mIgnoreNextShiftRelease) {
+                        mIgnoreNextShiftRelease = false
+                        return
+                    }
                     mSearchKeyboardLayoutSet?.let { layoutSet ->
                         val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
                         val currentElementId = bottomRow.keyboard?.mId?.mElementId ?: KeyboardId.ELEMENT_ALPHABET
@@ -570,8 +752,9 @@ class EmojiPalettesView @JvmOverloads constructor(
                     if (primaryCode == KeyCode.CLIPBOARD) {
                         mOriginalActionListener?.onCodeInput(primaryCode, x, y, isKeyRepeat)
                     }
-                } else if (primaryCode == KeyCode.LANGUAGE_SWITCH ||
-                    primaryCode == KeyCode.CUSTOM1 || primaryCode == KeyCode.CUSTOM2 ||
+                } else if (primaryCode == KeyCode.LANGUAGE_SWITCH) {
+                    mOriginalActionListener?.onCodeInput(primaryCode, x, y, isKeyRepeat)
+                } else if (primaryCode == KeyCode.CUSTOM1 || primaryCode == KeyCode.CUSTOM2 ||
                     primaryCode == KeyCode.CUSTOM3 || primaryCode == KeyCode.CUSTOM4 ||
                     primaryCode == KeyCode.CUSTOM5
                 ) {
@@ -584,7 +767,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             override fun onPressKey(p: Int, r: Int, s: Boolean, h: HapticEvent) {
                 if (p != KeyCode.SYMBOL && p != KeyCode.ALPHA && p != KeyCode.NUMPAD &&
                     p != KeyCode.SYMBOL_ALPHA && p != KeyCode.SHIFT && p != KeyCode.EMOJI &&
-                    p != KeyCode.CLIPBOARD && p != KeyCode.LANGUAGE_SWITCH &&
+                    p != KeyCode.CLIPBOARD &&
                     p != KeyCode.CUSTOM1 && p != KeyCode.CUSTOM2 && p != KeyCode.CUSTOM3 &&
                     p != KeyCode.CUSTOM4 && p != KeyCode.CUSTOM5
                 ) {
@@ -595,7 +778,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             override fun onReleaseKey(p: Int, w: Boolean) {
                 if (p != KeyCode.SYMBOL && p != KeyCode.ALPHA && p != KeyCode.NUMPAD &&
                     p != KeyCode.SYMBOL_ALPHA && p != KeyCode.SHIFT && p != KeyCode.EMOJI &&
-                    p != KeyCode.CLIPBOARD && p != KeyCode.LANGUAGE_SWITCH &&
+                    p != KeyCode.CLIPBOARD &&
                     p != KeyCode.CUSTOM1 && p != KeyCode.CUSTOM2 && p != KeyCode.CUSTOM3 &&
                     p != KeyCode.CUSTOM4 && p != KeyCode.CUSTOM5
                 ) {
@@ -604,17 +787,32 @@ class EmojiPalettesView @JvmOverloads constructor(
             }
 
             override fun onTextInput(t: String?) {
-                val searchBar = mSearchBar ?: return
-                val text = searchBar.text ?: return
-                if (t == null) return
-                var sel = searchBar.selectionStart
-                if (sel < 0) sel = text.length
-                text.insert(sel, t)
+                if (t != null) {
+                    val searchBar = mSearchBar ?: return
+                    val content = searchBar.text ?: return
+                    var selStart = searchBar.selectionStart
+                    var selEnd = searchBar.selectionEnd
+                    if (selStart < 0) selStart = content.length
+                    if (selEnd < 0) selEnd = content.length
+                    val minSel = minOf(selStart, selEnd)
+                    val maxSel = maxOf(selStart, selEnd)
+                    content.replace(minSel, maxSel, t)
+                    resetCursorBlink()
+                    val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
+                    if (bottomRow.keyboard?.mId?.mElementId == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
+                        mSearchKeyboardLayoutSet?.let { layoutSet ->
+                            PointerTracker.switchTo(bottomRow)
+                            bottomRow.setKeyboard(layoutSet.getKeyboard(mSearchAlphabetKeyboardId))
+                            bottomRow.setKeyPreviewPopupEnabled(Settings.getValues().mKeyPreviewPopupOn)
+                        }
+                    }
+                }
             }
 
             override fun onImageSelected(imageUri: String) {}
             override fun onLongPressKey(p: Int) {
                 if (p == KeyCode.SHIFT) {
+                    mIgnoreNextShiftRelease = true
                     mSearchKeyboardLayoutSet?.let { layoutSet ->
                         val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard)
                         bottomRow.setKeyboard(layoutSet.getKeyboard(KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCKED))
@@ -632,29 +830,31 @@ class EmojiPalettesView @JvmOverloads constructor(
             override fun onCancelBatchInput() { mOriginalActionListener?.onCancelBatchInput() }
             
             override fun onCancelInput() {
+                val searchBar = mSearchBar
+                if (mDeleteSwipeStartSel >= 0 && searchBar != null) {
+                    searchBar.setSelection(mDeleteSwipeStartSel.coerceIn(0, searchBar.text?.length ?: 0))
+                }
                 mDeleteSwipeStartSel = -1
                 mCurrentDeleteSwipeStart = -1
+                resetCursorBlink()
             }
 
             override fun onFinishSlidingInput() {}
-            override fun onCustomRequest(r: Int): Boolean = false
+            override fun onCustomRequest(r: Int): Boolean = mOriginalActionListener?.onCustomRequest(r) ?: false
             
             override fun onHorizontalSpaceSwipe(s: Int): Boolean {
                 val searchBar = mSearchBar ?: return false
                 val text = searchBar.text ?: return false
-                val len = text.length
-                val selStart = searchBar.selectionStart
-                val selEnd = searchBar.selectionEnd
-                if (selStart < 0 || selEnd < 0) return false
-
+                if (text.isEmpty()) return false
                 val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
                 val steps = if (rtl) -s else s
 
-                var newSel = selStart + steps
-                if (newSel < 0) newSel = 0
-                if (newSel > len) newSel = len
-
-                searchBar.setSelection(newSel)
+                val cur = searchBar.selectionStart.takeIf { it >= 0 } ?: text.length
+                val newPos = (cur + steps).coerceIn(0, text.length)
+                if (newPos != cur) {
+                    searchBar.setSelection(newPos)
+                    resetCursorBlink()
+                }
                 return true
             }
 
@@ -668,9 +868,9 @@ class EmojiPalettesView @JvmOverloads constructor(
                 if (text.isEmpty()) return
 
                 if (mDeleteSwipeStartSel == -1) {
-                    val end = searchBar.selectionEnd
-                    mDeleteSwipeStartSel = if (end >= 0) end else text.length
-                    mCurrentDeleteSwipeStart = mDeleteSwipeStartSel
+                    val cur = searchBar.selectionStart.takeIf { it >= 0 } ?: text.length
+                    mDeleteSwipeStartSel = cur
+                    mCurrentDeleteSwipeStart = cur
                 }
 
                 val rtl = RichInputMethodManager.getInstance().currentSubtype.isRtlSubtype
@@ -686,18 +886,28 @@ class EmojiPalettesView @JvmOverloads constructor(
             override fun onUpWithDeletePointerActive() {
                 val searchBar = mSearchBar ?: return
                 val text = searchBar.text ?: return
-                val selStart = searchBar.selectionStart
-                val selEnd = searchBar.selectionEnd
-                if (selStart >= 0 && selEnd > selStart) {
-                    text.delete(selStart, selEnd)
+                if (mDeleteSwipeStartSel != -1 && mCurrentDeleteSwipeStart != -1) {
+                    val start = minOf(mCurrentDeleteSwipeStart, mDeleteSwipeStartSel)
+                    val end = maxOf(mCurrentDeleteSwipeStart, mDeleteSwipeStartSel)
+                    if (end > start && start >= 0 && end <= text.length) {
+                        text.delete(start, end)
+                        searchBar.setSelection(start)
+                    }
                 }
                 mDeleteSwipeStartSel = -1
                 mCurrentDeleteSwipeStart = -1
+                resetCursorBlink()
             }
 
             override fun resetMetaState() {}
         })
 
+        reloadSearchKeyboardLayout()
+    }
+
+    private fun reloadSearchKeyboardLayout() {
+        val bottomRow = findViewById<MainKeyboardView>(R.id.bottom_row_keyboard) ?: return
+        val ctx = context
         val builder = KeyboardLayoutSet.Builder(ctx, null)
         builder.setSubtype(RichInputMethodManager.getInstance().currentSubtype)
         builder.setKeyboardOptions(Settings.getValues())
@@ -709,8 +919,14 @@ class EmojiPalettesView @JvmOverloads constructor(
         val searchKeyboardLayoutSet = builder.build()
         mSearchKeyboardLayoutSet = searchKeyboardLayoutSet
         mSearchAlphabetKeyboardId = KeyboardSwitcher.getInstance().activeAlphabetKeyboardId
+        val currentElementId = bottomRow.keyboard?.mId?.mElementId ?: mSearchAlphabetKeyboardId
+        val targetId = if (currentElementId == KeyboardId.ELEMENT_SYMBOLS || currentElementId == KeyboardId.ELEMENT_SYMBOLS_SHIFTED) {
+            currentElementId
+        } else {
+            mSearchAlphabetKeyboardId
+        }
         PointerTracker.switchTo(bottomRow)
-        bottomRow.setKeyboard(searchKeyboardLayoutSet.getKeyboard(mSearchAlphabetKeyboardId))
+        bottomRow.setKeyboard(searchKeyboardLayoutSet.getKeyboard(targetId))
         bottomRow.setKeyPreviewPopupEnabled(Settings.getValues().mKeyPreviewPopupOn)
 
         if (isInLayout) {
@@ -737,9 +953,14 @@ class EmojiPalettesView @JvmOverloads constructor(
         mPager?.visibility = View.VISIBLE
         mSearchContainer?.visibility = View.GONE
 
+        removeCallbacks(cursorBlinkRunnable)
+        mIgnoreNextShiftRelease = false
+        mDeleteSwipeStartSel = -1
+        mCurrentDeleteSwipeStart = -1
         mSearchBar?.clearFocus()
         mSearchBar?.setText("")
         mSearchBar = null
+        mSearchResultsList = null
         mSearchKeyboardLayoutSet = null
 
         mOriginalActionListener?.let {
@@ -758,7 +979,7 @@ class EmojiPalettesView @JvmOverloads constructor(
     }
 
     private fun performSearch(query: String?) {
-        Log.d("EmojiSearch", "performSearch: $query")
+        Log.d("EmojiSearch", "performSearch: ${query?.length ?: 0} chars")
         val dict = sDictionaryFacilitator
         if (dict == null || query.isNullOrEmpty()) {
             mSearchAdapter?.submitList(Collections.emptyList())
@@ -780,8 +1001,9 @@ class EmojiPalettesView @JvmOverloads constructor(
             }
         }
 
-        Log.d("EmojiSearch", "Found ${results.size} results for: $query")
+        Log.d("EmojiSearch", "Found ${results.size} results")
         mSearchAdapter?.submitList(results)
+        mSearchResultsList?.scrollToPosition(0)
 
         if (Settings.getValues().mSplitToolbar && results.isNotEmpty()) {
             pushEmojisToSuggestionBar(results)
@@ -793,6 +1015,30 @@ class EmojiPalettesView @JvmOverloads constructor(
         editorInfo: EditorInfo?,
         keyboardActionListener: KeyboardActionListener?
     ) {
+        if (mInSearchMode) {
+            mEditorInfo = editorInfo
+            mKeyboardActionListener = keyboardActionListener ?: KeyboardActionListener.EMPTY_LISTENER
+            mOriginalActionListener = mKeyboardActionListener
+            reloadSearchKeyboardLayout()
+            initDictionaryFacilitator()
+            val query = mSearchBar?.text?.toString() ?: ""
+            if (Settings.getValues().mSplitToolbar) {
+                updateSplitToolbarEmojiSuggestions()
+            } else if (sDictionaryFacilitator == null && mDownloadBtn == null) {
+                stopSearchMode(returnToKeyboard = false)
+                startSearchMode()
+                mSearchBar?.setText(query)
+                mSearchBar?.setSelection(query.length)
+            } else if (sDictionaryFacilitator != null && mDownloadBtn != null) {
+                stopSearchMode(returnToKeyboard = false)
+                startSearchMode()
+                mSearchBar?.setText(query)
+                mSearchBar?.setSelection(query.length)
+            } else {
+                performSearch(query)
+            }
+            return
+        }
         stopSearchMode(returnToKeyboard = false)
         mEditorInfo = editorInfo
         mKeyboardActionListener = keyboardActionListener ?: KeyboardActionListener.EMPTY_LISTENER
@@ -810,6 +1056,9 @@ class EmojiPalettesView @JvmOverloads constructor(
             setCurrentCategoryId(EmojiCategory.ID_SMILEYS_EMOTION, true)
         }
         updateColors()
+        mTabStrip?.findViewWithTag<View>(mEmojiCategory.getCurrentCategoryId().toLong())?.let {
+            scrollToTab(it, smooth = false)
+        }
         setupBottomRowKeyboard(editorInfo, mKeyboardActionListener)
         val params = KeyDrawParams()
         params.updateParams(mEmojiLayoutParams.bottomRowKeyHeight, keyVisualAttr)
@@ -953,10 +1202,13 @@ class EmojiPalettesView @JvmOverloads constructor(
 
     fun stopEmojiPalettes() {
         if (!initialized) return
+        clearRecentsPopup?.dismiss()
+        clearRecentsPopup = null
 
         if (mInSearchMode) {
             stopSearchMode(returnToKeyboard = false)
         }
+        clearPendingTabScroll()
 
         getRecentsKeyboard().flushPendingRecentKeys()
 
@@ -1036,6 +1288,13 @@ class EmojiPalettesView @JvmOverloads constructor(
         )
     }
 
+    val currentCategoryId: Int
+        get() = mEmojiCategory.getCurrentCategoryId()
+
+    fun switchToCategory(categoryId: Int) {
+        setCurrentCategoryId(categoryId, false)
+    }
+
     private fun setCurrentCategoryId(categoryId: Int, initial: Boolean) {
         val oldCategoryId = mEmojiCategory.getCurrentCategoryId()
         if (initial || oldCategoryId != categoryId) {
@@ -1061,9 +1320,65 @@ class EmojiPalettesView @JvmOverloads constructor(
                 if (current is ImageView) {
                     current.setBackgroundResource(R.drawable.toolbar_key_background)
                     Settings.getValues().mColors.setColor(current.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+                    scrollToTab(current, smooth = !initial)
                 }
             }
         }
+    }
+
+    private var pendingTabScrollListener: View.OnLayoutChangeListener? = null
+
+    private fun clearPendingTabScroll(scrollView: HorizontalScrollView? = mTabStrip?.parent as? HorizontalScrollView) {
+        pendingTabScrollListener?.let { listener ->
+            scrollView?.removeOnLayoutChangeListener(listener)
+        }
+        pendingTabScrollListener = null
+    }
+
+    private fun performScrollToTab(scrollView: HorizontalScrollView, tabView: View, smooth: Boolean) {
+        val targetX = (tabView.left - (scrollView.width - tabView.width) / 2).coerceAtLeast(0)
+        if (smooth) {
+            scrollView.smoothScrollTo(targetX, 0)
+        } else {
+            scrollView.scrollTo(targetX, 0)
+        }
+    }
+
+    private fun scrollToTab(tabView: View, smooth: Boolean = true) {
+        val scrollView = mTabStrip?.parent as? HorizontalScrollView ?: return
+        clearPendingTabScroll(scrollView)
+        if (!isAttachedToWindow || !tabView.isAttachedToWindow || tabView.parent !== mTabStrip) return
+        if (scrollView.visibility != View.VISIBLE || tabView.visibility != View.VISIBLE) return
+        if (scrollView.width > 0 && tabView.width > 0) {
+            performScrollToTab(scrollView, tabView, smooth)
+            return
+        }
+        val listener = object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View,
+                left: Int,
+                top: Int,
+                right: Int,
+                bottom: Int,
+                oldLeft: Int,
+                oldTop: Int,
+                oldRight: Int,
+                oldBottom: Int
+            ) {
+                scrollView.removeOnLayoutChangeListener(this)
+                if (pendingTabScrollListener === this) {
+                    pendingTabScrollListener = null
+                }
+                if (!isAttachedToWindow || !tabView.isAttachedToWindow || tabView.parent !== mTabStrip) return
+                if (scrollView.visibility == View.VISIBLE && tabView.visibility == View.VISIBLE &&
+                    scrollView.width > 0 && tabView.width > 0
+                ) {
+                    performScrollToTab(scrollView, tabView, smooth)
+                }
+            }
+        }
+        pendingTabScrollListener = listener
+        scrollView.addOnLayoutChangeListener(listener)
     }
 
     private var mEmoticonGroupStrip: LinearLayout? = null
@@ -1073,10 +1388,15 @@ class EmojiPalettesView @JvmOverloads constructor(
      * The strip lives in the category page layout and is hidden for every other category
      * (pages are reused, so this also has to reset it). Without groups in EMOTICONS.txt nothing is shown.
      */
-    private fun setupEmoticonGroups(page: View, recyclerView: RecyclerView, isEmoticons: Boolean) {
+    @SuppressLint("ClickableViewAccessibility") // touch listeners handle caret placement and scroll locking, not clicks
+    private fun setupEmoticonGroups(page: View, recyclerView: RecyclerView, categoryId: Int) {
         val scroll = page.findViewById<HorizontalScrollView>(R.id.emoticon_group_scroll) ?: return
         val strip = page.findViewById<LinearLayout>(R.id.emoticon_group_strip) ?: return
-        val groups = if (isEmoticons) mEmojiCategory.getEmoticonGroups() else emptyList()
+        val groups = when (categoryId) {
+            EmojiCategory.ID_EMOTICONS -> mEmojiCategory.getEmoticonGroups()
+            EmojiCategory.ID_UNICODE_SYMBOLS -> mEmojiCategory.getUnicodeSymbolGroups()
+            else -> emptyList()
+        }
         val lp = recyclerView.layoutParams as? FrameLayout.LayoutParams
         val density = resources.displayMetrics.density
         val topMargin = if (groups.isEmpty()) 0 else (40 * density).toInt()
@@ -1095,38 +1415,48 @@ class EmojiPalettesView @JvmOverloads constructor(
         scroll.visibility = View.VISIBLE
         mColors.setBackground(scroll, ColorType.STRIP_BACKGROUND)
 
-        // Disallow ViewPager2 horizontal intercept when touching or scrolling emoticon sub-categories
-        scroll.setOnTouchListener { v, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    v.parent?.requestDisallowInterceptTouchEvent(true)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.parent?.requestDisallowInterceptTouchEvent(false)
-                }
+        // Disallow ViewPager2 horizontal intercept when touching or scrolling sub-categories.
+        // Also needed on the chips: a touch that starts on a chip is consumed by it and never reaches the scroll view's own listener on DOWN.
+        // Always go through the scroll view's parent: disallowing from a chip's own parent would also stop the scroll view
+        // from intercepting, so the strip could not be scrolled by dragging on a chip.
+        // Never clear the flag here: when the scroll view takes over a drag that started on a chip, the chip gets ACTION_CANCEL,
+        // and clearing then lets the pager intercept the rest of the drag. The framework resets the flag on every new touch.
+        val blockPagerSwipe = View.OnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
+                scroll.parent?.requestDisallowInterceptTouchEvent(true)
             }
             false
         }
+        scroll.setOnTouchListener(blockPagerSwipe)
 
         val chipHeight = (30 * density).toInt()
-        val marginH = (4 * density).toInt()
+        val marginH = 0 // chips sit flush, so a swipe never starts in a dead gap
         val padH = (15 * density).toInt()
-        val currentGroup = mEmojiCategory.getCurrentEmoticonGroup()
+        val currentGroup = if (categoryId == EmojiCategory.ID_UNICODE_SYMBOLS) {
+            mEmojiCategory.getCurrentUnicodeSymbolGroup()
+        } else {
+            mEmojiCategory.getCurrentEmoticonGroup()
+        }
 
         // Reuse existing child views if the strip is already populated with matching count
         if (strip.childCount != groups.size) {
             strip.removeAllViews()
             groups.forEachIndexed { index, group ->
                 val tab = TextView(context).apply {
-                    text = EmojiCategory.getEmoticonGroupDisplayName(context, group.name)
+                    text = EmojiCategory.getEmoticonGroupDisplayName(group.name)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                     maxLines = 1
                     gravity = android.view.Gravity.CENTER
                     includeFontPadding = false
                     setPadding(padH, 0, padH, 0)
+                    setOnTouchListener(blockPagerSwipe)
                     setOnClickListener { v ->
-                        mEmojiCategory.setCurrentEmoticonGroup(index)
-                        styleEmoticonGroupTabs(strip)
+                        if (categoryId == EmojiCategory.ID_UNICODE_SYMBOLS) {
+                            mEmojiCategory.setCurrentUnicodeSymbolGroup(index)
+                        } else {
+                            mEmojiCategory.setCurrentEmoticonGroup(index)
+                        }
+                        styleEmoticonGroupTabs(strip, categoryId)
                         recyclerView.adapter?.notifyDataSetChanged()
                         recyclerView.scrollToPosition(0)
                         mEmojiCategoryPageIndicatorView?.setCategoryPageId(mEmojiCategory.getCurrentCategoryPageCount(), 0, 0f)
@@ -1144,11 +1474,16 @@ class EmojiPalettesView @JvmOverloads constructor(
         } else {
             groups.forEachIndexed { index, group ->
                 (strip.getChildAt(index) as? TextView)?.apply {
-                    text = EmojiCategory.getEmoticonGroupDisplayName(context, group.name)
+                    text = EmojiCategory.getEmoticonGroupDisplayName(group.name)
                     setPadding(padH, 0, padH, 0)
+                    setOnTouchListener(blockPagerSwipe)
                     setOnClickListener { v ->
-                        mEmojiCategory.setCurrentEmoticonGroup(index)
-                        styleEmoticonGroupTabs(strip)
+                        if (categoryId == EmojiCategory.ID_UNICODE_SYMBOLS) {
+                            mEmojiCategory.setCurrentUnicodeSymbolGroup(index)
+                        } else {
+                            mEmojiCategory.setCurrentEmoticonGroup(index)
+                        }
+                        styleEmoticonGroupTabs(strip, categoryId)
                         recyclerView.adapter?.notifyDataSetChanged()
                         recyclerView.scrollToPosition(0)
                         mEmojiCategoryPageIndicatorView?.setCategoryPageId(mEmojiCategory.getCurrentCategoryPageCount(), 0, 0f)
@@ -1158,7 +1493,7 @@ class EmojiPalettesView @JvmOverloads constructor(
                 }
             }
         }
-        styleEmoticonGroupTabs(strip)
+        styleEmoticonGroupTabs(strip, categoryId)
 
         // Ensure the selected tab is scrolled into view
         scroll.post {
@@ -1170,8 +1505,12 @@ class EmojiPalettesView @JvmOverloads constructor(
         }
     }
 
-    private fun styleEmoticonGroupTabs(strip: LinearLayout) {
-        val current = mEmojiCategory.getCurrentEmoticonGroup()
+    private fun styleEmoticonGroupTabs(strip: LinearLayout, categoryId: Int = EmojiCategory.ID_EMOTICONS) {
+        val current = if (categoryId == EmojiCategory.ID_UNICODE_SYMBOLS) {
+            mEmojiCategory.getCurrentUnicodeSymbolGroup()
+        } else {
+            mEmojiCategory.getCurrentEmoticonGroup()
+        }
         for (i in 0 until strip.childCount) {
             val tab = strip.getChildAt(i) as? TextView ?: continue
             if (i == current) {
@@ -1192,6 +1531,7 @@ class EmojiPalettesView @JvmOverloads constructor(
         val tabStrip = mTabStrip
         if (tabStrip != null) {
             mColors.setBackground(tabStrip, ColorType.STRIP_BACKGROUND)
+            (tabStrip.parent as? View)?.let { mColors.setBackground(it, ColorType.STRIP_BACKGROUND) }
             for (i in 0 until tabStrip.childCount) {
                 val child = tabStrip.getChildAt(i)
                 if (child is ImageView) {
@@ -1210,7 +1550,7 @@ class EmojiPalettesView @JvmOverloads constructor(
         }
         mEmoticonGroupStrip?.let { strip ->
             (strip.parent as? View)?.let { mColors.setBackground(it, ColorType.STRIP_BACKGROUND) }
-            styleEmoticonGroupTabs(strip)
+            styleEmoticonGroupTabs(strip, mEmojiCategory.getCurrentCategoryId())
         }
         mEmojiCategoryPageIndicatorView?.setColors(
             mColors.get(ColorType.EMOJI_CATEGORY_SELECTED),
@@ -1231,9 +1571,12 @@ class EmojiPalettesView @JvmOverloads constructor(
         mEmojiCategory.clearKeyboardCache()
         setupCategoryTabs()
         updateColors()
+        mTabStrip?.findViewWithTag<View>(mEmojiCategory.getCurrentCategoryId().toLong())?.let {
+            scrollToTab(it, smooth = false)
+        }
         mDownloadBtn?.let { btn ->
             if (!mIsDownloadingEmojiDict) {
-                btn.text = context.getString(R.string.button_download)
+                btn.text = context.getString(R.string.download)
             }
         }
         if (Settings.getValues().mSplitToolbar) {
@@ -1255,16 +1598,33 @@ class EmojiPalettesView @JvmOverloads constructor(
     }
 
     override fun setVisibility(visibility: Int) {
-        if (visibility != View.VISIBLE && mInSearchMode) {
-            stopSearchMode(returnToKeyboard = false)
+        if (visibility != View.VISIBLE) {
+            if (mInSearchMode) {
+                stopSearchMode(returnToKeyboard = false)
+            }
+            clearPendingTabScroll()
         }
         super.setVisibility(visibility)
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != View.VISIBLE) {
+            removeCallbacks(cursorBlinkRunnable)
+            clearPendingTabScroll()
+        } else if (mInSearchMode && this.visibility == View.VISIBLE && isAttachedToWindow) {
+            resetCursorBlink()
+        }
+    }
+
     override fun onDetachedFromWindow() {
+        removeCallbacks(cursorBlinkRunnable)
         if (mInSearchMode) {
             stopSearchMode(returnToKeyboard = false)
         }
+        clearPendingTabScroll()
+        clearRecentsPopup?.dismiss()
+        clearRecentsPopup = null
         super.onDetachedFromWindow()
     }
 
@@ -1279,7 +1639,7 @@ class EmojiPalettesView @JvmOverloads constructor(
             try {
                 val url = URL(urlStr)
                 val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 conn.instanceFollowRedirects = true
@@ -1292,8 +1652,10 @@ class EmojiPalettesView @JvmOverloads constructor(
                 val cachePath = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)
                 if (cachePath != null) {
                     val targetFile = File(cachePath, "emoji_$lang.dict")
+                    // a download that stops half way must not leave a damaged dictionary
+                    val tempFile = File(context.cacheDir, "emoji_$lang.dict.tmp")
                     conn.inputStream.use { `is` ->
-                        FileOutputStream(targetFile).use { fos ->
+                        FileOutputStream(tempFile).use { fos ->
                             val buffer = ByteArray(4096)
                             var length: Int
                             while (`is`.read(buffer).also { length = it } > 0) {
@@ -1301,6 +1663,7 @@ class EmojiPalettesView @JvmOverloads constructor(
                             }
                         }
                     }
+                    if (!tempFile.renameTo(targetFile)) throw java.io.IOException("could not save the dictionary")
 
                     val prefs = DeviceProtectedUtils.getSharedPreferences(context)
                     prefs.edit()
@@ -1320,6 +1683,7 @@ class EmojiPalettesView @JvmOverloads constructor(
                                 stopSearchMode(returnToKeyboard = false)
                                 startSearchMode()
                                 mSearchBar?.setText(query)
+                                mSearchBar?.setSelection(query.length)
                             } else {
                                 performSearch(query)
                             }
@@ -1334,7 +1698,7 @@ class EmojiPalettesView @JvmOverloads constructor(
                     Toast.makeText(context, context.getString(R.string.emoji_dict_download_failed), Toast.LENGTH_SHORT).show()
                     mIsDownloadingEmojiDict = false
                     if (mInSearchMode) {
-                        stopSearchMode()
+                        stopSearchMode(returnToKeyboard = false)
                         startSearchMode()
                     }
                 }
@@ -1398,7 +1762,8 @@ class EmojiPalettesView @JvmOverloads constructor(
                 KeyEvent.KEYCODE_DEL -> {
                     val text = mSearchBar?.text
                     if (text != null && text.isNotEmpty()) {
-                        text.delete(text.length - 1, text.length)
+                        text.delete(startOfLastCharacter(text, text.length), text.length)
+                        resetCursorBlink()
                         return true
                     } else {
                         stopSearchMode(false)
@@ -1407,7 +1772,8 @@ class EmojiPalettesView @JvmOverloads constructor(
                 }
                 else -> {
                     if (keyEvent.isPrintingKey && keyEvent.unicodeChar != 0) {
-                        mSearchBar?.text?.append(keyEvent.unicodeChar.toChar())
+                        mSearchBar?.text?.append(StringUtils.newSingleCodePointString(keyEvent.unicodeChar))
+                        resetCursorBlink()
                         return true
                     }
                 }
@@ -1478,7 +1844,8 @@ class EmojiPalettesView @JvmOverloads constructor(
                 }
                 if (keyEvent.isPrintingKey && (keyEvent.unicodeChar in 'a'.code..'z'.code || keyEvent.unicodeChar in 'A'.code..'Z'.code)) {
                     startSearchMode()
-                    mSearchBar?.text?.append(keyEvent.unicodeChar.toChar())
+                    mSearchBar?.text?.append(StringUtils.newSingleCodePointString(keyEvent.unicodeChar))
+                    resetCursorBlink()
                     return true
                 }
             }

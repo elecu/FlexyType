@@ -40,10 +40,15 @@ import helium314.keyboard.latin.settings.Settings
 @RequiresApi(api = Build.VERSION_CODES.R)
 object InlineAutofillUtils {
 
-    fun createInlineSuggestionRequest(context: Context): InlineSuggestionsRequest {
+    /** [chipHeight] is the height of the pill the suggestions sit in (null if the strip does not exist yet). */
+    fun createInlineSuggestionRequest(context: Context, chipHeight: Int?): InlineSuggestionsRequest {
         val colors = Settings.getValues().mColors
         val chipBgDrawableId = androidx.autofill.R.drawable.autofill_inline_suggestion_chip_background
-        val chipBgColor = colors.get(ColorType.AUTOFILL_BACKGROUND_CHIP)
+        // the chips sit inside the suggestion pill of the strip, which has the background: no second pill
+        val chipBgColor = android.graphics.Color.TRANSPARENT
+        // the start icon keeps the size of the library, its margin at the side is the same as above and below it
+        val iconSize = context.resources.getDimensionPixelSize(androidx.autofill.R.dimen.autofill_inline_suggestion_icon_size)
+        val sidePadding = chipHeight?.let { ((it - iconSize) / 2).coerceAtLeast(0) }
         val chipTextColor = colors.get(ColorType.KEY_TEXT)
         val chipTextHintColor = colors.get(ColorType.KEY_HINT_TEXT)
 
@@ -58,6 +63,7 @@ object InlineAutofillUtils {
             .setChipStyle(
                 ViewStyle.Builder()
                     .setBackground(Icon.createWithResource(context, chipBgDrawableId).setTint(chipBgColor))
+                    .apply { if (sidePadding != null) setPadding(sidePadding, 0, sidePadding, 0) }
                     .build()
             )
             .setStartIconStyle(ImageViewStyle.Builder().setLayoutMargin(0, 0, 0, 0).build())

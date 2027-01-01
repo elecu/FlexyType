@@ -9,6 +9,7 @@ package helium314.keyboard.latin.inputlogic
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
+import helium314.keyboard.latin.gesture.SwipeDecoder
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.Suggest
 import helium314.keyboard.latin.SuggestedWords
@@ -82,8 +83,15 @@ class InputLogicHandler(
                 // Batch input has ended or canceled while the message was being delivered.
                 return
             }
+            // the built-in engine reads the whole path each time: a slow phone drops previews instead of
+            // queueing them in front of the final result
+            if (!isTailBatchInput && !SwipeDecoder.libraryDecides()
+                    && nonUIThreadHandler.hasMessages(MSG_GET_SUGGESTED_WORDS)) return
             inputLogic.wordComposer.setBatchInputPointers(batchPointers)
             getSuggestedWords {
+                // the final result came in while this preview waited: it would read the same whole path first
+                if (!isTailBatchInput && !SwipeDecoder.libraryDecides()
+                        && nonUIThreadHandler.hasMessages(MSG_GET_SUGGESTED_WORDS)) return@getSuggestedWords
                 inputLogic.getSuggestedWords(
                     if (isTailBatchInput) SuggestedWords.INPUT_STYLE_TAIL_BATCH else SuggestedWords.INPUT_STYLE_UPDATE_BATCH,
                     sequenceNumber,
@@ -105,7 +113,8 @@ class InputLogicHandler(
     ) {
         // We're now inside the callback. This always runs on the Non-UI thread,
         // no matter what thread updateBatchInput was originally called on.
-        val suggestedWordsToShowSuggestions = if (suggestedWordsForBatchInput.isEmpty) {
+        // not for the built-in engine: its empty result means no word, and old suggestions would be typed again
+        val suggestedWordsToShowSuggestions = if (suggestedWordsForBatchInput.isEmpty && SwipeDecoder.libraryDecides()) {
             // Use old suggestions if we don't have any new ones.
             // Previous suggestions are found in InputLogic#mSuggestedWords.
             // Since these are the most recent ones and we just recomputed

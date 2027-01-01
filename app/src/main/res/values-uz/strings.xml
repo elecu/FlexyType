@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="use_contacts_dict">"Kontaktlar ichidan qidirish"</string>
     <string name="vibrate_on_keypress">"Tugma bosilganda tebranish"</string>
     <string name="sound_on_keypress">"Tugmalar tovushi"</string>
     <string name="popup_on_keypress">"Tugma bosilganda qalqib chiqish"</string>
     <string name="settings_screen_preferences">"Sozlamalar"</string>
-    <string name="settings_screen_gesture">"Qo‘l uzmasdan yozish"</string>
     <string name="settings_screen_correction">"Matnni tuzatish"</string>
     <string name="settings_screen_advanced">"Kengaytirilgan sozlamalar"</string>
     <string name="settings_screen_theme">"Mavzu"</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">"Tilni almashtirish tugmasi"</string>
     <string name="abbreviation_unit_milliseconds">"%s ms"</string>
     <string name="settings_system_default">"Tizim standarti"</string>
-    <string name="use_contacts_dict_summary">"Kontaktlar ro‘yxatidagi ismlar asosida tuzatmalarni taklif qilish"</string>
     <string name="use_personalized_dicts">"Takliflarni moslashtirish"</string>
     <string name="use_double_space_period">"Nuqtani avtomatik qo‘yish"</string>
     <string name="use_double_space_period_summary">"Bo‘sh joy tugmasi ikki marta bosilsa, nuqta qo‘yiladi va bo‘sh joy tashlanadi"</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Juda faol"</string>
     <string name="bigram_prediction">"Keyingi so‘zni taklif qilish"</string>
     <string name="bigram_prediction_summary">"Avvalgi so‘zlar asosida keyingi so‘zni taklif qilish"</string>
-    <string name="gesture_input">"Qo‘l uzmasdan yozish"</string>
-    <string name="gesture_input_summary">"So‘zlarni barmog‘ingizni klaviaturadan uzmasdan yozing"</string>
     <string name="gesture_preview_trail">"Barmoq yo‘lini chizish"</string>
     <string name="gesture_floating_preview_text">"Takliflarni ko‘rsatish"</string>
     <string name="gesture_space_aware">"Qo‘l uzmasdan yozish"</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">"Til aniqlanmadi"</string>
     <string name="subtype_emoji">"Kulgichlar"</string>
     <string name="add">"Qo‘shish"</string>
-    <string name="remove">"Olib tashlash"</string>
     <string name="save">"Saqlash"</string>
     <string name="subtype_locale">"Til"</string>
     <string name="keyboard_layout_set">"Terilma"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">"Jismoniy klaviaturadagi Alt tugmasi emojilarni ochadi"</string>
     <string name="button_default">"Standart"</string>
     <string name="setup_welcome_title">%s ilovasiga xush kelibsiz!</string>
-    <string name="setup_welcome_additional_description">"qo‘l uzmasdan yozish"</string>
     <string name="setup_start_action">"Boshladik"</string>
     <string name="setup_steps_title">%s sozlanmoqda</string>
     <string name="setup_step1_title">Yoqish %s</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"Tabriklaymiz, hammasi tayyor!"</string>
     <string name="setup_step3_instruction">Endi, matn kiritish uchun %s ilovasidan foydalanishingiz mumkin.</string>
     <string name="setup_finish_action">"Tugallandi"</string>
-    <string name="show_setup_wizard_icon">"Ilova ikonkasini chiqarish"</string>
-    <string name="show_setup_wizard_icon_summary">"Launcherga ilova ikonkasini chiqarish"</string>
     <string name="dictionary_category_title">"Qo‘shimcha lug‘atlar"</string>
     <string name="dictionary_available">"Lug‘at mavjud"</string>
     <string name="settings">"Sozlamalar"</string>
@@ -89,7 +80,6 @@
     <string name="user_dict_settings_add_shortcut_hint">"Ibora uchun qisqartma (ixtiyoriy)"</string>
     <string name="user_dict_settings_edit_dialog_title">"So‘zni tahrirlash"</string>
     <string name="user_dict_settings_all_languages">"Barcha tillar uchun"</string>
-    <string name="user_dict_settings_more_languages">"Ko‘proq tillar…"</string>
     <string name="settings_category_clipboard_history">Bufer tarixi</string>
     <string name="show_emoji_key">Emoji kaliti</string>
     <string name="select_input_method">"Matn kiritish usulini tanlang"</string>
@@ -97,7 +87,7 @@
     <string name="settings_no_limit">Cheklanmagan</string>
     <string name="enable_clipboard_history">Bufer tarixini yoqish</string>
     <string name="enable_clipboard_history_summary">Agar o\'chirilgan bo\'lsa, vaqtinchalik bufer tugmasi mavjud bo\'lsa, almashish buferidagi kontentni joylashtiradi</string>
-    <string name="clipboard_history_retention_time">Tarixni saqlash vaqti</string>
+    <string name="clipboard_history_retention">Tarixni saqlash</string>
     <string name="delete_swipe_summary">Matnning katta qismini birdaniga tanlash va o‘chirib tashlash uchun oʻchirish tugmasidan suring</string>
     <string name="key_borders">Tugma chegaralari</string>
     <string name="day_night_mode">Avtomatik kunduz/tun rejimi</string>
@@ -111,16 +101,14 @@
     <string name="prefs_long_press_keyboard_to_change_lang">Bo\'sh joy tugmasi bilan kiritish usulini o\'zgartirish</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Bo\'sh joy tugmachasini uzoq bosib turish, kiritish usulini tanlash menyusini taklif qiladi</string>
     <string name="prefs_keyboard_height_scale">Klaviatura balandligi o\'lchovi</string>
-    <string name="settings_category_miscellaneous">Turli xil</string>
     <string name="settings_category_suggestions">Takliflar</string>
     <string name="settings_category_experimental">Eksperimental</string>
     <string name="autospace_after_punctuation_summary">Yangi so\'zni kiritishda tinish belgilaridan keyin avtomatik ravishda bo\'sh joy qo\'yish</string>
     <string name="incognito">Majburiy inkognito rejimi</string>
     <string name="autospace_after_punctuation">Tinish belgilaridan keyin avtomatik bo\'shliq qo‘yish</string>
     <string name="subtype_akkhor_bn_BD">%s (Akkhor)</string>
-    <string name="settings_category_input">Kiritish</string>
     <string name="settings_category_additional_keys">Qo\'shimcha kalitlar</string>
-    <string name="ime_settings">LeanType Sozlamalari</string>
+    <string name="ime_settings">LeanType</string>
     <string name="settings_category_correction">Tuzatishlar</string>
     <string name="show_hints">Simvollarni ko‘rsatish</string>
     <string name="show_hints_summary">Uzoq bosish ko‘rsatish</string>

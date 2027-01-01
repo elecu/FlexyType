@@ -1,9 +1,11 @@
 package helium314.keyboard.keyboard
 
+import android.graphics.PorterDuffColorFilter
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.NinePatchDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.View
@@ -11,6 +13,7 @@ import android.view.WindowInsets
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import helium314.keyboard.keyboard.emoji.EmojiPageKeyboardView
+import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -21,6 +24,8 @@ import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.suggestions.MoreSuggestions
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView
 import helium314.keyboard.latin.utils.TypefaceUtils
@@ -52,6 +57,7 @@ open class KeyboardView @JvmOverloads constructor(
     private val mKeyBackgroundPadding = Rect()
     private val mEditModeKeyBackgroundPadding = Rect()
     private val mColors = Settings.getValues().mColors
+    protected var mSettingsValues: SettingsValues? = null
     private var mKeyScaleForText = 0f
     protected var mFontSizeMultiplier = 0f
 
@@ -65,6 +71,8 @@ open class KeyboardView @JvmOverloads constructor(
     private val mClipRect = Rect()
     private var mOffscreenBuffer: Bitmap? = null
     private var mShowsHints = false
+    private val mFlickIcons = HashMap<String, Drawable?>()
+    private val mKeyOutline = Outline()
     private var mIconScaleFactor = 1f
     private val mOffscreenCanvas = Canvas()
     private val mPaint = Paint()
@@ -151,7 +159,9 @@ open class KeyboardView @JvmOverloads constructor(
         keyboardViewAttr.recycle()
 
         val popupAttrs = context.obtainStyledAttributes(attrs, R.styleable.KeyboardView, R.attr.popupKeysKeyboardViewStyle, R.style.PopupKeysKeyboardView)
-        val editBg = popupAttrs.getDrawable(R.styleable.KeyboardView_keyBackground)
+        // Holo popup keys have no fill, so the tint of the text editor keys would not show and their labels (contrasting to the tint) would sit on the keyboard background
+        val editBg = if (mColors.themeStyle == KeyboardTheme.STYLE_HOLO) androidx.core.content.ContextCompat.getDrawable(context, R.drawable.btn_keyboard_key_popup_lxx_base)
+            else popupAttrs.getDrawable(R.styleable.KeyboardView_keyBackground)
         mEditModeKeyBackground = editBg?.mutate()
         mEditModeKeyBackground?.getPadding(mEditModeKeyBackgroundPadding)
         popupAttrs.recycle()
@@ -177,6 +187,7 @@ open class KeyboardView @JvmOverloads constructor(
     protected fun updateKeyDrawParams(keyHeight: Int) { keyDrawParams.updateParams(keyHeight, mKeyVisualAttributes) }
 
     open fun setKeyboard(keyboard: Keyboard) {
+        mFlickIcons.clear()
         mKeyCustomBgColors.clear()
         when (keyboard) {
             is MoreSuggestions -> mColors.setBackground(this, ColorType.MORE_SUGGESTIONS_BACKGROUND)
@@ -184,17 +195,25 @@ open class KeyboardView @JvmOverloads constructor(
             else -> setBackgroundColor(Color.TRANSPARENT)
         }
         mKeyboard = keyboard
-        mKeyScaleForText = sqrt(1f / Settings.getValues().mKeyboardHeightScale.toDouble()).toFloat()
-        val scaledKeyHeight = ((keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap) * mKeyScaleForText).toInt()
+        val sv = Settings.getValues()
+        mSettingsValues = sv
+        // Compute text scale factor from the keyboard's height scale.
+        // The standard Heliboard formula scales text with the square root of height scale
+        // so text scales comfortably without blowing up or shrinking too fast.
+        val floatingScale = helium314.keyboard.latin.utils.ResourceUtils.getFloatingKeyboardScale()
+        val heightScale = sv.mKeyboardHeightScale * (if (floatingScale > 0.0f) floatingScale else 1.0f)
+        mKeyScaleForText = sqrt(1f / heightScale.toDouble()).toFloat()
+        val keyH = (keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap).toFloat()
+        val scaledKeyHeight = (keyH * mKeyScaleForText).toInt().coerceAtLeast(1)
         keyDrawParams.updateParams(scaledKeyHeight, mKeyVisualAttributes)
         keyDrawParams.updateParams(scaledKeyHeight, keyboard.mKeyVisualAttributes)
         invalidateAllKeys()
         if (isInLayout) post { requestLayout() } else requestLayout()
         
         mFontSizeMultiplier = if (keyboard.mId.mElementId == KeyboardId.ELEMENT_EMOJI_CATEGORY10) {
-            Settings.getValues().mFontSizeMultiplierEmoji * 0.55f
+            sv.mFontSizeMultiplierEmoji * 0.55f
         } else {
-            if (keyboard.mId.isEmojiKeyboard) (if (Settings.getValues().mEmojiKeyFit) 1f else Settings.getValues().mFontSizeMultiplierEmoji) else Settings.getValues().mFontSizeMultiplier
+            if (keyboard.mId.isEmojiKeyboard) (if (sv.mEmojiKeyFit) 1f else sv.mFontSizeMultiplierEmoji) else sv.mFontSizeMultiplier
         }
     }
 
@@ -272,16 +291,17 @@ open class KeyboardView @JvmOverloads constructor(
     private fun onDrawKeyboard(canvas: Canvas) {
         val kb = keyboard ?: return
         val sv = Settings.getValues()
+        mSettingsValues = sv
         mShowsHints = sv.mShowsHints
         val scale = sv.mKeyboardHeightScale
         val floatingScale = helium314.keyboard.latin.utils.ResourceUtils.getFloatingKeyboardScale()
-        val floatingWidth = helium314.keyboard.latin.utils.ResourceUtils.getFloatingKeyboardWidth()
-        val defaultWidth = helium314.keyboard.latin.utils.ResourceUtils.getDefaultKeyboardWidth(context)
         
-        if (floatingScale > 0.0f || floatingWidth > 0) {
-            val heightScale = scale * (if (floatingScale > 0.0f) floatingScale else 1.0f)
-            val widthScale = if (floatingWidth > 0 && defaultWidth > 0) (floatingWidth.toFloat() / defaultWidth) else 1.0f
-            val effectiveKeyScale = min(heightScale, widthScale)
+        if (floatingScale > 0.0f) {
+            // Derive icon scale from actual key dimensions instead of comparing widths
+            val keyW = kb.mMostCommonKeyWidth.toFloat()
+            val keyH = (kb.mMostCommonKeyHeight - kb.mVerticalGap).toFloat()
+            val effectiveKeyScale = if (keyH > 0f && keyW > 0f)
+                min(scale * floatingScale, keyW / keyH) else scale * floatingScale
             mIconScaleFactor = max(0.4f, min(effectiveKeyScale, 1.5f))
         } else {
             mIconScaleFactor = if (scale < 0.8f) scale + 0.2f else 1f
@@ -342,7 +362,7 @@ open class KeyboardView @JvmOverloads constructor(
     private fun drawFleksySwipeFlash(canvas: Canvas) {
         if (this is PopupKeysKeyboardView || this is EmojiPageKeyboardView) return
         val dir = sFleksyFlashDir
-        if (dir == FLEKSY_NO_FLASH) return
+        if (dir == FLEKSY_NO_FLASH || Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_FULL) return
         val elapsed = android.os.SystemClock.uptimeMillis() - sFleksyFlashTime
         if (elapsed < 0 || elapsed >= FLEKSY_FLASH_DURATION_MS) {
             sFleksyFlashDir = FLEKSY_NO_FLASH
@@ -387,16 +407,17 @@ open class KeyboardView @JvmOverloads constructor(
         } else Settings.FLEKSY_INVISIBLE_OFF
 
         if (invisibleMode == Settings.FLEKSY_INVISIBLE_FULL) {
-            if (key.isPressed && !key.isSpacer) {
-                paint.style = Paint.Style.FILL
-                paint.color = mColors.get(ColorType.ACTION_KEY_BACKGROUND)
-                paint.alpha = 70
-                val cx = key.drawWidth * 0.5f
-                val cy = key.height * 0.5f
-                val r = min(key.drawWidth, key.height) * 0.42f
-                canvas.drawCircle(cx, cy, r, paint)
-                paint.alpha = 255
-            }
+            canvas.translate(-keyDrawX.toFloat(), -keyDrawY.toFloat())
+            return
+        }
+
+        if (invisibleMode == Settings.FLEKSY_INVISIBLE_CRYSTAL || invisibleMode == Settings.FLEKSY_INVISIBLE_SHADOW) {
+            val isCrystal = invisibleMode == Settings.FLEKSY_INVISIBLE_CRYSTAL
+            val density = resources.displayMetrics.density
+            if (!key.isSpacer && (isCrystal || key.isPressed))
+                FleksyTransparency.drawCrystalKey(canvas, key.drawWidth.toFloat(), key.height.toFloat(), isCrystal && key.isPressed, density, paint)
+            params.mAnimAlpha = if (isCrystal) FleksyTransparency.CRYSTAL_LABEL_ALPHA else FleksyTransparency.SHADOW_LABEL_ALPHA
+            onDrawKeyTopVisuals(key, canvas, paint, params)
             canvas.translate(-keyDrawX.toFloat(), -keyDrawY.toFloat())
             return
         }
@@ -431,17 +452,19 @@ open class KeyboardView @JvmOverloads constructor(
 
             val isActionKey = key.hasActionKeyBackground() || key.code == Constants.CODE_ENTER
             val isSpaceKey = key.code == Constants.CODE_SPACE || key.backgroundType == Key.BACKGROUND_TYPE_SPACEBAR
-            val isFunctional = key.hasFunctionalBackground() || key.isShift() || key.isModifier() || key.code == KeyCode.DELETE || key.code == KeyCode.SYMBOL_ALPHA
+            val isFunctional = isHexFunctionalKey(key)
 
             val baseBg = mColors.get(ColorType.KEY_BACKGROUND)
-            val isDarkTheme = ColorUtils.calculateLuminance(baseBg) < 0.5
-            val spaceBlendColor = if (isDarkTheme) Color.WHITE else Color.BLACK
-            val spaceBlendRatio = if (isDarkTheme) 0.12f else 0.08f
 
             val bgColor = when {
                 key.isPressed -> mColors.getPressedColor(if (isActionKey) ColorType.ACTION_KEY_BACKGROUND else if (isFunctional) ColorType.FUNCTIONAL_KEY_BACKGROUND else ColorType.KEY_BACKGROUND)
                 isActionKey -> mColors.get(ColorType.ACTION_KEY_BACKGROUND)
-                isSpaceKey -> ColorUtils.blendARGB(baseBg, spaceBlendColor, spaceBlendRatio) // Subtle elevated gray for twin spacebars
+                isSpaceKey -> {
+                    val isDarkTheme = ColorUtils.calculateLuminance(baseBg) < 0.5
+                    val spaceBlendColor = if (isDarkTheme) Color.WHITE else Color.BLACK
+                    val spaceBlendRatio = if (isDarkTheme) 0.12f else 0.08f
+                    ColorUtils.blendARGB(baseBg, spaceBlendColor, spaceBlendRatio) // Subtle elevated gray for twin spacebars
+                }
                 isFunctional -> mColors.get(ColorType.FUNCTIONAL_KEY_BACKGROUND)
                 else -> baseBg
             }
@@ -477,6 +500,13 @@ open class KeyboardView @JvmOverloads constructor(
         } else if (this is PopupKeysKeyboardView && key.isPressed) {
             val pressedType = if (key.hasActionKeyBackground()) ColorType.ACTION_KEY_POPUP_KEYS_BACKGROUND else ColorType.POPUP_KEYS_BACKGROUND
             customColor = mColors.getPressedColor(pressedType)
+        } else if (key.isPressed) {
+            val pressedType = when {
+                key.hasFunctionalBackground() -> ColorType.FUNCTIONAL_KEY_BACKGROUND
+                key.backgroundType == Key.BACKGROUND_TYPE_SPACEBAR -> ColorType.SPACE_BAR_BACKGROUND
+                else -> ColorType.KEY_BACKGROUND
+            }
+            customColor = mColors.getPressedColor(pressedType)
         }
 
         val editBg = if (isTextEditMode) mEditModeKeyBackground else null
@@ -506,10 +536,11 @@ open class KeyboardView @JvmOverloads constructor(
         }
         
         if (mColors.hasKeyBorders) {
+            val sv = mSettingsValues ?: Settings.getValues()
             val radiusDp = when {
-                key.hasActionKeyBackground() -> Settings.getValues().mKeyBorderRadiusAction
-                key.hasFunctionalBackground() -> Settings.getValues().mKeyBorderRadiusFunctional
-                else -> Settings.getValues().mKeyBorderRadius
+                key.hasActionKeyBackground() -> sv.mKeyBorderRadiusAction
+                key.hasFunctionalBackground() -> sv.mKeyBorderRadiusFunctional
+                else -> sv.mKeyBorderRadius
             }
             val isDefault = radiusDp < 0f || when {
                 key.hasActionKeyBackground() -> radiusDp == Defaults.PREF_KEY_BORDER_RADIUS_ACTION
@@ -525,7 +556,8 @@ open class KeyboardView @JvmOverloads constructor(
         drawBackground.setBounds(0, 0, bgWidth, bgHeight)
         canvas.translate(bgX.toFloat(), bgY.toFloat())
         
-        val isSelected = (key.code == KeyCode.SHIFT && key.isLocked) || (key.code == KeyCode.TOGGLE_SELECTION_MODE && KeyboardActionListenerImpl.sPersistentSelectionModeActive)
+        val isSelected = (key.code == KeyCode.SHIFT && key.isLocked) || (key.code == KeyCode.TOGGLE_SELECTION_MODE && KeyboardActionListenerImpl.sPersistentSelectionModeActive
+                && key.iconName != KeyboardIconsSet.NAME_SHIFT_KEY) // a shift icon shows it like the main keyboard does
         var hasCustomTint = false
         
         if (customColor != 0) {
@@ -566,23 +598,48 @@ open class KeyboardView @JvmOverloads constructor(
         val kb = keyboard
         if (key.code == KeyCode.TOGGLE_AUTOCORRECT && !Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
             params.mAnimAlpha = params.mAnimAlpha * 2 / 5 // dimmed while off
-        val icon = kb?.let { key.getIcon(it.mIconsSet, params.mAnimAlpha) }
+        val showShifted = key.code == KeyCode.TOGGLE_SELECTION_MODE && key.iconName == KeyboardIconsSet.NAME_SHIFT_KEY
+                && KeyboardActionListenerImpl.sPersistentSelectionModeActive
+        val icon = kb?.let {
+            if (showShifted) it.mIconsSet.getIconDrawable(KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED)?.apply { alpha = params.mAnimAlpha }
+            else key.getIcon(it.mIconsSet, params.mAnimAlpha)
+        }
         var labelX = centerX
         var labelBaseline = centerY
         val isHexSpace = keyboard?.isHexagonal == true && (key.code == Constants.CODE_SPACE || key.backgroundType == Key.BACKGROUND_TYPE_SPACEBAR) && key.drawWidth <= key.height * 1.4f
         val label = if (isHexSpace) null else kb?.mId?.let { key.label?.toFleksyCase(it) } ?: key.label
         
         if (label != null) {
-            val isEmojiKey = isEmoji(label) || (this is EmojiPageKeyboardView && keyboard?.mId?.mElementId != KeyboardId.ELEMENT_EMOJI_CATEGORY10)
+            val sv = mSettingsValues ?: Settings.getValues()
+            val isEmojiKey = isEmoji(label) || (this is EmojiPageKeyboardView && keyboard?.mId?.mElementId != KeyboardId.ELEMENT_EMOJI_CATEGORY10 && keyboard?.mId?.mElementId != KeyboardId.ELEMENT_EMOJI_CATEGORY11)
             val typeface = if (mEmojiTypeface != null && isEmojiKey) mEmojiTypeface else mTypeface
             paint.typeface = typeface ?: key.selectTypeface(params)
             val isEmoticonInEmojiKeyboard = this is EmojiPageKeyboardView && keyboard?.mId?.mElementId == KeyboardId.ELEMENT_EMOJI_CATEGORY10
             val fontMultiplier = if (isEmoticonInEmojiKeyboard) {
-                Settings.getValues().mFontSizeMultiplierEmoji * 0.55f
+                sv.mFontSizeMultiplierEmoji * 0.55f
             } else {
                 mFontSizeMultiplier
             }
             paint.textSize = key.selectTextSize(params) * fontMultiplier
+            // keep the choices around the letter readable in low rows, e.g. in landscape
+            if (key.flicks != null && mShowsHints && label.length == 1) paint.textSize = min(paint.textSize, keyHeight * 0.52f)
+            // Floating keyboard only (narrow keys), and only for multi-character labels such as "123".
+            // Single-character labels must keep the uniform font size: fitting them per key would make
+            // wide glyphs (w, m, ш, щ) smaller than the other letters in the same row.
+            if (helium314.keyboard.latin.utils.ResourceUtils.getFloatingKeyboardScale() > 0.0f
+                && label.codePointCount(0, label.length) > 1) {
+                val maxLabelWidth = if (mShowsHints && key.hintLabel != null) {
+                    // Centered label right edge must not cross into the top-right hint area.
+                    val estimatedHintWidth = TypefaceUtils.getStringWidth(key.hintLabel!!, paint) * sv.mSecondaryFontScale * 0.55f
+                    (keyWidth - 2f * (mKeyHintLetterPadding + estimatedHintWidth)).coerceIn(keyWidth * 0.50f, keyWidth * 0.85f)
+                } else {
+                    keyWidth * 0.85f
+                }
+                val textWidth = TypefaceUtils.getStringWidth(label, paint)
+                if (textWidth > maxLabelWidth && textWidth > 0f) {
+                    paint.textSize = paint.textSize * (maxLabelWidth / textWidth)
+                }
+            }
             val labelCharHeight = TypefaceUtils.getReferenceCharHeight(paint)
             val labelCharWidth = TypefaceUtils.getReferenceCharWidth(paint)
             labelBaseline = centerY + labelCharHeight / 2.0f
@@ -595,17 +652,32 @@ open class KeyboardView @JvmOverloads constructor(
                 paint.textAlign = Paint.Align.CENTER
             }
             
-            if (key.needsAutoXScale() || (isEmojiKey && Settings.getValues().mEmojiKeyFit) || isEmoticonInEmojiKeyboard) {
+            // an emoji wider than its key (a joined one that the font splits) must not spill into the next key
+            val shrinkEmoji = isEmojiKey && (sv.mEmojiKeyFit || TypefaceUtils.getStringWidth(label, paint) > keyWidth)
+            if (key.needsAutoXScale() || shrinkEmoji || isEmoticonInEmojiKeyboard) {
                 val width = if (key.needsToKeepBackgroundAspectRatio(mDefaultKeyLabelFlags) && !(KeyboardActionListenerImpl.sPersistentTextEditModeActive || (kb != null && kb.mId.mElementId == KeyboardId.ELEMENT_TEXT_EDIT))) {
                     val bg = key.selectBackgroundDrawable(mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground)
                     min(bg.bounds.bottom, bg.bounds.right)
                 } else keyWidth
                 val ratio = min(1.0f, (width * 0.90f) / TypefaceUtils.getStringWidth(label, paint))
-                if (key.needsAutoScale() || (isEmojiKey && Settings.getValues().mEmojiKeyFit) || isEmoticonInEmojiKeyboard) {
+                if (key.needsAutoScale() || shrinkEmoji || isEmoticonInEmojiKeyboard) {
                     paint.textSize = paint.textSize * ratio
                 } else {
                     paint.textScaleX = ratio
                 }
+            }
+
+            // Emoji glyphs are taller than the reference char and fitting above is by width only, so a glyph could
+            // reach into the next row and get cut when that row's keys are redrawn. Fit and center by real bounds.
+            if (isEmojiKey && this is EmojiPageKeyboardView && !isEmoticonInEmojiKeyboard) {
+                val bounds = android.graphics.Rect()
+                paint.getTextBounds(label, 0, label.length, bounds)
+                val maxHeight = keyHeight * 0.9f
+                if (bounds.height() > maxHeight) {
+                    paint.textSize = paint.textSize * (maxHeight / bounds.height())
+                    paint.getTextBounds(label, 0, label.length, bounds)
+                }
+                if (bounds.height() > 0) labelBaseline = centerY - bounds.exactCenterY()
             }
 
             if (key.isEnabled) {
@@ -629,9 +701,12 @@ open class KeyboardView @JvmOverloads constructor(
                         paint.color = mColors.get(ColorType.POPUP_KEY_TEXT)
                     }
                 } else {
-                    paint.color = key.selectTextColor(params)
+                    val textColor = key.selectTextColor(params)
+                    val hexBg = getHexFunctionalBgColor(key)
+                    paint.color = if (hexBg != null && hasLowContrast(textColor, hexBg)) getContrastingColor(hexBg) else textColor
                 }
-                if (mKeyTextShadowRadius > 0.0f) paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor) else paint.clearShadowLayer()
+                if (isOnApp()) FleksyTransparency.setTextEdge(paint, paint.color, resources.displayMetrics.density)
+                else if (mKeyTextShadowRadius > 0.0f) paint.setShadowLayer(mKeyTextShadowRadius, 0.0f, 0.0f, params.mTextShadowColor) else paint.clearShadowLayer()
             } else {
                 paint.color = Color.TRANSPARENT
                 paint.clearShadowLayer()
@@ -642,9 +717,20 @@ open class KeyboardView @JvmOverloads constructor(
             paint.textScaleX = 1.0f
         }
 
+        val flicks = if (key.flicks == null || kb == null) null else KeyFlick.allOf(key, kb)
         val hintLabel = key.hintLabel
-        if (hintLabel != null && mShowsHints) {
-            paint.textSize = key.selectHintTextSize(params) * Settings.getValues().mSecondaryFontScale
+        if (hintLabel != null && mShowsHints && flicks == null
+            && !(isOnApp() && Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_SHADOW)) {
+            val sv = mSettingsValues ?: Settings.getValues()
+            paint.textSize = key.selectHintTextSize(params) * sv.mSecondaryFontScale
+            if (helium314.keyboard.latin.utils.ResourceUtils.getFloatingKeyboardScale() > 0.0f
+                && hintLabel.codePointCount(0, hintLabel.length) > 1) {
+                val maxHintWidth = keyWidth * 0.45f
+                val hintTextWidth = TypefaceUtils.getStringWidth(hintLabel, paint)
+                if (hintTextWidth > maxHintWidth && hintTextWidth > 0f) {
+                    paint.textSize = paint.textSize * (maxHintWidth / hintTextWidth)
+                }
+            }
             paint.color = key.selectHintTextColor(params)
             val typeface = if (mEmojiTypeface != null && isEmoji(hintLabel)) mEmojiTypeface else mTypeface
             paint.typeface = typeface ?: Typeface.DEFAULT_BOLD
@@ -669,7 +755,14 @@ open class KeyboardView @JvmOverloads constructor(
                 val hintDigitWidth = TypefaceUtils.getReferenceDigitWidth(paint)
                 val hintLabelWidth = TypefaceUtils.getStringWidth(hintLabel, paint)
                 hintBaseline = -paint.ascent()
-                hintX = if (isFunctionalKeyAndRoundedStyle) keyWidth - hintBaseline else keyWidth - mKeyHintLetterPadding - max(hintDigitWidth, hintLabelWidth) / 2.0f
+                val isPeriodKey = key.code == Constants.CODE_PERIOD || key.label == "."
+                hintX = if (isPeriodKey) {
+                    centerX
+                } else if (isFunctionalKeyAndRoundedStyle) {
+                    keyWidth - hintBaseline
+                } else {
+                    keyWidth - mKeyHintLetterPadding - max(hintDigitWidth, hintLabelWidth) / 2.0f
+                }
                 paint.textAlign = Paint.Align.CENTER
             }
             val adjustmentY = if (isFunctionalKeyAndRoundedStyle) hintBaseline * 0.5f else params.mHintLabelVerticalAdjustment * labelCharHeight
@@ -677,15 +770,95 @@ open class KeyboardView @JvmOverloads constructor(
         }
 
         if (label == null && icon != null) {
-            val iconWidth = if (key.code == Constants.CODE_SPACE && icon is NinePatchDrawable) (keyWidth * mSpacebarIconWidthRatio * mIconScaleFactor).toInt() else (min(icon.intrinsicWidth, keyWidth) * mIconScaleFactor).toInt()
-            val iconHeight = (icon.intrinsicHeight * mIconScaleFactor).toInt()
+            val iconScale = if (key.flicks == null || !mShowsHints) mIconScaleFactor
+                else min(mIconScaleFactor, 0.55f * keyHeight / max(1, icon.intrinsicHeight))
+            val iconWidth = if (key.code == Constants.CODE_SPACE && icon is NinePatchDrawable) (keyWidth * mSpacebarIconWidthRatio * iconScale).toInt() else (min(icon.intrinsicWidth, keyWidth) * iconScale).toInt()
+            val iconHeight = (icon.intrinsicHeight * iconScale).toInt()
             val iconY = if (key.isAlignIconToBottom()) keyHeight - iconHeight else (keyHeight - iconHeight) / 2
             val iconX = (keyWidth - iconWidth) / 2
             setKeyIconColor(key, icon, kb)
             drawIcon(canvas, icon, iconX, iconY, iconWidth, iconHeight)
         }
 
-        if (key.hasPopupHint() && key.popupKeys != null) drawKeyPopupHint(key, canvas, paint, params)
+        if (flicks != null) {
+            if (mShowsHints || key.activeFlick != null) drawFlicks(key, flicks, canvas, paint, params)
+        } else if (key.hasPopupHint() && key.popupKeys != null) drawKeyPopupHint(key, canvas, paint, params)
+        if (kb?.mId?.mElementId == KeyboardId.ELEMENT_TEXT_EDIT && key.popupKeys != null && this !is PopupKeysKeyboardView
+            && context.prefs().getBoolean(Settings.PREF_TOOLBAR_LONG_PRESS_HINT, Defaults.PREF_TOOLBAR_LONG_PRESS_HINT))
+            drawLongPressBar(key, canvas, paint)
+    }
+
+    /** Draws what the flicks of the key do around its label, the one the finger is making now is larger. */
+    private fun drawFlicks(key: Key, flicks: List<KeyFlick?>, canvas: Canvas, paint: Paint, params: KeyDrawParams) {
+        val active = key.activeFlick
+        val capitalDirection = KeyFlick.capitalDirection((mSettingsValues ?: Settings.getValues()).mFlickDownSymbols)
+        val hexBg = getHexFunctionalBgColor(key)
+        val baseColor = mColors.get(when {
+            key.hasActionKeyBackground() -> ColorType.ACTION_KEY_ICON
+            key.hasFunctionalBackground() -> ColorType.FUNCTIONAL_KEY_TEXT
+            else -> ColorType.KEY_TEXT
+        }).let { if (hexBg != null && hasLowContrast(it, hexBg)) getContrastingColor(hexBg) else it }
+        val normalSize = min(params.mHintLetterSize * (mSettingsValues ?: Settings.getValues()).mSecondaryFontScale, min(key.drawWidth, key.height) / 4f)
+        val cornerInset = getKeyCornerRadius(key) * 0.3f
+        paint.typeface = mTypeface ?: Typeface.DEFAULT_BOLD
+        paint.textAlign = Paint.Align.CENTER
+        for (direction in FlickDirection.entries) {
+            val flick = flicks[direction.ordinal] ?: continue
+            val isActive = flick == active
+            // a capital needs no hint, it is not set by the layout
+            if (!isActive && (!mShowsHints || direction == capitalDirection && key.flicks?.get(direction.ordinal) == null)) continue
+            val size = if (isActive) normalSize * 1.25f else normalSize
+            val alpha = params.mAnimAlpha * (if (isActive) 1f else 0.6f)
+            paint.color = (baseColor and 0x00FFFFFF) or (alpha.toInt() shl 24)
+            val label = flick.label
+            var halfWidth = size / 2f
+            if (label != null) {
+                paint.textSize = size
+                paint.textSize = size * min(0.9f, key.drawWidth * 0.28f / TypefaceUtils.getStringWidth(label, paint))
+                halfWidth = TypefaceUtils.getStringWidth(label, paint) / 2f
+            }
+            val inset = size * 0.15f + if (direction.dx != 0f && direction.dy != 0f) cornerInset else 0f
+            val x = key.drawWidth / 2f + direction.dx.compareTo(0f) * (key.drawWidth / 2f - halfWidth - inset)
+            val y = key.height / 2f + direction.dy.compareTo(0f) * (key.height / 2f - size / 2f - inset)
+            if (label != null) {
+                canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2f, paint)
+            } else {
+                val icon = mFlickIcons.getOrPut(flick.icon ?: continue) { newFlickIcon(flick.icon) } ?: continue
+                icon.colorFilter = PorterDuffColorFilter(paint.color, PorterDuff.Mode.SRC_IN)
+                drawIcon(canvas, icon, (x - size / 2f).toInt(), (y - size / 2f).toInt(), size.toInt(), size.toInt())
+            }
+        }
+    }
+
+    /** The radius the background of the [key] was just drawn with, including the one set by the user. */
+    private fun getKeyCornerRadius(key: Key): Float {
+        val max = min(key.drawWidth, key.height) / 2f
+        val isFunctional = key.hasFunctionalBackground() || key.hasActionKeyBackground()
+        if (keyboard?.isHexagonal == true) return max
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N)
+            return if (isFunctional && mColors.themeStyle == KeyboardTheme.STYLE_ROUNDED) max else 0f
+        mKeyOutline.setEmpty()
+        key.selectBackgroundDrawable(mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground).getOutline(mKeyOutline)
+        return mKeyOutline.radius.coerceIn(0f, max)
+    }
+
+    /** A copy, because the icon set is shared with popups and other keys that color their icons differently. */
+    protected fun newFlickIcon(name: String?): Drawable? {
+        val icon = keyboard?.mIconsSet?.getIconDrawable(name) ?: return null
+        return icon.constantState?.newDrawable(resources)?.mutate()?.apply { bounds = icon.copyBounds() }
+    }
+
+    /** The long-press bar of the toolbar keys, at the bottom of the key */
+    private fun drawLongPressBar(key: Key, canvas: Canvas, paint: Paint) {
+        val density = resources.displayMetrics.density
+        val width = 14 * density
+        val height = 2.5f * density
+        val left = (key.drawWidth - width) / 2
+        val bottom = key.height - 6 * density
+        // the toolbar's accent color does not show on a functional key, which may have that color
+        val color = mColors.get(if (key.hasFunctionalBackground()) ColorType.KEY_BACKGROUND else ColorType.CLIPBOARD_PIN)
+        paint.color = (color and 0x00FFFFFF) or ((Color.alpha(color) / 3) shl 24)
+        canvas.drawRoundRect(left, bottom - height, left + width, bottom, height / 2, height / 2, paint)
     }
 
     protected open fun drawKeyPopupHint(key: Key, canvas: Canvas, paint: Paint, params: KeyDrawParams) {
@@ -751,6 +924,24 @@ open class KeyboardView @JvmOverloads constructor(
 
     open fun deallocateMemory() { freeOffscreenBuffer() }
 
+    private fun isHexFunctionalKey(key: Key) =
+        key.hasFunctionalBackground() || key.isShift() || key.isModifier() || key.code == KeyCode.DELETE || key.code == KeyCode.SYMBOL_ALPHA
+
+    /** Fill color of a functional hex key, which hex draws even when the theme has no key borders. */
+    private fun getHexFunctionalBgColor(key: Key): Int? {
+        if (keyboard?.isHexagonal != true || this is PopupKeysKeyboardView) return null
+        if (key.hasActionKeyBackground() || key.code == Constants.CODE_ENTER) return null
+        if (key.code == Constants.CODE_SPACE || key.backgroundType == Key.BACKGROUND_TYPE_SPACEBAR) return null
+        if (!isHexFunctionalKey(key)) return null
+        return if (key.isPressed) mColors.getPressedColor(ColorType.FUNCTIONAL_KEY_BACKGROUND)
+            else mColors.get(ColorType.FUNCTIONAL_KEY_BACKGROUND)
+    }
+
+    private fun hasLowContrast(fgColor: Int, bgColor: Int): Boolean {
+        val compositeBg = getCompositeColor(bgColor, mColors.get(ColorType.MAIN_BACKGROUND))
+        return ColorUtils.calculateContrast(getCompositeColor(fgColor, compositeBg), compositeBg) < 4.5
+    }
+
     private fun getContrastingColor(bgColor: Int): Int {
         val baseBg = mColors.get(ColorType.MAIN_BACKGROUND)
         val compositeBg = getCompositeColor(bgColor, baseBg)
@@ -764,7 +955,7 @@ open class KeyboardView @JvmOverloads constructor(
     private fun getCompositeColor(srcColor: Int, dstColor: Int): Int {
         val alpha = (srcColor ushr 24) and 0xFF
         if (alpha == 0xFF) return srcColor
-        if (alpha == 0x00) return dstColor
+        if (alpha == 0x00) return dstColor or 0xFF000000.toInt() // result is used as an opaque contrast background
         val fAlpha = alpha / 255f
         val srcR = (srcColor ushr 16) and 0xFF; val srcG = (srcColor ushr 8) and 0xFF; val srcB = srcColor and 0xFF
         val dstR = (dstColor ushr 16) and 0xFF; val dstG = (dstColor ushr 8) and 0xFF; val dstB = dstColor and 0xFF
@@ -775,13 +966,18 @@ open class KeyboardView @JvmOverloads constructor(
     }
 
     /** Fleksy minimal mode draws only the labels, so the action key must not use the color meant for its background. */
-    private fun isDrawnWithoutBackground(key: Key) = !key.isPressed
+    private fun isDrawnWithoutBackground(key: Key) = isOnApp() || !key.isPressed
         && this !is PopupKeysKeyboardView && this !is EmojiPageKeyboardView
         && Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_MINIMAL
+
+    /** Whether the app behind the keyboard shows through between the labels. */
+    private fun isOnApp() = this !is PopupKeysKeyboardView && this !is EmojiPageKeyboardView
+        && Settings.getValues().mFleksyTransparent
 
     private fun setKeyIconColor(key: Key, icon: Drawable, keyboard: Keyboard?) {
         val isTextEditMode = KeyboardActionListenerImpl.sPersistentTextEditModeActive || (keyboard?.mId?.mElementId == KeyboardId.ELEMENT_TEXT_EDIT)
         val customBgColor = mKeyCustomBgColors[key]
+        val hexBg = getHexFunctionalBgColor(key)
         if (customBgColor != null && isTextEditMode) {
             DrawableCompat.setTintList(icon, null)
             icon.setColorFilter(getContrastingColor(customBgColor), PorterDuff.Mode.SRC_IN)
@@ -789,6 +985,9 @@ open class KeyboardView @JvmOverloads constructor(
             mColors.setColor(icon, ColorType.KEY_ICON)
         } else if (key.hasActionKeyBackground() || (keyboard?.isHexagonal == true && key.code == Constants.CODE_ENTER)) {
             mColors.setColor(icon, ColorType.ACTION_KEY_ICON)
+        } else if (hexBg != null && hasLowContrast(mColors.get(ColorType.KEY_ICON), hexBg)) {
+            DrawableCompat.setTintList(icon, null)
+            icon.setColorFilter(getContrastingColor(hexBg), PorterDuff.Mode.SRC_IN)
         } else if (key.isShift() && keyboard != null) {
             if (keyboard.mId.mElementId == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED || keyboard.mId.mElementId == KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCKED || keyboard.mId.mElementId == KeyboardId.ELEMENT_ALPHABET_AUTOMATIC_SHIFTED || keyboard.mId.mElementId == KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCK_SHIFTED)
                 mColors.setColor(icon, ColorType.SHIFT_KEY_ICON)

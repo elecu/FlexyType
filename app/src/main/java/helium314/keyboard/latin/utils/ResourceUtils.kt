@@ -77,10 +77,11 @@ object ResourceUtils {
     fun getSuggestionsStripHeight(res: Resources): Int {
         val defaultHeight = res.getDimensionPixelSize(R.dimen.config_suggestions_strip_height)
         if (sFloatingKeyboardScaleOverride > 0.0f) {
-            return Math.max(
-                (defaultHeight * sFloatingKeyboardScaleOverride).toInt(),
-                (18 * res.displayMetrics.density).toInt()
-            )
+            // Scale the docked strip height with the floating keyboard. Not derived from the key height: layouts with
+            // more rows (number row, PC layouts) have shorter keys, which made the strip and toolbar keys too small.
+            // Capped at the docked height: toolbar icons don't grow, so a taller strip only adds empty space.
+            val scaledHeight = (defaultHeight * sFloatingKeyboardScaleOverride).toInt()
+            return scaledHeight.coerceIn((24 * res.displayMetrics.density).toInt(), defaultHeight)
         }
         return defaultHeight
     }

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import android.os.Build
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -13,12 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,9 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.ColorSetting
@@ -61,12 +64,23 @@ import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.previewDark
 import helium314.keyboard.settings.screens.SaveThoseColors
-import helium314.keyboard.settings.contentTextDirectionStyle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.util.EnumMap
 import androidx.core.content.edit
+
+/** marks a category title in the list, can't be part of a theme name */
+private const val HEADER = "\u0000"
+
+/** Whether the night has its own colors, see KeyboardTheme.getColorsForCurrentTheme */
+fun hasNightColors(prefs: SharedPreferences) =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
+
+/** Says that the colors are for the day while the night has its own, otherwise a choice made in dark mode seems to do nothing. */
+@Composable
+fun dayColorsTitle(setting: Setting) =
+    if (hasNightColors(LocalContext.current.prefs())) "${setting.title} (${stringResource(R.string.day_or_night_day)})" else setting.title
 
 @Composable
 fun ColorThemePickerDialog(
@@ -81,8 +95,6 @@ fun ColorThemePickerDialog(
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
 
-    val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, isNight)
-
     // prefs.all is null in preview only
     val userColors = (prefs.all ?: mapOf(Settings.PREF_USER_COLORS_PREFIX + "usercolor" to "") ).keys.mapNotNull {
         when {
@@ -92,11 +104,18 @@ fun ColorThemePickerDialog(
             else -> null
         }
     }.toSortedSet() // we don't want duplicates, and we want a consistent order
+    // a user theme with a built-in name hides the built-in one, list keys must be unique
+    val defaultColors = KeyboardTheme.getAvailableDefaultColors(prefs, isNight)
+        .filterNot { it in userColors }
     val selectedColor = prefs.getString(setting.key, default) ?: default
     if (selectedColor !in defaultColors)
         userColors.add(selectedColor) // there are cases where we have no settings for a user theme
 
-    val colors = listOf("") + userColors + defaultColors
+    val (leanType, heliBoard) = defaultColors.partition {
+        it in KeyboardTheme.NEWER_THEMES || it == KeyboardTheme.THEME_LEANBITLAB_LIGHT || it == KeyboardTheme.THEME_LEANBITLAB_DARK
+    }
+    // headers are list entries too, so the scroll position below counts them
+    val colors = userColors.toList() + (HEADER + "LeanType") + leanType + (HEADER + "HeliBoard") + heliBoard
     val state = rememberLazyListState()
     LaunchedEffect(selectedColor) {
         val index = colors.indexOf(selectedColor)
@@ -104,24 +123,31 @@ fun ColorThemePickerDialog(
     }
     var showLoadDialog by remember { mutableStateOf(false) }
     val targetScreen = if (isNight) SettingsDestination.ColorsNight else SettingsDestination.Colors
+    val newName = KeyboardTheme.getUnusedThemeName(stringResource(R.string.theme_name_user), prefs)
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
         cancelButtonText = null,
-        onConfirmed = { },
-        confirmButtonText = null,
+        onConfirmed = {
+            // the editor it opens has a field to rename the theme
+            KeyboardTheme.copyTheme(selectedColor, newName, ctx, isNight) // also stores the new theme
+            prefs.edit { putString(setting.key, newName) }
+            SettingsDestination.navigateTo(targetScreen + newName)
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        },
+        confirmButtonText = stringResource(R.string.add),
         neutralButtonText = stringResource(R.string.load),
         onNeutral = { showLoadDialog = true },
-        title = { Text(setting.title) },
+        title = { Text(if (isNight) setting.title else dayColorsTitle(setting)) },
         content = {
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
                 LazyColumn(state = state) {
                     items(colors, key = { it }) { item ->
-                        if (item == "") {
-                            AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)
+                        if (item.startsWith(HEADER)) {
+                            DictionarySourceName(item.removePrefix(HEADER))
                         } else {
-                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key)
+                            ColorItemRow(onDismissRequest, item, item == selectedColor, item in userColors, targetScreen, setting.key, isNight)
                         }
                     }
                 }
@@ -153,7 +179,7 @@ fun ColorThemePickerDialog(
                     .setType("*/*")
                 loadFilePicker.launch(intent)
             },
-            confirmButtonText = stringResource(R.string.button_load_custom),
+            confirmButtonText = stringResource(R.string.button_import),
             onNeutral = {
                 showLoadDialog = false
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -169,38 +195,7 @@ fun ColorThemePickerDialog(
 }
 
 @Composable
-private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<String>, targetScreen: String, prefKey: String) {
-    var textValue by remember { mutableStateOf(TextFieldValue()) }
-    val prefs = LocalContext.current.prefs()
-    val defaultName = KeyboardTheme.getUnusedThemeName(stringResource(R.string.theme_name_user), prefs)
-    val textEmpty = textValue.text.isEmpty()
-    val currentName = if (textEmpty) defaultName else textValue.text
-    val label: @Composable (() -> Unit)? = if (textEmpty) { { Text(defaultName) } } else null
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 10.dp)
-    ) {
-        Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add))
-        TextField(
-            value = textValue,
-            onValueChange = { textValue = it },
-            modifier = Modifier.weight(1f),
-            singleLine = true,
-            label = label,
-            textStyle = contentTextDirectionStyle,
-        )
-        EditButton(currentName.isNotBlank() && currentName !in userColors) {
-            onDismissRequest()
-            prefs.edit { putString(prefKey, currentName) }
-            KeyboardTheme.writeUserMoreColors(prefs, currentName, Defaults.PREF_USER_MORE_COLORS) // write sth so theme is stored
-            SettingsDestination.navigateTo(targetScreen + currentName)
-            KeyboardSwitcher.getInstance().setThemeNeedsReload()
-        }
-    }
-}
-
-@Composable
-private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String) {
+private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String, isNight: Boolean) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
     Row(
@@ -228,6 +223,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
+        ThemeSwatch(item, isNight)
         if (isUser) {
             var showDialog by remember { mutableStateOf(false) }
             DeleteButton { showDialog = true }
@@ -237,6 +233,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
             }
             if (showDialog)
                 ConfirmationDialog(
+                    title = { Text(stringResource(R.string.storage_delete_confirm_title)) },
                     onDismissRequest = { showDialog = false },
                     content = { Text(stringResource(R.string.delete_confirmation, item)) },
                     onConfirmed = {
@@ -255,6 +252,24 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
     }
 }
 
+/** Small preview of a theme: a key, a functional key and the accent color on the keyboard background */
+@Composable
+private fun ThemeSwatch(themeName: String, isNight: Boolean) {
+    val ctx = LocalContext.current
+    val colors = remember(themeName, isNight) { KeyboardTheme.getThemeColorsForPreview(themeName, ctx, isNight) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .background(Color(colors.get(ColorType.MAIN_BACKGROUND)), RoundedCornerShape(4.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+            .padding(4.dp)
+    ) {
+        listOf(ColorType.KEY_BACKGROUND, ColorType.FUNCTIONAL_KEY_BACKGROUND, ColorType.ACTION_KEY_BACKGROUND).forEach {
+            Box(Modifier.size(width = 10.dp, height = 14.dp).background(Color(colors.get(it)), RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
 // returns whether the string was successfully deserialized and stored in prefs
 private fun loadColorString(colorString: String, prefs: SharedPreferences): Boolean {
     try {
@@ -263,6 +278,11 @@ private fun loadColorString(colorString: String, prefs: SharedPreferences): Bool
         val colors = that.colors.map { ColorSetting(it.key, it.value.second, it.value.first) }
         KeyboardTheme.writeUserColors(prefs, themeName, colors)
         KeyboardTheme.writeUserMoreColors(prefs, themeName, that.moreColors)
+        if (that.allColors.isNotEmpty()) {
+            val allColors = EnumMap<ColorType, Int>(ColorType::class.java)
+            that.allColors.forEach { (key, value) -> ColorType.entries.firstOrNull { it.name == key }?.let { allColors[it] = value } }
+            KeyboardTheme.writeUserAllColors(prefs, themeName, allColors)
+        }
     } catch (_: SerializationException) {
         try {
             val allColorsStringMap = Json.decodeFromString<Map<String, Int>>(colorString)

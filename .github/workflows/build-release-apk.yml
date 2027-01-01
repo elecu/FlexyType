@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Decode Keystore
         env:
@@ -39,7 +39,22 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Release APKs
-        run: ./gradlew assembleStandardRelease assembleOfflineRelease
+        run: |
+          ./gradlew assembleStandardRelease assembleOfflineRelease
+          mkdir dist
+          mv app/build/outputs/apk/*/release/*.apk dist/
+
+      # English-only APKs for Android 11+: the UI translations come as language packs
+      # (LeanType-Language-Packs builds them from these APKs). The all-languages APKs above
+      # stay the main download, and the standard one is what F-Droid compares its build with.
+      - name: Build English-only APKs
+        run: |
+          ./gradlew assembleStandardRelease assembleOfflineRelease -PenglishOnly
+          for apk in app/build/outputs/apk/*/release/*.apk; do
+            name=$(basename "$apk")
+            mv "$apk" "dist/${name%-release.apk}-lite-release.apk"
+          done
+          ls -l dist
 
       - name: Generate Release Notes
         # ponytail: generate release notes from changelog during build
@@ -50,7 +65,7 @@ jobs:
         with:
           name: LeanType-Release-APKs
           path: |
-            app/build/outputs/apk/**/*.apk
+            dist/*.apk
             docs/releasenote/release_notes_v*.md
 
       - name: Create GitHub Release
@@ -60,4 +75,38 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') || contains(github.ref_name, 'rc') }}
           body_path: docs/releasenote/release_notes_temp.md
           files: |
-            app/build/outputs/apk/**/release/*.apk
+            dist/*.apk
+
+      # Stable releases only (v* tags, never beta-*). Needs the secrets TELEGRAM_BOT_TOKEN and
+      # TELEGRAM_CHAT_ID; the script does nothing when they are missing. A failure here must not
+      # fail the release, the post can be sent by hand.
+      - name: Post to Telegram
+        if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 docs/scripts/telegram_post.py
+
+      # Same post for Discord. Needs the secret DISCORD_WEBHOOK_URL, does nothing without it.
+      - name: Post to Discord
+        if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python3 docs/scripts/telegram_post.py --discord
+
+      # Start the language pack build for this release (packs must be cut from these exact
+      # lite APKs). Needs PACKS_DISPATCH_TOKEN: a fine-grained token for
+      # LeanBitLab/LeanType-Language-Packs with Actions read/write. The pack repo also checks
+      # for new releases every 6 hours, so a missing token only delays the packs.
+      - name: Start language pack build
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/beta-')
+        env:
+          GH_TOKEN: ${{ secrets.PACKS_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "PACKS_DISPATCH_TOKEN not set, the pack repo picks this release up on its next scheduled run"
+            exit 0
+          fi
+          gh workflow run build-packs.yml -R LeanBitLab/LeanType-Language-Packs -f app_tag="${{ github.ref_name }}"

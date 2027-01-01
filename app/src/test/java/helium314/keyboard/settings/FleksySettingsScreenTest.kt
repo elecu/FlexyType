@@ -17,6 +17,7 @@ import androidx.core.content.edit
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.FleksyTopBarPage
@@ -54,6 +55,7 @@ class FleksySettingsScreenTest {
         // what earlier versions have stored
         rule.activity.prefs().edit(commit = true) {
             putBoolean("flexy_clean_defaults_v4", true)
+            remove("flexy_simple_top_bar")
             putString(Settings.PREF_PINNED_TOOLBAR_KEYS, 
                 listOf("VOICE", "PROOFREAD", "CLIPBOARD", "TEXT_EDIT").joinToString(Separators.ENTRY) { it + Separators.KV + true })
             putString(Settings.PREF_FLEKSY_TOP_BAR_PAGES, "editor,hotkeys,numbers,apps,tools")
@@ -93,5 +95,17 @@ class FleksySettingsScreenTest {
         assertEquals(pages + FleksyTopBarPage.APPS, FleksyTopBarPage.getEnabled(ime).sortedBy { it == FleksyTopBarPage.APPS })
         screenshot("top_bar")
         screenshot("extensions")
+    }
+
+    @Test fun wizardStartsWithTheLogo() {
+        Robolectric.setupService(LatinIME::class.java)
+        rule.setContent { MaterialTheme { WelcomeWizard({}, {}) } }
+        screenshot("wizard")
+        val folder = System.getenv("FLEKSY_SCREENSHOTS") ?: return
+        val icon = rule.activity.getDrawable(R.mipmap.ic_launcher)!!
+        val bitmap = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, 432, 432)
+        icon.draw(Canvas(bitmap))
+        File(folder, "icon.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

@@ -13,6 +13,9 @@ import android.view.MotionEvent
 import android.os.Handler
 import android.os.Looper
 import android.annotation.SuppressLint
+import androidx.core.graphics.BlendModeColorFilterCompat
+import androidx.core.graphics.BlendModeCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.forEach
 import androidx.core.view.ViewCompat
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -66,7 +69,7 @@ fun createToolbarKey(context: Context, key: ToolbarKey): ImageButton {
     val defaultStripHeight = context.resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height).toFloat()
     val stripHeight = ResourceUtils.getSuggestionsStripHeight(context.resources).toFloat()
     val effectiveScale = if (defaultStripHeight > 0f) stripHeight / defaultStripHeight else 1.0f
-    val padding = (9 * effectiveScale).toInt().dpToPx(context.resources).coerceAtLeast(2)
+    val padding = Math.round(6f * effectiveScale).toInt().dpToPx(context.resources).coerceAtLeast(2)
     button.setPadding(padding, padding, padding, padding)
     button.tag = key
     button.contentDescription = key.name.lowercase().getStringResourceOrName("", context)
@@ -201,7 +204,19 @@ fun setToolbarButtonsActivatedStateOnPrefChange(buttonsGroup: ViewGroup, key: St
     }
 }
 
+/** Cut looks inactive without a selection, Paste without text on the clipboard. The keys stay tappable. */
+fun setClipboardKeyDimmed(button: ImageButton) {
+    val usable = when (button.tag) {
+        CUT -> !Settings.getValues().mFadeUnavailableToolbarKeys || helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().latinIME?.inputLogic?.connection?.hasSelection() ?: false // Copy never fades: without a selection it copies the whole field
+        // the same text Paste inserts: an image-only or empty clip pastes nothing
+        PASTE -> !Settings.getValues().mFadeUnavailableToolbarKeys || helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().latinIME?.clipboardHistoryManager?.retrieveClipboardContent()?.isNotEmpty() ?: true
+        else -> return
+    }
+    button.alpha = if (usable) 1f else 0.4f
+}
+
 fun setToolbarButtonActivatedState(button: ImageButton) {
+    val isLiveStyle = button.tag == FONT_STYLE && helium314.keyboard.latin.style.UnicodeStyleEngine.isLiveStyleActive()
     val activated = when (button.tag) {
         INCOGNITO -> button.context.prefs().getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
         ONE_HANDED -> Settings.getValues().mOneHandedModeEnabled
@@ -210,6 +225,7 @@ fun setToolbarButtonActivatedState(button: ImageButton) {
         AUTO_CAP -> Settings.getValues().mAutoCap
         FORCE_AUTO_CAPS -> Settings.getValues().mAutoCap && Settings.getValues().mForceAutoCaps
         SELECT_MODE -> helium314.keyboard.keyboard.KeyboardActionListenerImpl.sPersistentSelectionModeActive
+        FONT_STYLE -> true // Keep toolbar icon visible as keyText when not in live style mode
         else -> true
     }
     button.isActivated = activated
@@ -226,17 +242,33 @@ fun setToolbarButtonActivatedState(button: ImageButton) {
         ViewCompat.setStateDescription(button, button.context.getString(state))
     }
     val colors = Settings.getValues().mColors
-    if (activated && button.tag in listOf(INCOGNITO, ONE_HANDED, SPLIT, AUTOCORRECT, AUTO_CAP, FORCE_AUTO_CAPS, SELECT_MODE)) {
+    val hasActiveBackground = isLiveStyle || (activated && button.tag in listOf(INCOGNITO, ONE_HANDED, SPLIT, AUTOCORRECT, AUTO_CAP, FORCE_AUTO_CAPS, SELECT_MODE))
+    if (hasActiveBackground) {
+        val enabledBgColor = colors.get(ColorType.TOOL_BAR_KEY_ENABLED_BACKGROUND)
+        button.background?.let { DrawableCompat.setTint(it, enabledBgColor) }
         colors.setColor(button.background, ColorType.TOOL_BAR_KEY_ENABLED_BACKGROUND)
         if (button.drawable != null) {
             button.clearColorFilter()
+            button.drawable.clearColorFilter()
+            button.drawable.colorFilter = null
             DrawableCompat.setTintList(button.drawable, null)
-            colors.setColor(button, ColorType.ACTION_KEY_ICON)
+            val opaqueBg = if (Color.alpha(enabledBgColor) < 255) ColorUtils.compositeColors(enabledBgColor, Color.BLACK) else enabledBgColor
+            val isLightBg = isBrightColor(enabledBgColor) ||
+                ColorUtils.calculateContrast(Color.DKGRAY, opaqueBg) > ColorUtils.calculateContrast(Color.WHITE, opaqueBg)
+            val iconColor = if (isLightBg) Color.DKGRAY else colors.get(ColorType.ACTION_KEY_ICON)
+            button.drawable.colorFilter = BlendModeColorFilterCompat.createBlendModeColorFilterCompat(iconColor, BlendModeCompat.SRC_IN)
         }
     } else {
+        button.background?.let {
+            DrawableCompat.setTintList(it, null)
+            it.clearColorFilter()
+        }
         colors.setColor(button.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
         if (button.drawable != null) {
             button.clearColorFilter()
+            button.drawable.clearColorFilter()
+            button.drawable.colorFilter = null
+            DrawableCompat.setTintList(button.drawable, null)
             colors.setColor(button, ColorType.TOOL_BAR_KEY)
         }
     }
@@ -285,6 +317,7 @@ fun getCodeForToolbarKey(key: ToolbarKey) = Settings.getInstance().getCustomTool
     OCR -> KeyCode.OCR
     SELECT_MODE -> KeyCode.TOGGLE_SELECTION_MODE
     GIF -> KeyCode.GIF
+    FONT_STYLE -> KeyCode.FONT_STYLE
     CUSTOM_AI_1 -> KeyCode.CUSTOM_AI_1
     CUSTOM_AI_2 -> KeyCode.CUSTOM_AI_2
     CUSTOM_AI_3 -> KeyCode.CUSTOM_AI_3
@@ -315,6 +348,7 @@ fun getCodeForToolbarKeyLongClick(key: ToolbarKey) = Settings.getInstance().getC
     PAGE_UP -> KeyCode.MOVE_START_OF_PAGE
     PAGE_DOWN -> KeyCode.MOVE_END_OF_PAGE
     TRANSLATE -> KeyCode.SHOW_TRANSLATE_LANGUAGES
+    FONT_STYLE -> KeyCode.RESET_FONT_STYLE
     else -> KeyCode.UNSPECIFIED
 }
 
@@ -322,7 +356,7 @@ fun getCodeForToolbarKeyLongClick(key: ToolbarKey) = Settings.getInstance().getC
 enum class ToolbarKey {
     VOICE, CLIPBOARD, CLIPBOARD_SEARCH, NUMPAD, HANDWRITING, UNDO, REDO, SETTINGS, SELECT_ALL, SELECT_WORD, COPY, CUT, PASTE, ONE_HANDED, SPLIT, FLOATING,
     INCOGNITO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, AUTO_CAP, FORCE_AUTO_CAPS, CLEAR_CLIPBOARD, CLOSE_HISTORY, EMOJI, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT,
-    PAGE_UP, PAGE_DOWN, FULL_LEFT, FULL_RIGHT, PAGE_START, PAGE_END, PROOFREAD, TRANSLATE, OCR, SELECT_MODE, GIF,
+    PAGE_UP, PAGE_DOWN, FULL_LEFT, FULL_RIGHT, PAGE_START, PAGE_END, PROOFREAD, TRANSLATE, OCR, SELECT_MODE, GIF, FONT_STYLE,
     CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, CUSTOM_AI_4, CUSTOM_AI_5,
     CUSTOM_AI_6, CUSTOM_AI_7, CUSTOM_AI_8, CUSTOM_AI_9, CUSTOM_AI_10
 }
@@ -389,8 +423,14 @@ fun upgradeToolbarPrefs(prefs: SharedPreferences) {
 
 private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: String) {
     if (!prefs.contains(pref)) return
-    val originalString = prefs.getString(pref, default) ?: default
-    val list = originalString.split(Separators.ENTRY).toMutableList()
+    var originalString = prefs.getString(pref, default) ?: default
+    if (originalString.contains(";") || originalString.contains(",")) {
+        originalString = originalString.replace(";", Separators.ENTRY).replace(",", Separators.KV)
+    }
+    val list = originalString.split(Separators.ENTRY)
+        .filter { it.contains(Separators.KV) }
+        .distinctBy { it.substringBefore(Separators.KV) }
+        .toMutableList()
     val splitDefault = default.split(Separators.ENTRY)
     splitDefault.forEach { entry ->
         val keyWithSeparator = entry.substringBefore(Separators.KV) + Separators.KV
@@ -406,7 +446,7 @@ private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: 
             true
         }
     }
-    val newString = list.joinToString(Separators.ENTRY)
+    val newString = list.distinctBy { it.substringBefore(Separators.KV) }.joinToString(Separators.ENTRY)
     if (newString != originalString) {
         prefs.edit { putString(pref, newString) }
     }
@@ -442,7 +482,14 @@ fun removePinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
 fun isCustomAiKeyConfigured(prefs: SharedPreferences, keyName: String): Boolean {
     if (!keyName.startsWith("CUSTOM_AI_", ignoreCase = true)) return true
     val index = keyName.substringAfterLast("_").toIntOrNull() ?: return false
-    return prefs.getString("pref_custom_ai_prompt_$index", "")?.isNotBlank() == true
+    val hasPrompt = prefs.getString("pref_custom_ai_prompt_$index", "")?.isNotBlank() == true
+    if (hasPrompt) return true
+    val key = runCatching { ToolbarKey.valueOf(keyName.uppercase(Locale.US)) }.getOrNull()
+    if (key != null) {
+        val hasCustomCode = getCustomKeyCode(key, prefs) != null || getCustomLongpressKeyCode(key, prefs) != null
+        if (hasCustomCode) return true
+    }
+    return false
 }
 
 fun isCustomAiKeyConfigured(prefs: SharedPreferences, key: ToolbarKey): Boolean =

@@ -7,6 +7,8 @@ import android.os.SystemClock
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
+import java.io.File
+import java.io.IOException
 
 /*
  possible extension for later: allow non-text
@@ -25,7 +27,7 @@ import helium314.keyboard.latin.utils.Log
 class ClipboardDao private constructor(private val db: Database) {
     interface Listener {
         fun onClipInserted(position: Int)
-        fun onClipsRemoved(position: Int, count: Int)
+        fun onClipsRemoved(removed: List<ClipboardHistoryEntry>)
         fun onClipMoved(oldPosition: Int, newPosition: Int)
         fun onClipChanged(position: Int) {}
     }
@@ -59,8 +61,8 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     @Synchronized
-    fun addClip(timestamp: Long, pinned: Boolean, text: String, imageUri: String? = null) {
-        clearOldClips()
+    fun addClip(timestamp: Long, pinned: Boolean, text: String, imageUri: String? = null, cleanUp: Boolean = true) {
+        if (cleanUp) clearOldClips()
         val existingIndex = cache.indexOfFirst { it.text == text && it.imageUri == imageUri }
         if (existingIndex >= 0 && cache[existingIndex].timeStamp == timestamp)
             return // nothing to do
@@ -69,6 +71,7 @@ class ClipboardDao private constructor(private val db: Database) {
             return
         }
         insertNewEntry(timestamp, pinned, text, imageUri)
+        if (cleanUp) trimToMaxEntries()
     }
 
     @Synchronized
@@ -120,7 +123,7 @@ class ClipboardDao private constructor(private val db: Database) {
     fun getClips(): List<ClipboardHistoryEntry> = cache.toList()
 
     @Synchronized
-    fun get(id: Long) = cache.first { it.id == id }
+    fun get(id: Long) = cache.firstOrNull { it.id == id }
 
     @Synchronized
     fun count() = cache.size
@@ -130,7 +133,7 @@ class ClipboardDao private constructor(private val db: Database) {
 
     @Synchronized
     fun togglePinned(id: Long) {
-        val entry = cache.first { it.id == id }
+        val entry = cache.firstOrNull { it.id == id } ?: return
         entry.isPinned = !entry.isPinned
         if (listener != null) {
             val oldPos = cache.indexOf(entry)
@@ -177,15 +180,18 @@ class ClipboardDao private constructor(private val db: Database) {
     @Synchronized
     fun restoreClip(entry: ClipboardHistoryEntry) {
         val cv = ContentValues(5)
-        cv.put(COLUMN_ID, entry.id)
+        // ids are reused: a clip copied since the delete may hold this one
+        val idTaken = cache.any { it.id == entry.id }
+        if (!idTaken) cv.put(COLUMN_ID, entry.id)
         cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
         cv.put(COLUMN_PINNED, entry.isPinned)
         cv.put(COLUMN_TEXT, entry.text)
         if (entry.imageUri != null) cv.put(COLUMN_IMAGE_URI, entry.imageUri)
-        db.writableDatabase.insertWithOnConflict(TABLE, null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
-        cache.add(entry)
+        val rowId = db.writableDatabase.insert(TABLE, null, cv)
+        val restored = if (idTaken) ClipboardHistoryEntry(rowId, entry.timeStamp, entry.isPinned, entry.text, entry.imageUri) else entry
+        cache.add(restored)
         cache.sort()
-        listener?.onClipInserted(cache.indexOf(entry))
+        listener?.onClipInserted(cache.indexOf(restored))
     }
 
     @Synchronized
@@ -196,8 +202,9 @@ class ClipboardDao private constructor(private val db: Database) {
             return
 
         lastClearOldClips = SystemClock.elapsedRealtime()
+        trimToMaxEntries()
         val retentionTime = Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
-        if (retentionTime > 120) return
+        if (retentionTime == 121L) return // no limit
         val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
         if (!cache.removeAll { it.timeStamp < minTime && !it.isPinned })
             return // nothing was removed
@@ -205,29 +212,34 @@ class ClipboardDao private constructor(private val db: Database) {
         db.writableDatabase.delete(TABLE, "$COLUMN_TIMESTAMP < $minTime AND $COLUMN_PINNED = 0", null)
     }
 
+    /** Removes the oldest unpinned clips above the entry limit. Pinned clips don't count. */
+    private fun trimToMaxEntries() {
+        if (listener != null)
+            return // never clear when clipboard is visible
+        val maxEntries = Settings.getValues()?.mClipboardHistoryMaxEntries ?: return
+        if (maxEntries > 500) return
+        val excessIds = cache.filterNot { it.isPinned }.sortedByDescending { it.timeStamp }
+            .drop(maxEntries).map { it.id }.toSet()
+        if (excessIds.isEmpty()) return
+        cache.removeAll { it.id in excessIds }
+        db.writableDatabase.delete(TABLE, "$COLUMN_ID IN (${excessIds.joinToString()})", null)
+    }
+
     @Synchronized
     fun clearNonPinned() {
-        if (listener != null) {
-            val indicesToRemove = mutableListOf<Int>()
-            cache.forEachIndexed { idx, clip ->
-                if (!clip.isPinned)
-                    indicesToRemove.add(idx)
-            }
-            if (indicesToRemove.isEmpty())
-                return // nothing to remove
-            cache.removeAll { !it.isPinned }
-            listener?.onClipsRemoved(indicesToRemove[0], indicesToRemove.size)
-        } else if (!cache.removeAll { !it.isPinned }) {
-            return // no listener, nothing to remove
-        }
+        val removed = cache.filterNot { it.isPinned }
+        if (removed.isEmpty()) return
+        cache.removeAll(removed)
+        listener?.onClipsRemoved(removed)
         db.writableDatabase.delete(TABLE, "$COLUMN_PINNED = 0", null)
     }
 
     @Synchronized
     fun clear() {
-        if (count() == 0) return
+        if (cache.isEmpty()) return
+        val removed = cache.toList()
         cache.clear()
-        listener?.onClipsRemoved(0, count())
+        listener?.onClipsRemoved(removed)
         db.writableDatabase.delete(TABLE, null, null)
     }
 
@@ -266,11 +278,30 @@ class ClipboardDao private constructor(private val db: Database) {
             return instance
         }
 
+        /** Copies the database to [target], with the changes that are only in its write-ahead log. */
+        @Synchronized
+        fun copyDatabase(context: Context, target: File) {
+            val file = context.getDatabasePath(Database.NAME)
+            val dao = getInstance(context)
+            if (dao == null) {
+                file.copyTo(target, overwrite = true)
+                return
+            }
+            synchronized(dao) { // no changes meanwhile
+                dao.db.writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use {
+                    if (it.moveToFirst() && it.getInt(0) != 0) throw IOException("clipboard database is busy")
+                }
+                file.copyTo(target, overwrite = true)
+            }
+        }
+
         @Synchronized
         fun closeInstance() {
             instance?.let {
-                it.isClosed = true
-                it.db.close()
+                synchronized(it) { // let a running read or write finish first
+                    it.isClosed = true
+                    it.db.close()
+                }
             }
             instance = null
         }

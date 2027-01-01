@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.voice
 
+import helium314.keyboard.settings.ImportingDialog
 import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
+import helium314.keyboard.compat.locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.leanbitlab.leantype.voice.ModelImportRequest
 import com.leanbitlab.leantype.voice.ModelState
 import com.leanbitlab.leantype.voice.VoiceConstants
@@ -68,11 +75,13 @@ import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.settings.preferences.TextInputPreference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import helium314.keyboard.latin.utils.getActivity
+import helium314.keyboard.latin.voice.VoiceModelRegistry
 import helium314.keyboard.settings.SettingsActivity
 import androidx.compose.runtime.collectAsState
 import java.io.File
@@ -114,19 +123,18 @@ fun VoiceSettingsScreen(
     var engineInfo by remember { mutableStateOf<VoiceEngineInfo?>(pluginManager.getInfo()) }
     var isPluginConnected by remember { mutableStateOf(pluginManager.isPluginConnected()) }
     var isPluginInstalled by remember { mutableStateOf(pluginManager.isPluginInstalled()) }
-    val pluginVersion = remember(isPluginInstalled) {
-        try {
-            context.packageManager.getPackageInfo(VoiceConstants.VOICE_PLUGIN_PACKAGE, 0).versionName
-        } catch (_: Exception) {
-            null
-        }
+    fun installedPluginVersion() = try {
+        context.packageManager.getPackageInfo(pluginManager.getPluginPackageName(), 0).versionName
+    } catch (_: Exception) {
+        null
     }
+    var pluginVersion by remember { mutableStateOf(installedPluginVersion()) }
     var isInitialConnectionPending by remember { mutableStateOf(!isPluginConnected && isPluginInstalled) }
-    val installedWhisperPref = remember(prefs) { prefs.getString("installed_model_${VoiceConstants.ENGINE_WHISPER}", null) }
+    fun hasInstalledModel() = VoiceModelRegistry.hasInstalledModel(prefs)
     var whisperState by remember {
         mutableStateOf<ModelState?>(
-            pluginManager.getModelState(VoiceConstants.ENGINE_WHISPER)
-                ?: if (installedWhisperPref != null) ModelState(VoiceConstants.ENGINE_WHISPER, ModelState.STATE_READY, null) else null
+            pluginManager.getAnyModelState()
+                ?: if (hasInstalledModel()) ModelState(VoiceConstants.ENGINE_WHISPER, ModelState.STATE_READY, null) else null
         )
     }
     var showModelDownloadDialog by remember { mutableStateOf(false) }
@@ -134,7 +142,9 @@ fun VoiceSettingsScreen(
 
     var remoteVersion by remember { mutableStateOf<String?>(null) }
     val hasInternet = remember { VoiceDownloadDispatcher.hasInternetPermission(context) }
-    var updateAvailable by remember { mutableStateOf(false) }
+    val updateAvailable = remember(pluginVersion, remoteVersion) {
+        pluginVersion?.let { installed -> remoteVersion?.let { isUpdateAvailable(installed, it) } } == true
+    }
     var isCheckingUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(isPluginInstalled) {
@@ -144,7 +154,7 @@ fun VoiceSettingsScreen(
             try {
                 val url = URL(Links.VOICE_PLUGIN_RELEASES_API)
                 val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 conn.connect()
@@ -152,11 +162,7 @@ fun VoiceSettingsScreen(
                     val response = conn.inputStream.bufferedReader().use { it.readText() }
                     val match = tagNameRegex.find(response)
                     if (match != null) {
-                        val tag = match.groupValues[1]
-                        remoteVersion = tag
-                        if (isPluginInstalled && pluginVersion != null) {
-                            updateAvailable = isUpdateAvailable(pluginVersion, tag)
-                        }
+                        remoteVersion = match.groupValues[1]
                     }
                 }
             } catch (_: Exception) {
@@ -169,63 +175,99 @@ fun VoiceSettingsScreen(
 
     val updatePluginStatus = {
         isPluginInstalled = pluginManager.isPluginInstalled()
+        pluginVersion = installedPluginVersion() // the plugin may have been updated while this screen was in the background
         if (pluginManager.isPluginConnected()) {
             isPluginConnected = true
             isInitialConnectionPending = false
             engineInfo = pluginManager.getInfo()
-            whisperState = pluginManager.getModelState(VoiceConstants.ENGINE_WHISPER)
+            whisperState = pluginManager.getAnyModelState()
         } else if (!isInitialConnectionPending) {
             isPluginConnected = false
             engineInfo = null
-            whisperState = if (installedWhisperPref != null) {
+            whisperState = if (hasInstalledModel()) {
                 ModelState(VoiceConstants.ENGINE_WHISPER, ModelState.STATE_READY, null)
             } else null
         }
     }
 
-    DisposableEffect(context) {
+    // a model download goes on when its dialog or this screen is left, so look again when one ends
+    val downloadingModel = helium314.keyboard.latin.voice.VoiceDownloadDispatcher.downloadingModelId.value
+    LaunchedEffect(downloadingModel) { if (downloadingModel == null) updatePluginStatus() }
+
+    val currentUpdatePluginStatus by rememberUpdatedState(updatePluginStatus)
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, pluginManager) {
         pluginManager.setConnectionListener(object : VoicePluginManager.PluginConnectionListener {
             override fun onPluginConnected(info: VoiceEngineInfo?) {
                 isPluginConnected = true
                 isInitialConnectionPending = false
                 engineInfo = info
-                updatePluginStatus()
+                currentUpdatePluginStatus()
             }
 
             override fun onPluginDisconnected() {
                 isPluginConnected = false
                 isInitialConnectionPending = false
                 engineInfo = null
-                whisperState = null
+                whisperState = if (hasInstalledModel()) {
+                    ModelState(VoiceConstants.ENGINE_WHISPER, ModelState.STATE_READY, null)
+                } else null
             }
         })
-        val bound = pluginManager.bindIfNeeded()
-        if (!bound) {
-            isInitialConnectionPending = false
-            updatePluginStatus()
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    isInitialConnectionPending = !pluginManager.isPluginConnected() && pluginManager.isPluginInstalled()
+                    val bound = pluginManager.bindIfNeeded()
+                    if (!bound || pluginManager.isPluginConnected()) {
+                        isInitialConnectionPending = false
+                        currentUpdatePluginStatus()
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    pluginManager.unbind()
+                    isInitialConnectionPending = false
+                    isPluginConnected = false
+                    engineInfo = null
+                    whisperState = if (hasInstalledModel()) {
+                        ModelState(VoiceConstants.ENGINE_WHISPER, ModelState.STATE_READY, null)
+                    } else null
+                }
+                else -> {}
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
 
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            pluginManager.setConnectionListener(null)
             pluginManager.unbind()
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isInitialConnectionPending) {
         if (isInitialConnectionPending) {
             kotlinx.coroutines.delay(1200)
             isInitialConnectionPending = false
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            updatePluginStatus()
-            val delayMs = if (whisperState?.state == ModelState.STATE_READY) 5000L else 1500L
-            kotlinx.coroutines.delay(delayMs)
+    LaunchedEffect(lifecycleOwner, pluginManager) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                currentUpdatePluginStatus()
+                val delayMs = if (whisperState?.state == ModelState.STATE_READY) 5000L else 1500L
+                kotlinx.coroutines.delay(delayMs)
+            }
         }
     }
 
+    var importing by remember { mutableStateOf(false) }
+    if (importing) ImportingDialog()
     val whisperPicker = filePicker { uri ->
+        importing = true
         scope.launch(Dispatchers.IO) {
             try {
                 val pfd = context.contentResolver.openFileDescriptor(uri, "r")
@@ -238,14 +280,19 @@ fun VoiceSettingsScreen(
                         sizeBytes = size,
                         file = pfd
                     )
-                    if (!pluginManager.isPluginConnected()) {
-                        pluginManager.bindIfNeeded()
-                    }
-                    pluginManager.importModelSafely(request)
-                    withContext(Dispatchers.Main) {
-                        prefs.edit().putString("installed_model_${VoiceConstants.ENGINE_WHISPER}", "custom").apply()
-                        Toast.makeText(context, context.getString(R.string.voice_whisper_import_dispatched), Toast.LENGTH_SHORT).show()
-                        updatePluginStatus()
+                    // also when this screen is left: the plugin goes on importing, so the result must still be recorded
+                    withContext(NonCancellable) {
+                        val success = pluginManager.bindAndImport(request)
+                        withContext(Dispatchers.Main) {
+                            if (success) {
+                                prefs.edit().putString(VoiceModelRegistry.installedModelKey(VoiceConstants.ENGINE_WHISPER), "custom").apply()
+                                Toast.makeText(context, context.getString(R.string.voice_imported_and_ready), Toast.LENGTH_SHORT).show()
+                            } else {
+                                val reason = pluginManager.bindError.ifEmpty { context.getString(R.string.voice_plugin_import_failed) }
+                                Toast.makeText(context, reason, Toast.LENGTH_LONG).show()
+                            }
+                            updatePluginStatus()
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -254,6 +301,7 @@ fun VoiceSettingsScreen(
                     Toast.makeText(context, context.getString(R.string.voice_model_import_failed_format, e.localizedMessage ?: ""), Toast.LENGTH_LONG).show()
                 }
             }
+            importing = false
         }
     }
 
@@ -324,7 +372,7 @@ fun VoiceSettingsScreen(
     val whisperKeepLoadedSetting = remember(context) {
         Setting(
             key = VoiceConstants.PREF_VOICE_WHISPER_KEEP_LOADED_SECONDS,
-            title = context.getString(R.string.voice_whisper_keep_loaded_title)
+            title = context.getString(R.string.offline_keep_model_loaded_title)
         ) {
             ListPreference(
                 setting = it,
@@ -372,7 +420,7 @@ fun VoiceSettingsScreen(
                     context.getString(R.string.voice_silence_timeout_15s) to "15",
                     context.getString(R.string.voice_silence_timeout_never) to "0"
                 ),
-                default = "5",
+                default = "3",
                 icon = R.drawable.ic_settings_preferences
             )
         }
@@ -407,6 +455,9 @@ fun VoiceSettingsScreen(
                     context.getString(R.string.voice_max_duration_15s) to "15",
                     context.getString(R.string.voice_max_duration_30s) to "30",
                     context.getString(R.string.voice_max_duration_60s) to "60",
+                    context.getString(R.string.voice_max_duration_10m) to "600",
+                    context.getString(R.string.abbreviation_unit_minutes, "12") to "720",
+                    context.getString(R.string.abbreviation_unit_minutes, "30") to "1800",
                     context.getString(R.string.voice_max_duration_unlimited) to "0"
                 ),
                 default = "30",
@@ -471,6 +522,20 @@ fun VoiceSettingsScreen(
                     context.getString(R.string.voice_cpu_threads_8) to "8"
                 ),
                 default = "4",
+                icon = R.drawable.ic_settings_advanced
+            )
+        }
+    }
+
+    val whileSpeakingSetting = remember(context) {
+        Setting(
+            key = VoiceConstants.PREF_VOICE_TRANSCRIBE_WHILE_SPEAKING,
+            title = context.getString(R.string.voice_transcribe_while_speaking_title),
+            description = context.getString(R.string.voice_transcribe_while_speaking_summary)
+        ) {
+            SwitchPreference(
+                setting = it,
+                default = false,
                 icon = R.drawable.ic_settings_advanced
             )
         }
@@ -569,7 +634,7 @@ fun VoiceSettingsScreen(
             val message = when {
                 isPluginInstalled && updateAvailable -> stringResource(R.string.voice_plugin_update_available_msg, pluginVersion.orEmpty(), remoteVersion.orEmpty())
                 isPluginConnected -> stringResource(R.string.voice_plugin_active_msg, pluginVersion ?: "v1.0.0")
-                isPluginInstalled -> stringResource(R.string.voice_plugin_disconnected_msg)
+                isPluginInstalled -> pluginManager.bindError.ifEmpty { stringResource(R.string.voice_plugin_disconnected_msg) }
                 remoteVersion != null -> stringResource(R.string.voice_plugin_download_latest_msg, remoteVersion.orEmpty())
                 else -> stringResource(R.string.voice_plugin_download_required_msg)
             }
@@ -744,17 +809,22 @@ fun VoiceSettingsScreen(
                                         showModelDownloadDialog = true
                                     },
                                     value = {
-                                        androidx.compose.material3.Surface(
-                                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                                            color = badgeContainerColor
-                                        ) {
-                                            Text(
-                                                text = badgeText,
-                                                color = badgeContentColor,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            )
+                                        if (downloadingModel != null) {
+                                            helium314.keyboard.settings.dialogs.DownloadingBadge(
+                                                helium314.keyboard.latin.voice.VoiceDownloadDispatcher.downloadProgress.floatValue)
+                                        } else {
+                                            androidx.compose.material3.Surface(
+                                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                                                color = badgeContainerColor
+                                            ) {
+                                                Text(
+                                                    text = badgeText,
+                                                    color = badgeContentColor,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 )
@@ -799,6 +869,9 @@ fun VoiceSettingsScreen(
                             if (isOfflineVoiceEnabled) {
                                 cpuThreadsSetting.Preference()
                             }
+                            if (isOfflineVoiceEnabled || isOnlineVoiceEnabled) {
+                                whileSpeakingSetting.Preference()
+                            }
                             customPromptSetting.Preference()
                             if (isOfflineVoiceEnabled) {
                                 whisperKeepLoadedSetting.Preference()
@@ -812,23 +885,23 @@ fun VoiceSettingsScreen(
         }
     }
 
-private val WHISPER_LANGUAGE_CODES = arrayOf(
+private val VOICE_LANGUAGE_CODES = arrayOf(
     "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da",
     "de", "el", "en", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "haw", "he", "hi",
-    "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw", "ka", "kk", "km", "kn", "ko", "la", "lb",
+    "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw", "ka", "kk", "km", "kn", "ko", "ku", "ky", "la", "lb",
     "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn",
-    "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq",
+    "no", "oc", "or", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq",
     "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi",
     "yi", "yo", "yue", "zh"
 )
 
 private fun buildVoiceLanguageEntries(context: android.content.Context): List<Pair<String, String>> {
-    val sysLocale = context.resources.configuration.locales[0]
+    val sysLocale = context.resources.configuration.locale()
     val list = mutableListOf<Pair<String, String>>()
     list.add(context.getString(R.string.voice_lang_follow_keyboard) to VoiceConstants.VOICE_LANG_FOLLOW_KEYBOARD)
     list.add(context.getString(R.string.voice_lang_auto_detect) to VoiceConstants.VOICE_LANG_AUTO)
 
-    val langItems = WHISPER_LANGUAGE_CODES.map { code ->
+    val langItems = VOICE_LANGUAGE_CODES.map { code ->
         val loc = java.util.Locale.forLanguageTag(code)
         val name = loc.getDisplayName(sysLocale).replaceFirstChar { if (it.isLowerCase()) it.titlecase(sysLocale) else it.toString() }
         "$name ($code)" to code

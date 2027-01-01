@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings
 
+import helium314.keyboard.latin.utils.getActivity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PlatformImeOptions
+import helium314.keyboard.latin.common.Constants.ImeOption
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -42,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
@@ -54,7 +57,16 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.settings.preferences.PreferenceCategory
 
 import helium314.keyboard.latin.utils.prefs
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import helium314.keyboard.settings.preferences.LocalPreferenceLongClick
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchSettingsScreen(
     onClickBack: () -> Unit,
@@ -103,8 +115,39 @@ fun SearchSettingsScreen(
                         }
                         result.filter { it.second.isNotEmpty() }
                     }
+                    // one lazy row per setting (a whole card as one item composed every setting of the screen at once,
+                    // which is what made opening a large screen slow); the rows of a group are drawn as one card
+                    val rows = remember(groups) { settingRows(groups) }
+
+                    // jump from a long press in the search results (see SettingsJump): show the setting
+                    // here, scroll to it and highlight it
+                    val listState = rememberLazyListState()
+                    var highlightKey by remember { mutableStateOf<String?>(null) }
+                    val jumpTarget = jumpTarget()
+                    val jump = jumpState()
+                    // the setting to scroll to once the list shows it; separate from the jump state, so that
+                    // ending the jump does not cancel the scrolling
+                    var scrollKey by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(groups, jumpTarget) {
+                        val target = jumpTarget ?: return@LaunchedEffect
+                        val shown = groups.flatMap { it.second }
+                        if (target in shown) scrollKey = target
+                        jump.done()
+                    }
+                    LaunchedEffect(scrollKey) {
+                        val target = scrollKey ?: return@LaunchedEffect
+                        val index = rows.indexOfFirst { it.key == target }
+                        if (index >= 0) {
+                            listState.animateScrollToItem(index + if (headerContent != null) 1 else 0)
+                            highlightKey = target
+                            delay(2500)
+                            highlightKey = null
+                        }
+                        scrollKey = null
+                    }
 
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .padding(innerPadding)
                             .fillMaxSize(),
@@ -115,24 +158,33 @@ fun SearchSettingsScreen(
                                 headerContent()
                             }
                         }
-                        items(groups, key = { (titleRes, keys) -> "${titleRes}_${keys.hashCode()}" }) { (titleRes, keys) ->
-                            androidx.compose.material3.Card(
-                                modifier = Modifier
+                        items(rows, key = { it.id }) { row ->
+                            val shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                                topStart = if (row.first) 12.dp else 0.dp, topEnd = if (row.first) 12.dp else 0.dp,
+                                bottomStart = if (row.last) 12.dp else 0.dp, bottomEnd = if (row.last) 12.dp else 0.dp
+                            )
+                            Box(
+                                Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                colors = androidx.compose.material3.CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                 )
+                                    .padding(start = 16.dp, end = 16.dp, top = if (row.first) 8.dp else 0.dp, bottom = if (row.last) 8.dp else 0.dp)
+                                    .clip(shape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
                             ) {
-                                Column {
-                                    if (titleRes != null) {
-                                        PreferenceCategory(stringResource(titleRes))
-                                    }
-                                    
-                                    keys.forEach { key ->
-                                        androidx.compose.runtime.key(key) {
-                                            SettingsActivity.settingsContainer[key]?.Preference()
-                                        }
+                                if (row.key == null) {
+                                    PreferenceCategory(stringResource(row.titleRes!!))
+                                } else {
+                                    val key = row.key
+                                    val highlight by animateColorAsState(
+                                        // a tint, not a solid color: the texts keep their contrast in light and dark themes
+                                        if (key == highlightKey) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                        else androidx.compose.ui.graphics.Color.Transparent,
+                                        label = "jump highlight"
+                                    )
+                                    // a setting further down in a large card is not on screen after scrolling to it
+                                    val bringIntoView = remember { BringIntoViewRequester() }
+                                    LaunchedEffect(highlightKey) { if (key == highlightKey) bringIntoView.bringIntoView() }
+                                    Box(Modifier.bringIntoViewRequester(bringIntoView).background(highlight)) {
+                                        SettingsActivity.settingsContainer[key]?.Preference()
                                     }
                                 }
                             }
@@ -162,8 +214,38 @@ fun SearchSettingsScreen(
                 }
             } 
         },
-        itemContent = { it.Preference() }
+        // long press on a search result opens the screen where the setting is
+        itemContent = { setting -> SearchResult(setting) }
     )
+}
+
+/** A row of a settings screen: the title of a category ([key] is null) or a setting; first and last row of a card */
+private data class SettingRow(
+    val id: String, val titleRes: Int?, val key: String?, val first: Boolean = false, val last: Boolean = false
+)
+
+private fun settingRows(groups: List<Pair<Int?, List<String>>>): List<SettingRow> = buildList {
+    groups.forEachIndexed { index, (titleRes, keys) ->
+        val group = buildList {
+            if (titleRes != null) add(SettingRow("title_${index}_$titleRes", titleRes, null))
+            keys.forEach { add(SettingRow("${index}_$it", null, it)) }
+        }
+        group.forEachIndexed { i, row -> add(row.copy(first = i == 0, last = i == group.lastIndex)) }
+    }
+}
+
+/** A search result: a long press opens the screen of the setting and shows it there */
+@Composable
+private fun SearchResult(setting: Setting) {
+    val navController = LocalSettingsNavController.current
+    val destination = SettingsActivity.settingsContainer.screenOf(setting.key)
+    if (navController == null || destination == null) {
+        setting.Preference()
+        return
+    }
+    CompositionLocalProvider(LocalPreferenceLongClick provides { jumpToSetting(navController, destination, setting.key) }) {
+        setting.Preference()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,6 +258,9 @@ fun <T: Any?> SearchScreen(
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
     headerContent: (@Composable () -> Unit)? = null,
+    /** more top bar buttons, after the search button */
+    actions: (@Composable () -> Unit)? = null,
+    // keep content last: callers pass it as a trailing lambda
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
@@ -191,7 +276,9 @@ fun <T: Any?> SearchScreen(
                 showSearch = value
                 if (!value) searchText = TextFieldValue()
             }
-            BackHandler {
+            // the wizard covers this screen and handles Back itself
+            val wizardShowing = (LocalContext.current.getActivity() as? SettingsActivity)?.welcomeWizardShowing == true
+            BackHandler(enabled = !wizardShowing) {
                 if (showSearch || searchText.text.isNotEmpty()) setShowSearch(false)
                 else onClickBack()
             }
@@ -203,7 +290,7 @@ fun <T: Any?> SearchScreen(
                         title = title,
                         windowInsets = WindowInsets(0),
                         navigationIcon = {
-                            BackButton {
+                            BackButton { // same as BackHandler above
                                 if (showSearch) setShowSearch(false)
                                 else onClickBack()
                             }
@@ -217,15 +304,17 @@ fun <T: Any?> SearchScreen(
                                     IconButton(onClick = { setShowSearch(!showSearch) }) { SearchIcon() }
                                 else
                                     icon()
+                                actions?.invoke()
                                 if (menu != null)
                                     Box {
                                         var showMenu by remember { mutableStateOf(false) }
                                         IconButton(
                                             onClick = { showMenu = true }
-                                        ) { Icon(painterResource(R.drawable.ic_arrow_left), "menu", Modifier.rotate(-90f)) }
+                                        ) { Icon(painterResource(R.drawable.ic_more_vert), "menu") }
                                         DropdownMenu(
                                             expanded = showMenu,
-                                            onDismissRequest = { showMenu = false }
+                                            onDismissRequest = { showMenu = false },
+                                            shape = dropdownMenuShape
                                         ) {
                                             menu.forEach {
                                                 DropdownMenuItem(
@@ -315,7 +404,9 @@ fun ExpandableSearchField(
             shape = androidx.compose.foundation.shape.CircleShape,
             colors = colors,
             textStyle = contentTextDirectionStyle,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
+            // words searched for are not meant to be learned, e.g. when searching learned words to delete them
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search,
+                platformImeOptions = PlatformImeOptions("${LocalContext.current.packageName}.${ImeOption.NO_LEARNING}"))
         )
     }
 }

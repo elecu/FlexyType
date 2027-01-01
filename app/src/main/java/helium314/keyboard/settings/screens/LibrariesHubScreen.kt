@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.cjk.CjkPluginLoader
+import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.handwriting.HandwritingLoader
 import helium314.keyboard.latin.ocr.OcrPluginLoader
 import helium314.keyboard.latin.settings.Defaults
@@ -30,17 +31,12 @@ import helium314.keyboard.latin.sound.SoundPackUrls
 import helium314.keyboard.latin.translation.TranslationLoader
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
-import android.content.Context
 import helium314.keyboard.settings.NextScreenIcon
 import helium314.keyboard.settings.SearchSettingsScreen
-import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.SettingsDestination
-import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.PreferenceCategory
-import helium314.keyboard.settings.preferences.SwitchPreference
-import helium314.keyboard.settings.updates.AppUpdatesManager
 
 @Composable
 fun LibrariesHubScreen(
@@ -51,7 +47,6 @@ fun LibrariesHubScreen(
     onClickOcr: () -> Unit = {},
     onClickAIIntegration: () -> Unit = {},
     onClickSound: () -> Unit = {},
-    onClickAppProfiles: () -> Unit = { SettingsDestination.navigateTo(SettingsDestination.AppQuirks) },
     onClickGif: () -> Unit = { SettingsDestination.navigateTo(SettingsDestination.Gif) },
     onClickCjk: () -> Unit = { SettingsDestination.navigateTo(SettingsDestination.Cjk) },
 ) {
@@ -63,15 +58,6 @@ fun LibrariesHubScreen(
     if ((b?.value ?: 0) < 0) {
         // Trigger recomposition on preference changes
     }
-
-    val updateTrigger by AppUpdatesManager.updateState.collectAsState()
-    val isOfflineAiUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "offline_ai") }
-    val isHandwritingUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "handwriting") }
-    val isOcrUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "ocr") }
-    val isVoiceUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "voice") }
-    val isTranslationUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "translation") }
-    val isCjkUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "cjk") }
-    val isGifUpdate = remember(updateTrigger) { AppUpdatesManager.isPluginUpdateAvailable(context, "gif") }
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -113,7 +99,7 @@ fun LibrariesHubScreen(
                                 description = aiSummary,
                                 onClick = onClickAIIntegration,
                                 icon = R.drawable.ic_proofread
-                            ) { NextScreenIcon(hasUpdateBadge = isOfflineAiUpdate) }
+                            ) { NextScreenIcon() }
                         }
 
                         // Handwriting Input Plugin (ML Kit based)
@@ -130,7 +116,7 @@ fun LibrariesHubScreen(
                             onClick = if (isHandwritingSupported) onClickHandwriting else ({}),
                             enabled = isHandwritingSupported,
                             icon = R.drawable.ic_edit
-                        ) { if (isHandwritingSupported) NextScreenIcon(hasUpdateBadge = isHandwritingUpdate) }
+                        ) { if (isHandwritingSupported) NextScreenIcon() }
 
                         // Text Recognition (OCR) Plugin (ML Kit based)
                         val isOcrSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
@@ -146,7 +132,7 @@ fun LibrariesHubScreen(
                             onClick = if (isOcrSupported) onClickOcr else ({}),
                             enabled = isOcrSupported,
                             icon = R.drawable.ic_ocr
-                        ) { if (isOcrSupported) NextScreenIcon(hasUpdateBadge = isOcrUpdate) }
+                        ) { if (isOcrSupported) NextScreenIcon() }
 
                         // Voice Input
                         val richImm = remember { helium314.keyboard.latin.RichInputMethodManager.getInstance() }
@@ -168,7 +154,7 @@ fun LibrariesHubScreen(
                             description = voiceSummary,
                             onClick = onClickOfflineVoice,
                             icon = R.drawable.sym_keyboard_voice_holo
-                        ) { NextScreenIcon(hasUpdateBadge = isVoiceUpdate) }
+                        ) { NextScreenIcon() }
 
                         // Translation Settings Screen (available for all flavors)
                         val isTranslationSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
@@ -184,7 +170,7 @@ fun LibrariesHubScreen(
                             onClick = if (isTranslationSupported) onClickTranslation else ({}),
                             enabled = isTranslationSupported,
                             icon = R.drawable.ic_translate
-                        ) { if (isTranslationSupported) NextScreenIcon(hasUpdateBadge = isTranslationUpdate) }
+                        ) { if (isTranslationSupported) NextScreenIcon() }
 
                         // CJK Input Plugin (Chinese, Japanese, Korean)
                         val cjkInstalled = CjkPluginLoader.hasPlugin(context)
@@ -201,13 +187,16 @@ fun LibrariesHubScreen(
                             description = cjkSummary,
                             onClick = onClickCjk,
                             icon = R.drawable.ic_settings_languages
-                        ) { NextScreenIcon(hasUpdateBadge = isCjkUpdate) }
+                        ) { NextScreenIcon() }
 
                         // GIF Search Plugin
                         val gifManager = remember { helium314.keyboard.latin.gif.GifPluginManager.get(context) }
                         val gifState = gifManager.state.collectAsState()
                         val gifSummary = when (gifState.value) {
-                            helium314.keyboard.latin.gif.GifPluginManager.State.CONNECTED -> stringResource(R.string.libraries_status_active)
+                            // unbound while unused, so disconnected / connecting is the normal idle state of a trusted plugin
+                            helium314.keyboard.latin.gif.GifPluginManager.State.CONNECTED,
+                            helium314.keyboard.latin.gif.GifPluginManager.State.CONNECTING,
+                            helium314.keyboard.latin.gif.GifPluginManager.State.DISCONNECTED -> stringResource(R.string.libraries_status_active)
                             helium314.keyboard.latin.gif.GifPluginManager.State.UNTRUSTED_PLUGIN -> stringResource(R.string.gif_error_untrusted)
                             helium314.keyboard.latin.gif.GifPluginManager.State.NOT_INSTALLED -> stringResource(R.string.libraries_status_not_installed)
                             else -> stringResource(R.string.installed)
@@ -217,7 +206,7 @@ fun LibrariesHubScreen(
                             description = gifSummary,
                             onClick = onClickGif,
                             icon = R.drawable.ic_gif
-                        ) { NextScreenIcon(hasUpdateBadge = isGifUpdate) }
+                        ) { NextScreenIcon() }
 
                         // Keypress Audio & Sound Packs Plugin
                         val currentSoundStyle = prefs.getString(Settings.PREF_KEYPRESS_SOUND_STYLE, Defaults.PREF_KEYPRESS_SOUND_STYLE) ?: Defaults.PREF_KEYPRESS_SOUND_STYLE
@@ -240,35 +229,7 @@ fun LibrariesHubScreen(
                     }
                 }
 
-                // Section 2: App Profiles
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Column {
-                        PreferenceCategory(stringResource(R.string.settings_category_app_profiles))
-
-                        Preference(
-                            name = stringResource(R.string.app_quirks_title),
-                            description = stringResource(R.string.app_quirks_summary),
-                            onClick = onClickAppProfiles,
-                            icon = R.drawable.ic_settings_preferences
-                        ) { NextScreenIcon() }
-
-                        SwitchPreference(
-                            name = stringResource(R.string.save_subtype_per_app),
-                            key = Settings.PREF_SAVE_SUBTYPE_PER_APP,
-                            default = Defaults.PREF_SAVE_SUBTYPE_PER_APP,
-                            icon = R.drawable.ic_ime_switcher
-                        )
-                    }
-                }
-
-                // Section 3: Storage & Maintenance
+                // Section 2: Storage & Maintenance
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -289,7 +250,7 @@ fun LibrariesHubScreen(
                     }
                 }
 
-                // Section 4: Documentation
+                // Section 3: Documentation
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -304,7 +265,7 @@ fun LibrariesHubScreen(
                         Preference(
                             name = stringResource(R.string.libraries_features_guide_title),
                             description = stringResource(R.string.libraries_features_guide_desc),
-                            onClick = { uriHandler.openUri("https://github.com/LeanBitLab/HeliboardL/blob/main/docs/FEATURES.md") },
+                            onClick = { uriHandler.openUri(Links.FEATURES_URL) },
                             icon = R.drawable.ic_settings_about_wiki
                         ) { NextScreenIcon() }
                     }
@@ -312,17 +273,3 @@ fun LibrariesHubScreen(
             }
         }
     }
-
-fun createLibrariesSettings(context: Context) = listOf(
-    Setting(context, Settings.PREF_SAVE_SUBTYPE_PER_APP, R.string.save_subtype_per_app) {
-        SwitchPreference(it, Defaults.PREF_SAVE_SUBTYPE_PER_APP, icon = R.drawable.ic_ime_switcher)
-    },
-    Setting(context, SettingsWithoutKey.APP_QUIRKS, R.string.app_quirks_title) {
-        Preference(
-            name = stringResource(R.string.app_quirks_title),
-            description = stringResource(R.string.app_quirks_summary),
-            onClick = { SettingsDestination.navigateTo(SettingsDestination.AppQuirks) },
-            icon = R.drawable.ic_settings_preferences
-        ) { NextScreenIcon() }
-    },
-)

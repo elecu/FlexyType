@@ -4,7 +4,7 @@ There are two distinct formats:
 * the _simple_ format is a text file with one key label per line, and two consecutive line breaks indicating a switch to the next row, [example](app/src/main/assets/layouts/main/qwerty.txt)
 * the _json_ format taken from [FlorisBoard](https://github.com/florisboard/florisboard/blob/master/CONTRIBUTING.md#adding-the-layout), but only "normal" keys are supported (i.e. no action keys and similar), [example](app/src/main/assets/layouts/main/azerty.json)
 
-You can add both directly in the app, see the related [Wiki page](https://github.com/Helium314/HeliBoard/wiki/2.-Layouts).
+You can add both directly in the app via Settings > Languages & layouts > Secondary layouts or Subtype layouts.
 
 ## General notes
 Adding too many keys or too long texts will make the keyboard look awkward or broken, and even crash the app under some specific conditions (popup keys are especially prone for this).
@@ -28,22 +28,23 @@ If the layout has exactly 2 keys in the bottom row, these keys will replace comm
 * You can use character layouts from [FlorisBoard](https://github.com/florisboard/florisboard/blob/master/CONTRIBUTING.md#adding-the-layout)
   * Support is not 100% there yet, notably `kana_selector` and `char_width_selector` do not work.
 * There is no need for specifying a `code`, it will be determined from the label automatically
-  * You can still specify it, but it's only necessary if you want key label and code to be different (please avoid contributing layout with unnecessary codes to HeliBoard)
+  * You can still specify it, but it's only necessary if you want key label and code to be different (please avoid contributing layout with unnecessary codes to LeanType)
   * Note that not all _special codes_ (negative numbers) from FlorisBoard are supported
-* Key classes: specified with `$`, usually you can omit them in HeliBoard 
+* Key classes: specified with `$`, usually you can omit them in LeanType 
   * `text_key`: normal key, default
-  * `auto_text_key`: used in FlorisBoard for a key that changes text case when shift is enabled, HeliBoard does that anyway unless disabled with a _labelFlag_
+  * `auto_text_key`: used in FlorisBoard for a key that changes text case when shift is enabled, LeanType does that anyway unless disabled with a _labelFlag_
   * `multi_text_key`: key with an array of code points, e.g. `{ "$": "multi_text_key", "codePoints": [2509, 2480], "label": "্র" }`
   * there are also selector classes, which allow to change keys conditionally, see the [dvorak layout](app/src/main/assets/layouts/main/dvorak.json) for an example:
     * `case_selector`: keys for `lower` and `upper` (both mandatory), similar to `shift_state_selector`
     * `shift_state_selector`: keys for `unshifted`, `shifted`, `shiftedManual`, `shiftedAutomatic`, `capsLock`, `manualOrLocked`, `default` (all optional)
     * `variation_selector`: keys for input types `datetime`, `time`, `date`, `password`, `normal`, `uri`, `email`, `default` (all optional)
-    * `keyboard_state_selector`: keys for `emojiKeyEnabled`, `languageKeyEnabled`, `symbols`, `moreSymbols`, `alphabet`, `default` (all optional)
+    * `keyboard_state_selector`: keys for `emojiKeyEnabled`, `languageKeyEnabled`, `split`, `symbols`, `moreSymbols`, `alphabet`, `default` (all optional)
       * the `<emoji/language>KeyEnabled` keys will be used if the corresponding setting is enabled, `symbols`, `moreSymbols`, `alphabet` will be used when the said keyboard view is active
+      * `split` will be used when the split keyboard is active, e.g. to show a key on both halves only in split mode: `{ "$": "keyboard_state_selector", "split": { "label": "v" } }` (no key is added when the keyboard is not split)
     * `layout_direction_selector`: keys for `ltr` and `rtl` (both mandatory)
 ### Properties
 * A (non-selector) key can have the following properties:
-* `type`: only specific values, HeliBoard mostly uses this to determine background color and type, determined automatically by default
+* `type`: only specific values, LeanType mostly uses this to determine background color and type, determined automatically by default
   * `normal`: normal key color
   * `function`: functional key color
   * `space`: space bar color

@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import helium314.keyboard.settings.ImportingDialog
+import kotlinx.coroutines.ensureActive
+import helium314.keyboard.settings.dialogs.CancelDownloadButton
+import kotlinx.coroutines.Job
+import android.net.Uri
+import helium314.keyboard.latin.BuildConfig
 import android.content.Intent
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.core.content.edit
+import helium314.keyboard.compat.contentLengthLongCompat
 import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.latin.utils.getActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +54,8 @@ import helium314.keyboard.settings.filePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -62,7 +69,8 @@ fun LoadEmojiLibPreference(
     onSuccess: (() -> Unit)? = null,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var isDownloading by rememberSaveable { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -84,14 +92,22 @@ fun LoadEmojiLibPreference(
     }
 
     fun startDownload() {
+        // no internet permission in offline: the browser downloads, "Load from file" imports
+        if (BuildConfig.FLAVOR == "offline") {
+            showDialog = false
+            val url = "${Links.DICTIONARY_URL}${Links.DICTIONARY_DOWNLOAD_SUFFIX}${Links.DICTIONARY_EMOJI_CLDR_SUFFIX}$dictName"
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            FeedbackManager.message(ctx, R.string.downloading_in_browser_import)
+            return
+        }
         isDownloading = true
         downloadProgress = 0f
-        scope.launch(Dispatchers.IO) {
+        downloadJob = scope.launch(Dispatchers.IO) {
             try {
                 val urlStr = "${Links.DICTIONARY_URL}${Links.DICTIONARY_DOWNLOAD_SUFFIX}${Links.DICTIONARY_EMOJI_CLDR_SUFFIX}$dictName"
                 val url = URL(urlStr)
                 val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 conn.instanceFollowRedirects = true
@@ -103,22 +119,26 @@ fun LoadEmojiLibPreference(
 
                 if (cachePath != null) {
                     val targetFile = File(cachePath, dictName)
-                    val contentLength = conn.contentLengthLong.takeIf { it > 0 } ?: conn.contentLength.toLong()
-                    conn.inputStream.use { input ->
-                        FileOutputStream(targetFile).use { output ->
-                            FileUtils.copyStreamWithProgress(input, output, contentLength) { prog ->
-                                scope.launch(Dispatchers.Main) {
-                                    downloadProgress = prog
+                    val contentLength = conn.contentLengthLongCompat().takeIf { it > 0 } ?: conn.contentLength.toLong()
+                    writeViaTempFile(targetFile, File(ctx.filesDir, TMP_NAME)) { tmpFile ->
+                        conn.inputStream.use { input ->
+                            FileOutputStream(tmpFile).use { output ->
+                                FileUtils.copyStreamWithProgress(input, output, contentLength) {
+                                    ensureActive() // stops the download after Cancel
+                                    downloadProgress = it
                                 }
                             }
                         }
+                        // a dropped connection can end the stream without an error
+                        if (contentLength > 0 && tmpFile.length() != contentLength) throw IOException("Incomplete download")
                     }
+                    downloadJob = null // downloaded, too late to cancel
                     ctx.protectedPrefs().edit {
                         putString("pref_dict_download_link_emoji_${locale}", urlStr)
                         putString("pref_dict_download_link_emoji_${locale.toLanguageTag()}", urlStr)
                     }
                     withContext(Dispatchers.Main) {
-                        FeedbackManager.message(ctx, R.string.load_gesture_library_download_success) // Reusing success string
+                        FeedbackManager.message(ctx, R.string.emoji_dict_loaded_success)
                         isDownloading = false
                         showDialog = false
                         refreshAndLoad()
@@ -136,23 +156,26 @@ fun LoadEmojiLibPreference(
     }
 
 
+    var importing by remember { mutableStateOf(false) }
+    if (importing) ImportingDialog()
     val launcher = filePicker { uri ->
-        if (cachePath != null) {
-            val targetFile = File(cachePath, dictName)
+        if (cachePath != null) scope.launch {
+            importing = true
             try {
-                val tmpFile = File(ctx.filesDir.absolutePath + File.separator + "tmp_emoji_dict")
-                FileUtils.copyContentUriToNewFile(uri, ctx, tmpFile)
-                FileInputStream(tmpFile).use { input ->
-                    FileOutputStream(targetFile).use { output ->
-                        FileUtils.copyStreamToOtherStream(input, output)
+                withContext(Dispatchers.IO) { // the file can be large, or come from a cloud provider
+                    writeViaTempFile(File(cachePath, dictName), File.createTempFile(TMP_NAME, null, ctx.filesDir)) {
+                        FileUtils.copyContentUriToNewFile(uri, ctx, it)
                     }
                 }
-                tmpFile.delete()
                 FeedbackManager.message(ctx, ctx.getString(R.string.emoji_dict_loaded_success))
                 showDialog = false
                 refreshAndLoad()
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // a provider can also throw SecurityException and others
                 Toast.makeText(ctx, ctx.getString(R.string.emoji_dict_load_failed), Toast.LENGTH_SHORT).show()
+            } finally {
+                importing = false
             }
         }
     }
@@ -204,19 +227,22 @@ fun LoadEmojiLibPreference(
                                     .padding(top = 8.dp)
                             )
                         }
+                        if (downloadJob != null) CancelDownloadButton {
+                            downloadJob?.cancel()
+                            isDownloading = false
+                            downloadProgress = 0f
+                        }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
                             onClick = { startDownload() },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(R.string.button_download))
+                            Text(stringResource(R.string.download))
                         }
                         OutlinedButton(
                             onClick = {
@@ -226,9 +252,9 @@ fun LoadEmojiLibPreference(
                                     .setType("application/octet-stream")
                                 launcher.launch(intent)
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(R.string.button_load_from_file))
+                            Text(stringResource(R.string.button_import))
                         }
                         if (isInstalled) {
                             Button(
@@ -241,9 +267,9 @@ fun LoadEmojiLibPreference(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(stringResource(R.string.button_delete))
+                                Text(stringResource(R.string.delete))
                             }
                         }
                     }
@@ -252,5 +278,17 @@ fun LoadEmojiLibPreference(
         ) {
             Text(stringResource(R.string.emoji_dict_download_desc, lang))
         }
+    }
+}
+
+private const val TMP_NAME = "tmp_emoji_dict"
+
+/** Replaces [target] only if [write] fills [tmp] completely, so a failure keeps the old file or none */
+internal fun writeViaTempFile(target: File, tmp: File, write: (File) -> Unit) {
+    try {
+        write(tmp)
+        if (!tmp.renameTo(target)) throw IOException("Could not replace ${target.name}")
+    } finally {
+        tmp.delete()
     }
 }

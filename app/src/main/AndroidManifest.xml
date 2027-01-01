@@ -24,6 +24,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 
     <queries>
         <package android:name="com.leanbitlab.leantype.voice.offline" />
+        <package android:name="com.leanbitlab.leantype.voice.offline.debug" />
         <package android:name="com.leanbitlab.leantype.gif" />
         <package android:name="com.leanbitlab.leantype.cjk.plugin" />
         <intent>
@@ -71,18 +72,6 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method_dummy" />
         </service>
-
-        <!-- Disabled: BIND_NOTIFICATION_LISTENER_SERVICE triggers Google Play Protect Enhanced Fraud Protection blocking sideloads -->
-        <!--
-        <service android:name=".OtpNotificationListenerService"
-                 android:label="@string/auto_read_otp"
-                 android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-                 android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-        -->
 
         <service android:name=".spellcheck.AndroidSpellCheckerService"
                  android:label="@string/spell_checker_service_name"
@@ -158,13 +147,6 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <receiver
-            android:name="helium314.keyboard.latin.voice.DownloadCompleteReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
-            </intent-filter>
-        </receiver>
 
         <!-- Disable WorkManager auto-initializer; App implements Configuration.Provider instead.
              Required for ML Kit Digital Ink plugin loaded via DexClassLoader. -->

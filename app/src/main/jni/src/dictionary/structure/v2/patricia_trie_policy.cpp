@@ -16,6 +16,8 @@
 
 #include "dictionary/structure/v2/patricia_trie_policy.h"
 
+#include <cstring>
+
 #include "defines.h"
 #include "suggest/core/dicnode/dic_node.h"
 #include "suggest/core/dicnode/dic_node_vector.h"
@@ -96,6 +98,14 @@ int PatriciaTriePolicy::getCodePointsAndProbabilityAndReturnCodePointCount(
     // looping in case there is a bug. Since we know there is an upper bound to the depth we are
     // supposed to traverse, it does not hurt to count iterations.
     for (int loopCount = maxCodePointCount; loopCount > 0; --loopCount) {
+        if (wordPos >= maxCodePointCount) {
+            // The code points read so far already fill outCodePoints, so the word is longer
+            // than the caller's buffer. Report it as not found instead of writing past the
+            // end of the buffer.
+            AKLOGE("The word does not fit in outCodePoints. wordPos: %d, maxCodePointCount: %d",
+                    wordPos, maxCodePointCount);
+            return 0;
+        }
         int lastCandidatePtNodePos = 0;
         // Let's loop through PtNodes in this PtNode array searching for either the terminal
         // or one of its ascendants.
@@ -127,8 +137,9 @@ int PatriciaTriePolicy::getCodePointsAndProbabilityAndReturnCodePointCount(
                     int nextChar = PatriciaTrieReadingUtils::getCodePointAndAdvancePosition(
                             mBuffer.data(), codePointTable, &pos);
                     // We count code points in order to avoid infinite loops if the file is broken
-                    // or if there is some other bug
-                    int charCount = maxCodePointCount;
+                    // or if there is some other bug. charCount is the capacity left in
+                    // outCodePoints so that we never write past its end.
+                    int charCount = maxCodePointCount - wordPos;
                     while (NOT_A_CODE_POINT != nextChar && --charCount > 0) {
                         outCodePoints[++wordPos] = nextChar;
                         nextChar = PatriciaTrieReadingUtils::getCodePointAndAdvancePosition(
@@ -203,7 +214,9 @@ int PatriciaTriePolicy::getCodePointsAndProbabilityAndReturnCodePointCount(
                     if (PatriciaTrieReadingUtils::hasMultipleChars(lastFlags)) {
                         int nextChar = PatriciaTrieReadingUtils::getCodePointAndAdvancePosition(
                                 mBuffer.data(), codePointTable, &lastCandidatePtNodePos);
-                        int charCount = maxCodePointCount;
+                        // charCount is the capacity left in outCodePoints so that we never
+                        // write past its end.
+                        int charCount = maxCodePointCount - wordPos;
                         while (-1 != nextChar && --charCount > 0) {
                             outCodePoints[++wordPos] = nextChar;
                             nextChar = PatriciaTrieReadingUtils::getCodePointAndAdvancePosition(
@@ -509,6 +522,87 @@ int PatriciaTriePolicy::getNextWordAndNextToken(const int token, int *const outC
         return 0;
     }
     return nextToken;
+}
+
+int PatriciaTriePolicy::getNextWords(const bool restart, int *const outWords, const int maxSize) {
+    int size = 0;
+    if (restart) {
+        mWordReadingStates.clear();
+        mReadPtNodeCount = 0;
+        if (!startReadingPtNodeArray(getRootPosition(), 0 /* prefixLength */)) {
+            return stopReadingCorruptedWords(size);
+        }
+    }
+    while (!mWordReadingStates.empty() && size + 2 + MAX_WORD_LENGTH <= maxSize) {
+        WordReadingState *const state = &mWordReadingStates.back();
+        if (state->mRemainingPtNodeCount <= 0) {
+            mWordReadingStates.pop_back();
+            continue;
+        }
+        if (!isValidPos(state->mPtNodePos)) {
+            return stopReadingCorruptedWords(size);
+        }
+        const PtNodeParams ptNodeParams =
+                mPtNodeReader.fetchPtNodeParamsInBufferFromPtNodePos(state->mPtNodePos);
+        const int codePointCount = ptNodeParams.getCodePointCount();
+        if (codePointCount <= 0) {
+            return stopReadingCorruptedWords(size);
+        }
+        const int prefixLength = state->mPrefixLength;
+        const int wordLength = prefixLength + codePointCount;
+        const bool isTooLong = wordLength > MAX_WORD_LENGTH;
+        if (!isTooLong && !state->mAreChildrenRead) {
+            // A PtNode takes more than one byte, so more PtNodes than bytes means a loop.
+            if (++mReadPtNodeCount > static_cast<int>(mBuffer.size())) {
+                return stopReadingCorruptedWords(size);
+            }
+            for (int i = 0; i < codePointCount; ++i) {
+                const int codePoint = ptNodeParams.getCodePoints()[i];
+                if (!CharUtils::isInUnicodeSpace(codePoint)) {
+                    return stopReadingCorruptedWords(size);
+                }
+                mWordReadingCodePoints[prefixLength + i] = codePoint;
+            }
+            state->mAreChildrenRead = true;
+            if (ptNodeParams.hasChildren()) {
+                // This can move the states, so the current one must not be used after it.
+                if (!startReadingPtNodeArray(ptNodeParams.getChildrenPos(), wordLength)) {
+                    return stopReadingCorruptedWords(size);
+                }
+                continue;
+            }
+        }
+        if (!isTooLong && ptNodeParams.isTerminal() && !ptNodeParams.isDeleted()
+                && !ptNodeParams.isNotAWord() && !ptNodeParams.representsBeginningOfSentence()) {
+            outWords[size++] = ptNodeParams.getProbability();
+            outWords[size++] = wordLength;
+            memmove(outWords + size, mWordReadingCodePoints, wordLength * sizeof(outWords[0]));
+            size += wordLength;
+        }
+        state->mPtNodePos = ptNodeParams.getSiblingNodePos();
+        state->mAreChildrenRead = false;
+        --state->mRemainingPtNodeCount;
+    }
+    return size;
+}
+
+bool PatriciaTriePolicy::startReadingPtNodeArray(const int ptNodeArrayPos,
+        const int prefixLength) {
+    if (!isValidPos(ptNodeArrayPos)) {
+        return false;
+    }
+    int pos = ptNodeArrayPos;
+    const int ptNodeCount = PatriciaTrieReadingUtils::getPtNodeArraySizeAndAdvancePosition(
+            mBuffer.data(), &pos);
+    mWordReadingStates.push_back({pos, ptNodeCount, prefixLength, false /* mAreChildrenRead */});
+    return true;
+}
+
+int PatriciaTriePolicy::stopReadingCorruptedWords(const int size) {
+    AKLOGE("Broken dictionary, stopped reading its words. dict size: %zd", mBuffer.size());
+    mWordReadingStates.clear();
+    mIsCorrupted = true;
+    return size;
 }
 
 int PatriciaTriePolicy::getWordIdFromTerminalPtNodePos(const int ptNodePos) const {

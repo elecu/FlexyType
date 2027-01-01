@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import helium314.keyboard.latin.dictionary.LeanTypeDictionaries
+import helium314.keyboard.latin.dictionary.MainDictChoice
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +24,7 @@ import helium314.keyboard.compat.locale
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.dictionary.DictPackInstaller
 import helium314.keyboard.latin.dictionary.ReadOnlyBinaryDictionary
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
@@ -42,12 +46,14 @@ import helium314.keyboard.latin.RichInputMethodManager
 fun NewDictionaryDialog(
     onDismissRequest: () -> Unit,
     cachedFile: File,
-    mainLocale: Locale?
+    mainLocale: Locale?,
+    isLanguagePack: Boolean = false, // a LeanType zip: main dictionary, maybe with next-word data beside it
+    onImported: () -> Unit = {},
 ) {
-    val (error, header) = checkDict(cachedFile)
+    // another file can be copied to the same path while the dialog is open
+    val (error, header) = remember(cachedFile, cachedFile.lastModified(), cachedFile.length()) { checkDict(cachedFile) }
     if (error != null) {
-        InfoDialog(stringResource(error), onDismissRequest)
-        cachedFile.delete()
+        InfoDialog(stringResource(error), onDismissRequest = { onDismissRequest(); cachedFile.delete() })
     } else if (header != null) {
         val ctx = LocalContext.current
         val dictLocale = header.mLocaleString.constructLocale()
@@ -70,19 +76,30 @@ fun NewDictionaryDialog(
                 ?: locales.first())
         }
         val cacheDir = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, ctx)
-        val dictFile = File(cacheDir, header.mIdString.substringBefore(":") + "_" + DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)
         val type = header.mIdString.substringBefore(":")
+        val dictFile = File(cacheDir, if (isLanguagePack) MainDictChoice.LEANTYPE
+            else type + "_" + DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)
         val info = header.info(LocalConfiguration.current.locale())
         ThreeButtonAlertDialog(
             onDismissRequest = { onDismissRequest(); cachedFile.delete() },
             onConfirmed = {
                 dictFile.parentFile?.mkdirs()
-                dictFile.delete()
-                cachedFile.renameTo(dictFile)
+                val installed = if (isLanguagePack) {
+                    DictPackInstaller.installLanguagePack(cachedFile, dictFile.parentFile!!) != null
+                } else {
+                    cachedFile.renameTo(dictFile)
+                }
+                if (!installed) {
+                    Toast.makeText(ctx, R.string.dictionary_load_error, Toast.LENGTH_LONG).show()
+                    return@ThreeButtonAlertDialog
+                }
+                // the user's own emoji dictionary replaces the one of a language pack, only one can be used
+                if (type == Dictionary.TYPE_EMOJI)
+                    File(dictFile.parentFile, DictPackInstaller.EMOJI_DICT).delete()
                 if (type == Dictionary.TYPE_MAIN) {
-                    // replaced main dict, remove the one created from internal data
-                    val internalMainDictFile = File(cacheDir, DictionaryInfoUtils.MAIN_DICT_FILE_NAME)
-                    internalMainDictFile.delete()
+                    MainDictChoice.select(dictFile, ctx.prefs())
+                    // an imported zip has no known version, so no update is offered for it
+                    if (isLanguagePack) ctx.prefs().edit().remove(LeanTypeDictionaries.versionKey(dictFile.parentFile!!.name)).apply()
                 }
                 val prefs = ctx.prefs()
                 val localeTag = locale.toLanguageTag().lowercase().replace("-", "_")
@@ -93,8 +110,10 @@ fun NewDictionaryDialog(
                     .apply()
                 val newDictBroadcast = Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION)
                 ctx.sendBroadcast(newDictBroadcast)
+                Toast.makeText(ctx, ctx.getString(R.string.language_pack_installed, locale.localizedDisplayName(ctx.resources)), Toast.LENGTH_SHORT).show()
+                onImported()
             },
-            confirmButtonText = stringResource(if (dictFile.exists()) R.string.replace_dictionary else R.string.load_gesture_library_button_load),
+            confirmButtonText = stringResource(if (dictFile.exists()) R.string.replace_dictionary else R.string.button_import),
             cancelButtonText = stringResource(android.R.string.cancel),
             title = { Text(stringResource(R.string.add_new_dictionary_title)) },
             content = {
@@ -138,9 +157,7 @@ private fun checkDict(file: File): Pair<Int?, DictionaryHeader?> {
 
     val locale = newHeader.mLocaleString.constructLocale()
     val dict = ReadOnlyBinaryDictionary(file.absolutePath, 0, file.length(), false, locale, "test")
-    if (!dict.isValidDictionary) {
-        dict.close()
-        return R.string.dictionary_load_error to null
-    }
-    return null to newHeader
+    val valid = dict.isValidDictionary
+    dict.close()
+    return if (valid) null to newHeader else R.string.dictionary_load_error to null
 }

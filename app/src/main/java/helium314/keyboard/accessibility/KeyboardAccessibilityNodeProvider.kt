@@ -8,7 +8,6 @@ package helium314.keyboard.accessibility
 
 import android.graphics.Rect
 import android.os.Bundle
-import helium314.keyboard.latin.utils.Log
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityRecord
@@ -16,11 +15,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
+import helium314.keyboard.keyboard.FlickDirection
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardView
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.Log
 
 /**
  * Exposes a virtual view sub-tree for [KeyboardView] and generates
@@ -58,6 +60,11 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
      * @param keyboard The keyboard that is being set to the keyboard view.
      */
     fun setKeyboard(keyboard: Keyboard?) {
+        if (keyboard !== mKeyboard) {
+            // the ids are positions in the old keyboard
+            mAccessibilityFocusedView = UNDEFINED
+            mHoveringNodeId = UNDEFINED
+        }
         mKeyboard = keyboard
     }
 
@@ -154,12 +161,12 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
             return null
         }
         val keyboard = mKeyboard ?: return null
+        updateParentLocation() // a floating keyboard moves
         if (virtualViewId == View.NO_ID) {
             // We are requested to create an AccessibilityNodeInfo describing
             // this View, i.e. the root of the virtual sub-tree.
             val rootInfo = AccessibilityNodeInfoCompat.obtain(mKeyboardView)
             ViewCompat.onInitializeAccessibilityNodeInfo(mKeyboardView, rootInfo)
-            updateParentLocation()
             // Add the virtual children of the root View.
             val sortedKeys = keyboard.sortedKeys
             val size = sortedKeys.size
@@ -179,7 +186,8 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
             Log.e(TAG, "Invalid virtual view ID: $virtualViewId")
             return null
         }
-        val keyDescription = getKeyDescription(key)
+        val shouldObscure = mAccessibilityUtils.shouldObscureInput(keyboard.mId.mEditorInfo)
+        val keyDescription = getKeyDescription(key, shouldObscure)
         val boundsInParent = key.hitBox
         // Calculate the key's in-screen bounds.
         mTempBoundsInScreen.set(boundsInParent)
@@ -196,12 +204,20 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         info.setSource(mKeyboardView, virtualViewId)
         info.isEnabled = key.isEnabled
         info.isVisibleToUser = true
-        // Don't add ACTION_CLICK and ACTION_LONG_CLOCK actions while hovering on the key.
-        // See {@link #onHoverEnterTo(Key)} and {@link #onHoverExitFrom(Key)}.
-        if (virtualViewId != mHoveringNodeId) {
+        // Disabled keys can still receive accessibility focus.
+        if (virtualViewId != mHoveringNodeId && info.isEnabled) {
             info.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
             if (key.isLongPressEnabled) {
                 info.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
+            }
+            // A flick label can reveal a password character just like the key description.
+            val flicks = key.flicks
+            if (!shouldObscure && flicks != null) {
+                for (i in flicks.indices) {
+                    val flick = flicks[i] ?: continue
+                    if (flick.code != KeyCode.NOT_SPECIFIED) info.addAction(
+                        AccessibilityNodeInfoCompat.AccessibilityActionCompat(FLICK_ACTION + i, flick.description(mKeyboardView.context)))
+                }
             }
         }
         if (mAccessibilityFocusedView == virtualViewId) {
@@ -238,16 +254,26 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
                 true
             }
             AccessibilityNodeInfoCompat.ACTION_CLICK -> {
+                if (!key.isEnabled) return false
                 sendAccessibilityEventForKey(key, AccessibilityEvent.TYPE_VIEW_CLICKED)
                 mDelegate.performClickOn(key)
                 true
             }
             AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
+                if (!key.isEnabled || !key.isLongPressEnabled) return false
                 sendAccessibilityEventForKey(key, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)
                 mDelegate.performLongClickOn(key)
                 true
             }
-            else -> false
+            else -> {
+                val direction = FlickDirection.entries.getOrNull(action - FLICK_ACTION) ?: return false
+                val flick = key.flicks?.get(direction.ordinal) ?: return false
+                if (!key.isEnabled || flick.code == KeyCode.NOT_SPECIFIED) return false
+                // The input field may have changed since the service read the node.
+                if (mAccessibilityUtils.shouldObscureInput(mKeyboard?.mId?.mEditorInfo)) return false
+                mDelegate.performFlickOn(key, direction)
+                true
+            }
         }
     }
 
@@ -268,9 +294,9 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
      * @param key The key to describe.
      * @return The context-specific description of the key.
      */
-    private fun getKeyDescription(key: Key): String? {
-        val editorInfo = mKeyboard?.mId?.mEditorInfo
-        val shouldObscure = mAccessibilityUtils.shouldObscureInput(editorInfo)
+    private fun getKeyDescription(
+        key: Key, shouldObscure: Boolean = mAccessibilityUtils.shouldObscureInput(mKeyboard?.mId?.mEditorInfo)
+    ): String? {
         val currentSettings = Settings.getValues()
         val keyCodeDescription = mKeyCodeDescriptionMapper.getDescriptionForKey(
                 mKeyboardView.context, mKeyboard, key, shouldObscure)
@@ -290,6 +316,8 @@ class KeyboardAccessibilityNodeProvider<KV : KeyboardView>(
         private val TAG = KeyboardAccessibilityNodeProvider::class.java.simpleName
         // From {@link android.view.accessibility.AccessibilityNodeInfo#UNDEFINED_ITEM_ID}.
         private const val UNDEFINED = Int.MAX_VALUE
+        // Custom actions need an id above all standard actions, one per flick direction.
+        private const val FLICK_ACTION = 0x01000000
     }
 
 }

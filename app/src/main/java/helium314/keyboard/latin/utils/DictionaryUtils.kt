@@ -2,20 +2,25 @@
 
 package helium314.keyboard.latin.utils
 
+import helium314.keyboard.settings.dialogs.HeliBoardSourceHeader
+import helium314.keyboard.settings.dialogs.LeanTypeDictionarySection
+import helium314.keyboard.settings.dialogs.ListButton
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
 import android.content.Context
 import android.content.Intent
+import helium314.keyboard.compat.contentLengthLongCompat
+import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import android.net.Uri
+import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -37,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.compat.locale
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.dictionary.MainDictChoice
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.common.LocaleUtils
@@ -141,18 +148,20 @@ fun MissingDictionaryDialog(onDismissRequest: () -> Unit, locale: Locale) {
 
     ConfirmationDialog(
         onDismissRequest = onDismissRequest,
-        cancelButtonText = stringResource(R.string.dialog_close),
+        cancelButtonText = null, // the X in the title closes it
         onConfirmed = {},
         confirmButtonText = null,
         title = dialogTitle,
         content = {
             androidx.compose.foundation.layout.Column {
                 Text(annotatedString)
-                if (knownDicts.isNotEmpty()) {
-                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    knownDicts.forEach { (desc, link) ->
-                        DownloadableDictionaryRow(locale = locale, desc = desc, link = link, refreshTrigger = refreshTrigger, onRefresh = { refreshTrigger++ })
-                    }
+                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                val hasLeanType = LeanTypeDictionarySection(locale, refreshTrigger) { refreshTrigger++ }
+                // folded below the LeanType row, like in the dictionary dialog
+                var showHeliBoard by remember { mutableStateOf(false) }
+                if (hasLeanType && knownDicts.isNotEmpty()) HeliBoardSourceHeader { showHeliBoard = !showHeliBoard }
+                if (!hasLeanType || showHeliBoard) knownDicts.forEach { (desc, link) ->
+                    DownloadableDictionaryRow(locale = locale, desc = desc, link = link, refreshTrigger = refreshTrigger, onRefresh = { refreshTrigger++ })
                 }
             }
         }
@@ -250,33 +259,27 @@ private fun hasAnythingOtherThanExtractedMainDictionary(context: Context, dir: F
     return false
 }
 
-// ponytail: Dynamic dictionary downloader using HTTP URL connection with User-Agent, redirects, and timeouts.
-fun downloadDictionary(
-    context: Context,
-    locale: Locale,
-    type: String,
-    linkUrl: String,
-    onProgress: ((Float) -> Unit)? = null,
-    onComplete: (Boolean) -> Unit
-) {
-    val cacheDir = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context) ?: return onComplete(false)
-    val targetFile = File(cacheDir, "${type}.dict")
-    val tempFile = File(cacheDir, "${type}.dict.download")
-    CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
+/**
+ * Downloads [linkUrl] into [tempFile], blocking. On failure the file is deleted.
+ * [onProgress] runs on the calling thread, so it can throw to stop the download.
+ */
+fun downloadFile(linkUrl: String, tempFile: File, onProgress: ((Float) -> Unit)? = null): Boolean {
         var success = false
+        var openConn: java.net.HttpURLConnection? = null
         try {
             if (tempFile.exists()) {
                 tempFile.delete()
             }
             var url = java.net.URL(linkUrl)
             var connection = url.openConnection() as java.net.HttpURLConnection
-            connection.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+            connection.setRequestProperty("User-Agent", Links.USER_AGENT)
             connection.connectTimeout = 15000
             connection.readTimeout = 15000
             connection.instanceFollowRedirects = true
             
-            var status = connection.responseCode
             var conn = connection
+            openConn = conn
+            var status = conn.responseCode
             var redirectCount = 0
             while ((status == java.net.HttpURLConnection.HTTP_MOVED_TEMP || 
                     status == java.net.HttpURLConnection.HTTP_MOVED_PERM || 
@@ -285,7 +288,8 @@ fun downloadDictionary(
                 conn.disconnect()
                 val nextUrl = java.net.URL(newUrl)
                 conn = nextUrl.openConnection() as java.net.HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+                openConn = conn
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
                 conn.instanceFollowRedirects = true
@@ -294,12 +298,15 @@ fun downloadDictionary(
             }
             
             if (status == java.net.HttpURLConnection.HTTP_OK) {
-                val expectedLength = conn.contentLengthLong.takeIf { it > 0 } ?: conn.contentLength.toLong()
+                val expectedLength = conn.contentLengthLongCompat().takeIf { it > 0 } ?: conn.contentLength.toLong()
                 val lastModified = conn.lastModified
+                var lastProgressTime = 0L
                 conn.inputStream.use { input ->
                     tempFile.outputStream().use { output ->
                         FileUtils.copyStreamWithProgress(input, output, expectedLength) { progress ->
-                            CoroutineScope(Dispatchers.Main).launch {
+                            val now = SystemClock.uptimeMillis()
+                            if (now - lastProgressTime >= 50L || progress >= 1f) {
+                                lastProgressTime = now
                                 onProgress?.invoke(progress)
                             }
                         }
@@ -316,26 +323,39 @@ fun downloadDictionary(
                     if (lastModified > 0L) {
                         tempFile.setLastModified(lastModified)
                     }
-                    if (targetFile.exists()) {
-                        targetFile.delete()
-                    }
-                    if (tempFile.renameTo(targetFile)) {
-                        success = true
-                    } else {
-                        Log.e("DictionaryUtils", "Failed to atomically rename temp dictionary to ${targetFile.name}")
-                        tempFile.delete()
-                    }
+                    success = true
                 }
             } else {
                 Log.e("DictionaryUtils", "HTTP error downloading dictionary: $status")
             }
-            conn.disconnect()
         } catch (e: Exception) {
             Log.e("DictionaryUtils", "Failed to download dictionary", e)
             if (tempFile.exists()) {
                 tempFile.delete()
             }
+        } finally {
+            openConn?.disconnect()
         }
+        return success
+}
+
+// ponytail: Dynamic dictionary downloader using HTTP URL connection with User-Agent, redirects, and timeouts.
+fun downloadDictionary(
+    context: Context,
+    locale: Locale,
+    type: String,
+    linkUrl: String,
+    onProgress: ((Float) -> Unit)? = null,
+    onComplete: (Boolean) -> Unit
+): Job? { // cancel it to stop the download, [onComplete] is then not called
+    val cacheDir = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context) ?: run { onComplete(false); return null }
+    val targetFile = File(cacheDir, "${type}.dict")
+    val tempFile = File(cacheDir, "${type}.dict.download")
+    return CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
+        val success = downloadFile(linkUrl, tempFile) { ensureActive(); onProgress?.invoke(it) }
+            && tempFile.renameTo(targetFile)
+        // rename replaces an existing target, so a failed rename keeps the old dictionary
+        if (success) invalidateMissingDictCache() else tempFile.delete()
         withContext(Dispatchers.Main) {
             onComplete(success)
         }
@@ -355,6 +375,7 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
     val cacheDir = remember(dictLocale) { DictionaryInfoUtils.getCacheDirectoryForLocale(dictLocale, ctx) }
     val file = remember(cacheDir, type) { cacheDir?.let { File(it, "$type.dict") } }
     var downloading by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     val downloadedLink = remember(link, refreshTrigger) { ctx.prefs().getString("pref_dict_download_link_${type}_${dictLocale}", "") ?: "" }
     val isInstalled = remember(file, downloadedLink, link, refreshTrigger) {
@@ -368,7 +389,7 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
                     val url = java.net.URL(link)
                     val connection = url.openConnection() as java.net.HttpURLConnection
                     connection.requestMethod = "HEAD"
-                    connection.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+                    connection.setRequestProperty("User-Agent", Links.USER_AGENT)
                     connection.connectTimeout = 5000
                     connection.readTimeout = 5000
                     connection.instanceFollowRedirects = true
@@ -383,7 +404,7 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
                         val nextUrl = java.net.URL(newUrl)
                         conn = nextUrl.openConnection() as java.net.HttpURLConnection
                         conn.requestMethod = "HEAD"
-                        conn.setRequestProperty("User-Agent", "HeliboardL/3.8.9 (Android)")
+                        conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                         conn.connectTimeout = 5000
                         conn.readTimeout = 5000
                         conn.instanceFollowRedirects = true
@@ -402,6 +423,23 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
     }
     val hasUpgrade = remember(isInstalled, file, onlineLastModified, refreshTrigger) {
         isInstalled && file != null && onlineLastModified > 0L && onlineLastModified > file.lastModified()
+    }
+
+    // [use]: switch to what was downloaded, which an upgrade of an unused dictionary should not do
+    fun download(use: Boolean) {
+        downloading = true
+        downloadProgress = 0f
+        downloadJob = downloadDictionary(ctx, dictLocale, type, link, onProgress = { downloadProgress = it }) { success ->
+            downloading = false
+            if (success) {
+                if (use && type == Dictionary.TYPE_MAIN) file?.let { MainDictChoice.select(it, ctx.prefs()) }
+                ctx.prefs().edit().putString("pref_dict_download_link_${type}_${dictLocale}", link).apply()
+                ctx.sendBroadcast(Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION))
+                onRefresh()
+            } else {
+                android.widget.Toast.makeText(ctx, ctx.getString(R.string.download_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     Row(
@@ -457,74 +495,16 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
         }
 
         if (downloading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp).padding(end = 4.dp),
-                strokeWidth = 2.5.dp
-            )
+            ListButton(stringResource(android.R.string.cancel)) {
+                downloadJob?.cancel()
+                downloading = false
+            }
         } else if (hasUpgrade) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = {
-                        if (isOffline) {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            ctx.startActivity(intent)
-                            android.widget.Toast.makeText(ctx, ctx.getString(R.string.downloading_in_browser_import), android.widget.Toast.LENGTH_LONG).show()
-                        } else {
-                            downloading = true
-                            downloadProgress = 0f
-                            downloadDictionary(ctx, dictLocale, type, link, onProgress = { downloadProgress = it }) { success ->
-                                downloading = false
-                                if (success) {
-                                    ctx.prefs().edit().putString("pref_dict_download_link_${type}_${dictLocale}", link).apply()
-                                    onRefresh()
-                                } else {
-                                    android.widget.Toast.makeText(ctx, ctx.getString(R.string.download_failed), android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Text(stringResource(R.string.upgrade), style = MaterialTheme.typography.labelMedium)
-                }
-                Button(
-                    onClick = {
-                        file?.delete()
-                        ctx.prefs().edit().remove("pref_dict_download_link_${type}_${dictLocale}").apply()
-                        onRefresh()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ),
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Text(stringResource(R.string.button_delete), style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        } else if (isInstalled) {
-            Button(
-                onClick = {
-                    file?.delete()
-                    ctx.prefs().edit().remove("pref_dict_download_link_${type}_${dictLocale}").apply()
-                    onRefresh()
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                ),
-                modifier = Modifier.height(32.dp)
-            ) {
-                Text(stringResource(R.string.button_delete), style = MaterialTheme.typography.labelMedium)
-            }
-        } else {
-            OutlinedButton(
-                onClick = {
+                ListButton(stringResource(R.string.upgrade)) {
                     if (isOffline) {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -532,29 +512,56 @@ fun DownloadableDictionaryRow(locale: Locale, desc: String, link: String, refres
                         ctx.startActivity(intent)
                         android.widget.Toast.makeText(ctx, ctx.getString(R.string.downloading_in_browser_import), android.widget.Toast.LENGTH_LONG).show()
                     } else {
-                        downloading = true
-                        downloadProgress = 0f
-                        downloadDictionary(ctx, dictLocale, type, link, onProgress = { downloadProgress = it }) { success ->
-                            downloading = false
-                            if (success) {
-                                ctx.prefs().edit().putString("pref_dict_download_link_${type}_${dictLocale}", link).apply()
-                                onRefresh()
-                            } else {
-                                android.widget.Toast.makeText(ctx, ctx.getString(R.string.download_failed), android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        download(use = false)
                     }
-                },
-                modifier = Modifier.height(32.dp)
-            ) {
-                Text(stringResource(R.string.download), style = MaterialTheme.typography.labelMedium)
+                }
+                ListButton(stringResource(R.string.delete), destructive = true) {
+                    file?.delete()
+                    ctx.prefs().edit().remove("pref_dict_download_link_${type}_${dictLocale}").apply()
+                    invalidateMissingDictCache()
+                    ctx.sendBroadcast(Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION))
+                    onRefresh()
+                }
+            }
+        } else if (isInstalled) {
+            ListButton(stringResource(R.string.delete), destructive = true) {
+                file?.delete()
+                ctx.prefs().edit().remove("pref_dict_download_link_${type}_${dictLocale}").apply()
+                invalidateMissingDictCache()
+                ctx.sendBroadcast(Intent(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION))
+                onRefresh()
+            }
+        } else {
+            ListButton(stringResource(R.string.download)) {
+                if (isOffline) {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    ctx.startActivity(intent)
+                    android.widget.Toast.makeText(ctx, ctx.getString(R.string.downloading_in_browser_import), android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    download(use = true)
+                }
             }
         }
     }
 }
 
+private val missingDictCache = ConcurrentHashMap<String, Boolean>()
+
+fun invalidateMissingDictCache() {
+    missingDictCache.clear()
+}
+
 // ponytail: check if the main dictionary is missing/not loaded for a given locale
 fun isMainDictionaryMissing(context: Context, locale: Locale): Boolean {
+    val tag = locale.toLanguageTag()
+    return missingDictCache.getOrPut(tag) {
+        isMainDictionaryMissingInternal(context, locale)
+    }
+}
+
+private fun isMainDictionaryMissingInternal(context: Context, locale: Locale): Boolean {
     // 1. check if there's any dictionary in assets matching the locale
     val assetsList = DictionaryInfoUtils.getAssetsDictionaryList(context)
     if (assetsList != null) {

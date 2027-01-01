@@ -2,6 +2,8 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import helium314.keyboard.latin.utils.keyboardCornerRadiusPx
+import helium314.keyboard.latin.utils.withKeyboardCorners
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -24,11 +26,20 @@ import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.BitmapUtils
 import helium314.keyboard.latin.utils.isDarkColor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed class ClipboardDisplayItem {
     data class Header(val count: Int, val isFolded: Boolean) : ClipboardDisplayItem()
     data class Clip(val entry: ClipboardHistoryEntry) : ClipboardDisplayItem()
+    object Undo : ClipboardDisplayItem()
 }
 
 class ClipboardAdapter(
@@ -49,6 +60,8 @@ class ClipboardAdapter(
     
     private val displayList = mutableListOf<ClipboardDisplayItem>()
     private var isPinnedFolded = true
+    private var undoEntries = emptyList<ClipboardHistoryEntry>()
+    private var undoPosition = 0
 
     var isSelectionMode = false
         private set
@@ -56,6 +69,20 @@ class ClipboardAdapter(
 
     var onSelectionChangedListener: ((selectedCount: Int, totalCount: Int) -> Unit)? = null
     var onClipLongClickListener: ((ClipboardHistoryEntry, View) -> Boolean)? = null
+
+    private var adapterScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        if (!adapterScope.isActive) {
+            adapterScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        }
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        adapterScope.cancel()
+    }
 
     val isFiltering: Boolean
         get() = filteredList != null
@@ -71,13 +98,16 @@ class ClipboardAdapter(
         }
     }
 
+    // with a payload only the check marks are bound again; a full refresh reloads every card and image
+    private fun notifySelectionChanged() = notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
+
     fun toggleSelection(id: Long) {
         if (selectedEntryIds.contains(id)) {
             selectedEntryIds.remove(id)
         } else {
             selectedEntryIds.add(id)
         }
-        refresh()
+        notifySelectionChanged()
         onSelectionChangedListener?.invoke(selectedEntryIds.size, getAllClipEntries().size)
     }
 
@@ -85,13 +115,13 @@ class ClipboardAdapter(
         val all = getAllClipEntries()
         selectedEntryIds.clear()
         selectedEntryIds.addAll(all.map { it.id })
-        refresh()
+        notifySelectionChanged()
         onSelectionChangedListener?.invoke(selectedEntryIds.size, all.size)
     }
 
     fun deselectAll() {
         selectedEntryIds.clear()
-        refresh()
+        notifySelectionChanged()
         onSelectionChangedListener?.invoke(0, getAllClipEntries().size)
     }
 
@@ -114,17 +144,37 @@ class ClipboardAdapter(
 
     fun filter(query: String) {
         searchQuery = query
-        if (query.isEmpty()) {
-            filteredList = null
-        } else {
-            val allClips = clipboardHistoryManager?.getClips() ?: emptyList()
-            filteredList = allClips.filter { it.text.contains(query, ignoreCase = true) }
-        }
         refresh()
     }
 
-    fun rebuildDisplayList() {
+    /** Shows an undo card where the first of [deleted] was. Call before the list is rebuilt without them. */
+    fun showUndo(deleted: List<ClipboardHistoryEntry>) {
+        val ids = deleted.mapTo(HashSet()) { it.id }
+        undoPosition = displayList.filter { it != ClipboardDisplayItem.Undo }
+            .indexOfFirst { it is ClipboardDisplayItem.Clip && it.entry.id in ids }
+            .coerceAtLeast(0)
+        undoEntries = deleted
+        refresh()
+    }
+
+    fun clearUndo() {
+        if (undoEntries.isEmpty()) return
+        undoEntries = emptyList()
+        refresh()
+    }
+
+    private fun rebuildDisplayList() {
         displayList.clear()
+        // from the current clips each time, they change while a search is active
+        filteredList = if (searchQuery.isEmpty()) null
+            else clipboardHistoryManager?.getClips().orEmpty().filter { it.text.contains(searchQuery, ignoreCase = true) }
+        addClipItems()
+        if (undoEntries.isNotEmpty()) {
+            displayList.add(undoPosition.coerceAtMost(displayList.size), ClipboardDisplayItem.Undo)
+        }
+    }
+
+    private fun addClipItems() {
         val allClips = filteredList ?: clipboardHistoryManager?.getClips() ?: emptyList()
         
         if (isFiltering) {
@@ -159,12 +209,15 @@ class ClipboardAdapter(
     companion object {
         private const val VIEW_TYPE_HEADER = 0
         private const val VIEW_TYPE_CLIP = 1
+        private const val VIEW_TYPE_UNDO = 2
+        private const val PAYLOAD_SELECTION = "selection"
     }
 
     override fun getItemViewType(position: Int): Int {
         return when (displayList[position]) {
             is ClipboardDisplayItem.Header -> VIEW_TYPE_HEADER
             is ClipboardDisplayItem.Clip -> VIEW_TYPE_CLIP
+            ClipboardDisplayItem.Undo -> VIEW_TYPE_UNDO
         }
     }
 
@@ -182,6 +235,8 @@ class ClipboardAdapter(
             }
             clipboardLayoutParams.setItemProperties(textView)
             HeaderViewHolder(textView)
+        } else if (viewType == VIEW_TYPE_UNDO) {
+            UndoViewHolder(LayoutInflater.from(parent.context).inflate(R.layout.clipboard_undo_card, parent, false))
         } else {
             val view = LayoutInflater.from(parent.context)
                     .inflate(R.layout.clipboard_entry_key, parent, false)
@@ -189,10 +244,16 @@ class ClipboardAdapter(
         }
     }
 
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (PAYLOAD_SELECTION !in payloads) super.onBindViewHolder(holder, position, payloads)
+        else (holder as? ClipViewHolder)?.bindSelection()
+    }
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = displayList[position]) {
             is ClipboardDisplayItem.Header -> (holder as HeaderViewHolder).bind(item)
             is ClipboardDisplayItem.Clip -> (holder as ClipViewHolder).setContent(item.entry)
+            ClipboardDisplayItem.Undo -> (holder as UndoViewHolder).bind()
         }
     }
 
@@ -201,21 +262,13 @@ class ClipboardAdapter(
         return if (item is ClipboardDisplayItem.Clip) item.entry else null
     }
 
-    fun removeDisplayItem(position: Int): ClipboardDisplayItem? {
-        if (position in 0 until displayList.size) {
-            return displayList.removeAt(position)
-        }
-        return null
-    }
-
     override fun getItemCount(): Int {
         return displayList.size
     }
 
     private fun createCardBackground(view: View): Drawable {
         val colors = Settings.getValues().mColors
-        val radiusDp = Settings.getValues().mKeyBorderRadius.takeIf { it >= 0f } ?: 8f
-        val radiusPx = radiusDp * view.resources.displayMetrics.density
+        val radiusPx = keyboardCornerRadiusPx(view.resources)
         val cardBg = colors.get(ColorType.POPUP_KEYS_BACKGROUND)
         val mainBg = colors.get(ColorType.MAIN_BACKGROUND)
         val isDark = isDarkColor(mainBg) || isDarkColor(cardBg)
@@ -270,6 +323,31 @@ class ClipboardAdapter(
         }
     }
 
+    inner class UndoViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val textView = view.findViewById<TextView>(R.id.clipboard_undo_text)
+
+        init {
+            view.background = createCardBackground(view)
+            view.clipToOutline = true
+            clipboardLayoutParams.setItemProperties(view)
+            textView.typeface = itemTypeFace
+            textView.setTextColor(itemTextColor)
+            view.findViewById<TextView>(R.id.clipboard_undo_button).apply {
+                setTextColor(Settings.getValues().mColors.get(ColorType.ACTION_KEY_BACKGROUND))
+                setOnClickListener {
+                    val entries = undoEntries
+                    clearUndo()
+                    entries.forEach { clipboardHistoryManager?.restoreEntry(it) }
+                }
+            }
+        }
+
+        fun bind() {
+            textView.text = if (undoEntries.size == 1) textView.context.getString(R.string.clipboard_item_deleted)
+                else textView.context.getString(R.string.clipboard_items_deleted, undoEntries.size)
+        }
+    }
+
     inner class ClipViewHolder(
             view: View
     ) : RecyclerView.ViewHolder(view), View.OnClickListener, View.OnTouchListener, View.OnLongClickListener {
@@ -280,7 +358,6 @@ class ClipboardAdapter(
         private val contentView: TextView
         private val imageContainer: View
         private val imageView: ImageView
-        private val imageNameView: TextView
 
         init {
             view.apply {
@@ -296,8 +373,7 @@ class ClipboardAdapter(
             selectedOverlay?.background = GradientDrawable().apply {
                 val colors = Settings.getValues().mColors
                 val accentColor = colors.get(ColorType.ACTION_KEY_BACKGROUND)
-                val radiusDp = Settings.getValues().mKeyBorderRadius.takeIf { it >= 0f } ?: 8f
-                val radiusPx = radiusDp * view.resources.displayMetrics.density
+                val radiusPx = keyboardCornerRadiusPx(view.resources)
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radiusPx
                 setColor(ColorUtils.setAlphaComponent(accentColor, 0x26))
@@ -310,9 +386,9 @@ class ClipboardAdapter(
             }
             imageContainer = view.findViewById<View>(R.id.clipboard_entry_image_container).apply {
                 visibility = View.GONE
+                background = background.withKeyboardCorners(view.resources)
             }
             imageView = view.findViewById(R.id.clipboard_entry_image)
-            imageNameView = view.findViewById(R.id.clipboard_entry_image_name)
             contentView = view.findViewById<TextView>(R.id.clipboard_entry_content).apply {
                 typeface = itemTypeFace
                 setTextColor(itemTextColor)
@@ -328,9 +404,48 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             val id = historyEntry?.id ?: 0L
             itemView.tag = id
-            val isSelected = isSelectionMode && selectedEntryIds.contains(id)
             val colors = Settings.getValues().mColors
 
+            if (pinnedIconResId != 0) {
+                pinnedIconView.setImageResource(pinnedIconResId)
+            }
+            colors.setColor(pinnedIconView, ColorType.CLIPBOARD_PIN)
+
+            bindSelection()
+
+            if (historyEntry?.imageUri != null) {
+                contentView.visibility = View.GONE
+                imageContainer.visibility = View.VISIBLE
+                val file = java.io.File(historyEntry.imageUri)
+                if (file.exists()) {
+                    imageView.contentDescription = historyEntry.text // "[Image]" or "[Screenshot]"
+                    val tag = file.absolutePath
+                    imageView.tag = tag
+                    imageView.setImageDrawable(null)
+                    adapterScope.launch {
+                        val bitmap = withContext(Dispatchers.IO) {
+                            // a screenshot gives 540 px width, enough for the card; smaller looks pixelated when stretched
+                            BitmapUtils.decodeSampledBitmap(file, maxDim = 640)
+                        }
+                        if (imageView.tag == tag) {
+                            imageView.setImageBitmap(bitmap)
+                        }
+                    }
+                } else { // the view may still have the image of another clip
+                    imageView.tag = null
+                    imageView.setImageDrawable(null)
+                }
+            } else {
+                contentView.visibility = View.VISIBLE
+                imageContainer.visibility = View.GONE
+                contentView.text = historyEntry?.text?.take(1000) // truncate displayed text for performance reasons
+            }
+            pinnedIconView.visibility = if (historyEntry?.isPinned == true) View.VISIBLE else View.GONE
+        }
+
+        fun bindSelection() {
+            val isSelected = isSelectionMode && selectedEntryIds.contains(itemView.tag as? Long)
+            val colors = Settings.getValues().mColors
             if (isSelectionMode) {
                 selectIconView.visibility = View.VISIBLE
                 if (isSelected) {
@@ -348,21 +463,6 @@ class ClipboardAdapter(
                 selectIconView.visibility = View.GONE
                 selectedOverlay?.visibility = View.GONE
             }
-
-            if (historyEntry?.imageUri != null) {
-                contentView.visibility = View.GONE
-                imageContainer.visibility = View.VISIBLE
-                val file = java.io.File(historyEntry.imageUri)
-                if (file.exists()) {
-                    imageView.setImageURI(android.net.Uri.fromFile(file))
-                    imageNameView.text = file.name
-                }
-            } else {
-                contentView.visibility = View.VISIBLE
-                imageContainer.visibility = View.GONE
-                contentView.text = historyEntry?.text?.take(1000) // truncate displayed text for performance reasons
-            }
-            pinnedIconView.visibility = if (historyEntry?.isPinned == true) View.VISIBLE else View.GONE
         }
 
         @SuppressLint("ClickableViewAccessibility")

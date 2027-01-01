@@ -65,6 +65,24 @@ class SubtypeTest {
         assertTrue(locales.contains("fr".constructLocale()))
     }
 
+    @Test fun enabledSubtypesHaveNoDuplicates() {
+        val en = SubtypeSettings.getResourceSubtypesForLocale("en_US".constructLocale()).first()
+        // different settings strings for the same subtype
+        latinIME.prefs().edit().putString(Settings.PREF_ENABLED_SUBTYPES, "en-US§a;en-US§b").commit()
+        SubtypeSettings.reloadEnabledSubtypes(latinIME)
+        assertEquals(listOf(en), SubtypeSettings.getEnabledSubtypes())
+
+        // nothing enabled, and two system locales with the same best match
+        latinIME.prefs().edit().putString(Settings.PREF_ENABLED_SUBTYPES, "").commit()
+        SubtypeSettings.reloadEnabledSubtypes(latinIME)
+        SubtypeSettings.reloadSystemLocales(latinIME)
+        val field = SubtypeSettings::class.java.getDeclaredField("systemLocales").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val systemLocales = field.get(SubtypeSettings) as MutableList<Locale>
+        systemLocales.clear()
+        systemLocales.addAll(listOf(Locale("en", "US"), Locale("en", "US", "POSIX")))
+        assertEquals(listOf(en), SubtypeSettings.getEnabledSubtypes(true))
+    }
+
     @Test fun emptyAdditionalSubtypesResultsInEmptyList() {
         // avoid issues where empty string results in additional subtype for undefined locale
         val prefs = latinIME.prefs()
@@ -108,5 +126,20 @@ class SubtypeTest {
 
         assertTrue(caFolder.exists(), "ca folder should not be deleted or renamed by legacy migration")
         assertTrue(caDictFile.exists(), "ca dictionary file should be preserved")
+    }
+
+    @Test fun irishSubtypesAvailable() {
+        val gaSubtypes = SubtypeSettings.getResourceSubtypesForLocale("ga".constructLocale())
+        val gaIeSubtypes = SubtypeSettings.getResourceSubtypesForLocale("ga_IE".constructLocale())
+        assertTrue(gaSubtypes.isNotEmpty(), "Irish (ga) subtype must be available in resource subtypes")
+        assertTrue(gaIeSubtypes.isNotEmpty(), "Irish (ga_IE) subtype must be available in resource subtypes")
+    }
+
+    @Test fun group1SubtypesAvailable() {
+        val locales = listOf("bs", "bs_BA", "nn", "nn_NO", "ceb", "mg", "sc", "tok")
+        for (loc in locales) {
+            val subtypes = SubtypeSettings.getResourceSubtypesForLocale(loc.constructLocale())
+            assertTrue(subtypes.isNotEmpty(), "Subtype for $loc must be available in resource subtypes")
+        }
     }
 }

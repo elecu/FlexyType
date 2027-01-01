@@ -77,12 +77,6 @@
 -keep class helium314.keyboard.latin.utils.ProofreadHelper { *; }
 -keep class helium314.keyboard.latin.utils.ProofreadHelper$* { *; }
 
-# Keep java-llama.cpp classes
--keep class de.kherud.llama.** { *; }
--keep class org.nehuatl.llamacpp.** { *; }
-
-
-
 # Fix correct service name
 -keep class helium314.keyboard.latin.utils.ProofreadService { *; }
 
@@ -91,8 +85,6 @@
 -dontwarn java.lang.management.**
 -dontwarn org.joda.time.**
 -dontwarn com.google.ai.client.generativeai.**
--dontwarn de.kherud.llama.**
--dontwarn org.nehuatl.llamacpp.**
 
 # Keep offline voice plugin AIDL interface, parcelables, and host managers
 -keep class com.leanbitlab.leantype.voice.** { *; }
@@ -133,6 +125,11 @@
 -keep class helium314.keyboard.latin.ocr.** { *; }
 -keep interface helium314.keyboard.latin.ocr.** { *; }
 
+# Keep the swipe plugin interface: the plugin is built against it, so R8 must not rename or change its methods
+-keep interface helium314.keyboard.latin.gesture.ISwipeEngine {
+    <methods>;
+}
+
 # Keep WorkManager plugin factory & runtime for dynamically loaded plugins
 -keep class helium314.keyboard.latin.work.** { *; }
 -keep interface helium314.keyboard.latin.work.** { *; }
@@ -141,14 +138,7 @@
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
--keepnames class com.google.mlkit.** extends androidx.work.ListenableWorker
 -dontwarn androidx.work.**
-
-# Keep ML Kit, DataTransport, GMS Tasks, and Firebase components for plugin dynamic linkage
--keep class com.google.mlkit.** { *; }
--keep class com.google.android.datatransport.** { *; }
--keep class com.google.android.gms.** { *; }
--keep class com.google.firebase.** { *; }
 
 # Keep Kotlin standard library for dynamically loaded plugins
 # ponytail: keep kotlin stdlib classes to prevent NoSuchMethodError in plugin loading

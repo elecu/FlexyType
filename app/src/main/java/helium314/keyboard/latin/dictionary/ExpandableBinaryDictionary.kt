@@ -7,6 +7,7 @@
 package helium314.keyboard.latin.dictionary
 
 import android.content.Context
+import android.os.SystemClock
 import com.android.inputmethod.latin.BinaryDictionary
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
@@ -50,6 +51,7 @@ abstract class ExpandableBinaryDictionary(
     private val mDictFile: File = getDictFile(mContext, dictName, dictFile)
     private var mBinaryDictionary: BinaryDictionary? = null
     private val mIsReloading = AtomicBoolean()
+    @Volatile // set by the thread that reports a change
     private var mNeedsToRecreate = false
     private val mLock = ReentrantReadWriteLock()
     private val mIterationLock = Any()
@@ -170,7 +172,7 @@ abstract class ExpandableBinaryDictionary(
                 false /* isBeginningOfSentence */, isNotAWord, isPossiblyOffensive, timestamp
             )
         ) {
-            Log.e(TAG, "Cannot add unigram entry. word: $word")
+            Log.e(TAG, "Cannot add unigram entry")
         }
     }
 
@@ -317,7 +319,24 @@ abstract class ExpandableBinaryDictionary(
         }
     }
 
-    override fun forEachWord(consumer: java.util.function.BiConsumer<String, Int>) {
+    /** Waits until changes made before this call can be read. Not for the main thread. */
+    fun awaitChanges() {
+        val end = SystemClock.elapsedRealtime() + TIMEOUT_FOR_CHANGES_IN_MILLISECONDS
+        // a dictionary that is null and not loading was closed, it must not be opened again
+        while (mIsReloading.get() || mNeedsToRecreate && mBinaryDictionary != null) {
+            if (SystemClock.elapsedRealtime() > end) {
+                Log.w(TAG, "$mDictName still reloads, words may be old")
+                return
+            }
+            reloadDictionaryIfRequired()
+            Thread.sleep(20)
+        }
+        val done = AsyncResultHolder<Boolean>("AwaitChanges") // single removals wait in the same queue
+        asyncExecuteTaskWithLock(mLock.readLock(), Runnable { done.set(true) })
+        done.get(false, TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS.toLong())
+    }
+
+    override fun forEachWord(consumer: WordConsumer) {
         synchronized(mIterationLock) {
             var lockAcquired = false
             try {
@@ -427,8 +446,12 @@ abstract class ExpandableBinaryDictionary(
         
         val dictFile = mDictFile
         asyncExecuteTaskWithWriteLock(Runnable {
+            // cleared before reading: a change that comes while reading must cause another reload
+            val recreate = isNeededToRecreate()
+            clearNeedsToRecreate()
+            var done = false
             try {
-                if (!dictFile.exists() || isNeededToRecreate()) {
+                if (!dictFile.exists() || recreate) {
                     createNewDictionaryLocked()
                 } else if (getBinaryDictionary() == null) {
                     loadBinaryDictionaryLocked()
@@ -439,8 +462,9 @@ abstract class ExpandableBinaryDictionary(
                         createNewDictionaryLocked()
                     }
                 }
-                clearNeedsToRecreate()
+                done = true
             } finally {
+                if (recreate && !done) setNeedsToRecreate()
                 isReloading.set(false)
             }
         })
@@ -502,7 +526,7 @@ abstract class ExpandableBinaryDictionary(
         })
     }
 
-    fun getWordPropertiesForSyncing(): Array<WordProperty> {
+    fun getWordPropertiesForSyncing(timeoutMs: Long = TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS.toLong()): Array<WordProperty> {
         reloadDictionaryIfRequired()
         val result = AsyncResultHolder<Array<WordProperty>>("WordPropertiesForSync")
         asyncExecuteTaskWithLock(mLock.readLock(), Runnable {
@@ -519,7 +543,7 @@ abstract class ExpandableBinaryDictionary(
                 result.set(wordPropertyList.toTypedArray())
             }
         })
-        return result.get(DEFAULT_WORD_PROPERTIES_FOR_SYNC, TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS.toLong()) ?: DEFAULT_WORD_PROPERTIES_FOR_SYNC
+        return result.get(DEFAULT_WORD_PROPERTIES_FOR_SYNC, timeoutMs) ?: DEFAULT_WORD_PROPERTIES_FOR_SYNC
     }
 
     companion object {
@@ -527,6 +551,7 @@ abstract class ExpandableBinaryDictionary(
         private const val TAG = "ExpandableBinaryDictionary"
         private const val DBG_STRESS_TEST = false
         private const val TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS = 100
+        private const val TIMEOUT_FOR_CHANGES_IN_MILLISECONDS = 5000L
         private const val DICTIONARY_FORMAT_VERSION = FormatSpec.VERSION4
         private val DEFAULT_WORD_PROPERTIES_FOR_SYNC = emptyArray<WordProperty>()
 

@@ -4,13 +4,11 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">"Vyhledat kontakty"</string>
     <string name="vibrate_on_keypress">"Při stisku klávesy vibrovat"</string>
     <string name="sound_on_keypress">"Zvuk při stisku klávesy"</string>
     <string name="popup_on_keypress">"Detail znaku při stisku klávesy"</string>
     <string name="settings_screen_preferences">"Předvolby"</string>
     <string name="settings_screen_appearance">"Vzhled"</string>
-    <string name="settings_screen_gesture">"Psaní gesty"</string>
     <string name="settings_screen_correction">"Oprava textu"</string>
     <string name="settings_screen_advanced">"Rozšířená nastavení"</string>
     <string name="settings_screen_theme">"Motiv"</string>
@@ -19,7 +17,6 @@
     <string name="show_language_switch_key">"Klávesa přepínání jazyka"</string>
     <string name="abbreviation_unit_milliseconds">"%s ms"</string>
     <string name="settings_system_default">"Výchozí nastavení"</string>
-    <string name="use_contacts_dict_summary">Použít jména ze seznamu kontaktů k návrhům a opravám</string>
     <string name="use_personalized_dicts">"Personalizované návrhy"</string>
     <string name="use_double_space_period">"Tečka dvojitým mezerníkem"</string>
     <string name="use_double_space_period_summary">Dvojím klepnutím na mezerník vložíte tečku následovanou mezerou</string>
@@ -38,8 +35,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Velmi agresivní"</string>
     <string name="bigram_prediction">"Návrhy dalšího slova"</string>
     <string name="bigram_prediction_summary">"Návrhy na základě předchozího slova"</string>
-    <string name="gesture_input">"Aktivovat psaní gesty"</string>
-    <string name="gesture_input_summary">"Zadávat slova přejetím po písmenech"</string>
     <string name="gesture_preview_trail">"Zobrazovat stopu gesta"</string>
     <string name="gesture_floating_preview_text">"Dynamický plovoucí náhled"</string>
     <string name="gesture_space_aware">"Frázové gesto"</string>
@@ -54,7 +49,6 @@
     <string name="subtype_no_language">standardní</string>
     <string name="subtype_emoji">"Emodži"</string>
     <string name="add">"Přidat"</string>
-    <string name="remove">"Odebrat"</string>
     <string name="save">"Uložit"</string>
     <string name="subtype_locale">"Jazyk"</string>
     <string name="keyboard_layout_set">Rozložení</string>
@@ -65,7 +59,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">Paletu emodži zobrazíte stisknutím fyzické klávesy Alt</string>
     <string name="button_default">"Výchozí"</string>
     <string name="setup_welcome_title">"Vítá vás %s"</string>
-    <string name="setup_welcome_additional_description">"s psaním gesty"</string>
     <string name="setup_start_action">"Začínáme"</string>
     <string name="setup_steps_title">"Nastavení aplikace %s"</string>
     <string name="setup_step1_title">"Zapnutí aplikace %s"</string>
@@ -77,8 +70,6 @@
     <string name="setup_step3_title">Gratulujeme, vše je připraveno!</string>
     <string name="setup_step3_instruction">Nyní můžete ve všech svých oblíbených aplikacích psát pomocí aplikace %s.</string>
     <string name="setup_finish_action">"Hotovo"</string>
-    <string name="show_setup_wizard_icon">"Zobrazit ikonu aplikace"</string>
-    <string name="show_setup_wizard_icon_summary">"Zobrazí ikonu aplikace ve spouštěči"</string>
     <string name="dictionary_category_title">"Doplňkové slovníky"</string>
     <string name="dictionary_available">"Slovník k dispozici"</string>
     <string name="settings">"Nastavení"</string>
@@ -90,23 +81,19 @@
     <string name="user_dict_settings_add_shortcut_hint">"Volitelná zkratka"</string>
     <string name="user_dict_settings_edit_dialog_title">"Upravit slovo"</string>
     <string name="user_dict_settings_all_languages">"Pro všechny jazyky"</string>
-    <string name="user_dict_settings_more_languages">"Další jazyky…"</string>
     <string name="settings_category_clipboard_history">Historie schránky</string>
     <string name="settings_category_correction">Opravy</string>
     <string name="select_input_method">"Vybrat metodu zadávání"</string>
     <string name="settings_category_experimental">Experimentální</string>
-    <string name="settings_category_miscellaneous">Různé</string>
     <string name="abbreviation_unit_minutes">%s min.</string>
     <string name="settings_no_limit">Bez limitu</string>
     <string name="enable_clipboard_history">Povolit historii schránky</string>
-    <string name="clipboard_history_retention_time">Doba zachování historie</string>
     <string name="spell_checker_service_name">Kontrola pravopisu LeanType</string>
     <string name="android_spell_checker_settings">Nastavení kontroly pravopisu LeanType</string>
     <string name="autospace_after_punctuation_summary">Automaticky vloží mezeru po ukončení slova znaménkem</string>
     <string name="incognito">Vynutit režim inkognito</string>
     <string name="prefs_force_incognito_mode_summary">Vypnout učení nových slov</string>
     <string name="number_row">Číselný řádek</string>
-    <string name="settings_category_input">Vstup</string>
     <string name="settings_category_additional_keys">Dodatečné klávesy</string>
     <string name="delete_swipe">Mazat posunutím</string>
     <string name="number_row_summary">Vždy aktivní číselný řádek</string>
@@ -116,7 +103,7 @@
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Dlouhý stisk mezerníku zobrazí výzvu změny vstupní metody</string>
     <string name="prefs_keyboard_height_scale">Měřítko výšky klávesnice</string>
     <string name="day_night_mode_summary">Vzhled podle systémového nastavení</string>
-    <string name="ime_settings">Nastavení LeanType</string>
+    <string name="ime_settings">LeanType</string>
     <string name="settings_category_suggestions">Návrhy</string>
     <string name="show_emoji_key">Klávesa pro emodži</string>
     <string name="enable_clipboard_history_summary">Pokud vypnuto, tlačítko schránky vloží obsah schránky, pokud nějaký existuje</string>
@@ -138,8 +125,6 @@
     <string name="label_wait_key">"Čekat"</string>
     <string name="split_spacer_scale">Separační vzdálenost</string>
     <string name="switch_language">Přepnout jazyk</string>
-    <string name="add_to_personal_dictionary">Přidat slova do osobního slovníku</string>
-    <string name="add_to_personal_dictionary_summary">Použít osobní slovník zařízení k ukládání naučených slovíček</string>
     <string name="more_autocorrect">Další automatické opravy</string>
     <string name="more_autocorrect_summary">Automatické opravy, i když to není výslovně požadováno ve vstupním poli</string>
     <string name="day_or_night_day">Denní</string>
@@ -148,10 +133,7 @@
     <string name="restore_error">Chyba při obnovení zálohy: %s</string>
     <string name="backup_error">Chyba při zálohování: %s</string>
     <string name="load_gesture_library">Načíst knihovnu pro psaní gesty</string>
-    <string name="load_gesture_library_summary">Zajistit nativní knihovnu umožňující psaní gesty</string>
     <string name="checksum_mismatch_message">Neznámý soubor knihovny. Jste si jisti, že jste jej získali z důvěryhodného zdroje a že je určen pro \'%s\'?</string>
-    <string name="load_gesture_library_button_load">Načíst knihovnu</string>
-    <string name="load_gesture_library_button_delete">Odstranit knihovnu</string>
     <string name="show_popup_keys_title">Zobrazit další písmena s diakritikou ve vyskakovacím okně</string>
     <string name="show_popup_keys_normal">Zobrazit varianty definované v jazycích klávesnice</string>
     <string name="show_popup_keys_more">Přidat společné varianty</string>
@@ -174,7 +156,6 @@
     <string name="toolbar_keys">Výběr kláves na panelu nástrojů</string>
     <string name="prefs_narrow_key_gaps">Zmenšit mezery mezi klávesami</string>
     <string name="button_title_add_custom_layout">Přidat vlastní rozložení</string>
-    <string name="setup_step3_action">Konfigurace klávesnice</string>
     <string name="button_select_language">Výběr jazyka</string>
     <string name="theme_colors_night">Barvy (noční)</string>
     <string name="theme_colors">Barvy</string>
@@ -254,8 +235,6 @@
     <string name="subtype_akkhor_bn_BD">%s (Akkhor)</string>
     <string name="subtype_generic_sebeolsik_390">%s (Sebeolsik 390)</string>
     <string name="subtype_generic_sebeolsik_final">%s (Sebeolsik Final)</string>
-    <string name="button_load_custom">Načíst soubor</string>
-    <string name="user_dict_add_word_button">Přidat slovo</string>
     <string name="theme_name_light" tools:keep="@string/theme_name_light">Světlý</string>
     <string name="theme_name_holo_white" tools:keep="@string/theme_name_holo_white">Holo bílá</string>
     <string name="theme_name_dark" tools:keep="@string/theme_name_dark">Tmavý</string>
@@ -263,14 +242,12 @@
     <string name="settings_screen_about">O aplikaci</string>
     <string name="version">Verze</string>
     <string name="show_horizontal_space_swipe">Vodorovné gesto přejetí mezerníku</string>
-    <string name="disable_personalized_dicts_message">Varování: Vypnutím tohoto nastavení se vymažou naučená data</string>
     <string name="language_switch_key_switch_both">Přepínat oba</string>
     <string name="prefs_always_show_suggestions">Vždy zobrazovat návrhy</string>
     <string name="auto_correction_confidence">Spolehlivost automatických oprav</string>
     <string name="backup_restore_title">Záloha a obnovení</string>
     <string name="backup_restore_message">Uložit nebo načíst ze souboru. Upozornění: obnovení přepíše stávající data</string>
     <string name="layout_numpad" tools:keep="@string/layout_numpad">Numerická klávesnice</string>
-    <string name="no_dictionary_dont_show_again_button">Znovu nezobrazovat</string>
     <string name="load_gesture_library_message">Budete potřebovat knihovnu pro \'%s\'. Nekompatibilní knihovny mohou při použití psaní gesty selhat.
 \n
 \nVarování: načítání externího kódu může představovat bezpečnostní riziko. Používejte pouze knihovnu ze zdroje, kterému důvěřujete.</string>
@@ -283,7 +260,6 @@
     <string name="layout_phone_symbols" tools:keep="@string/layout_phone_symbols">Telefonní symboly</string>
     <string name="replace_dictionary_message">Opravdu chcete nahradit uživatelem přidaný slovník „%1$s“?\n\nAktuální slovník:\n%2$s\n\nNový slovník:\n%3$s</string>
     <string name="replace_dictionary">Nahradit slovník</string>
-    <string name="remove_dictionary_message">Opravdu odstranit slovník „%s“ přidaný uživatelem?</string>
     <string name="license">Open-source licence</string>
     <string name="gnu_gpl">GNU General Public License v3.0</string>
     <string name="dialog_close">Zavřít</string>
@@ -292,8 +268,6 @@
     <string name="theme_name_violette" tools:keep="@string/theme_name_violette">Fialový</string>
     <string name="theme_name_user" tools:keep="@string/theme_name_user">Uživatelsky definovaný</string>
     <string name="auto_user_color">Vybrat barvu automaticky</string>
-    <string name="main_colors">Zobrazit pouze hlavní barvy</string>
-    <string name="all_colors">Zobrazit všechny barvy</string>
     <string name="subtype_generic_student">%s (Student)</string>
     <string name="language_switch_key_behavior">Chování klávesy pro přepínání jazyků</string>
     <string name="vibrate_in_dnd_mode">Vibrace v režimu nerušit</string>
@@ -346,7 +320,6 @@
     <string name="subtype_baishakhi_bn_IN">%s (Baishakhi)</string>
     <string name="label_stop_onehanded_mode_key" tools:keep="@string/label_stop_onehanded_mode_key">Ukončit režim jedné ruky</string>
     <string name="prefs_space_bar_text">Vlastní text na mezerníku</string>
-    <string name="more_colors">Zobrazit další barvy</string>
     <string name="load">Načíst</string>
     <string name="emoji" tools:keep="@string/emoji">Emodži</string>
     <string name="label_shortcut_key_disabled" tools:keep="@string/label_shortcut_key_disabled">Hlasový vstup zakázán</string>
@@ -361,12 +334,10 @@
     <string name="label_zwnj_key" tools:keep="@string/label_zwnj_key">Nespojovač s nulovou šířkou</string>
     <string name="space_swipe_toggle_numpad_entry">Přepnout numerickou klávesnici</string>
     <string name="customize_toolbar_key_codes">Přizpůsobit kódy kláves v panelu nástrojů</string>
-    <string name="auto_show_toolbar">Automaticky zobrazit panel nástrojů</string>
     <string name="auto_show_toolbar_summary">Zobrazit panel nástrojů, když je spuštěn vstup nebo vybrán text</string>
     <string name="auto_hide_toolbar">Automaticky skrýt panel nástrojů</string>
     <string name="auto_hide_toolbar_summary">Skrýt panel nástrojů, když jsou dostupné návrhy</string>
     <string name="customize_icons">Přizpůsobit ikony</string>
-    <string name="custom_subtype">Vlastní podtyp</string>
     <string name="layout_in_use">Varování: rozložení se aktuálně používá</string>
     <string name="delete_confirmation">Opravdu chcete odstranit %s?</string>
     <string name="custom_font">Nastavit vlastní písmo ze souboru</string>
@@ -385,7 +356,6 @@
     <string name="switch_keyboard_after">Přepnout na hlavní klávesnici po…</string>
     <string name="after_clip">Výběr záznamu v historii schránky</string>
     <string name="after_symbol_and_space">Stisknutí klávesy Enter nebo mezerníku v zobrazení znaků</string>
-    <string name="all_colors_warning">Toto nastavení odhalí všechny interně používané barvy. Seznam barev se může kdykoli změnit. Výchozí barva je vytvořená z normálních barev a názvy se nepřekládají.</string>
     <string name="subtype_mns">Mansijština</string>
     <string name="layout_functional_keys" tools:keep="@string/layout_functional_keys">Funkční klávesy</string>
     <string name="layout_functional_keys_symbols" tools:keep="@string/layout_functional_keys_symbols">Funkční klávesy (znaky)</string>
@@ -429,8 +399,6 @@
     <string name="suggest_punctuation">Návrhy interpunkce</string>
     <string name="space_swipe_hide_keyboard_entry">Skrýt klávesnici</string>
     <string name="suggest_punctuation_summary">Zobrazit interpunkci, pokud nejsou dostupné žádné jiné návrhy</string>
-    <string name="about_wiki_link">Přejít na wiki</string>
-    <string name="about_wiki_link_description">Wiki může vylepšit jakýkoli uživatel GitHubu!</string>
     <string name="save_subtype_per_app">Zapamatovat jazyk dle aplikace</string>
     <string name="subtype_khipro_bn">%s (Khipro)</string>
     <string name="clipboard_history_pinned_first">Zobrazit připnuté položky nahoře</string>
@@ -443,66 +411,16 @@
     <string name="number_row_in_symbols">Zobrazit číselný řádek na obrazovce znaků</string>
     <string name="custom_emoji_font">Nastavit vlastní písmo emodži ze souboru</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Funkční klávesy (Khipro)</string>
-    <string name="emoji_search_title">Hledat emodži</string>
-    <string name="search_field_placeholder">Hledat</string>
-    <string name="gesture_data_screen">Sbírání dat o gestech</string>
-    <string name="gesture_data_info">Co je to?</string>
-    <string name="gesture_data_privacy">Soukromí</string>
-    <string name="gesture_data_get_data">Sdílet soubor s daty o gestech</string>
-    <string name="gesture_data_delete_data">Vymazat data o gestech</string>
-    <string name="gesture_data_send_mail">Odeslat data e-mailem</string>
-    <string name="gesture_data_copy_mail">Kopírovat e-mailovou adresu</string>
-    <string name="gesture_data_mail_use">Upozorňujeme, že e-mailová adresa je určená pro odesílání dat, nemusíte obdržet rychlé nebo konzistentní odpovědi.</string>
-    <string name="gesture_data_please_type">Napište prosím slovo gestem:</string>
-    <string name="gesture_data_next_save">Zjištěno slovo %s. Klepněte, pokud jste si jisti, že gesto bylo správné</string>
-    <string name="gesture_data_next">Přeskočit slovo</string>
-    <string name="gesture_data_active_count">%1$s slov v této relaci, celkem %2$s slov (%3$s slov již odesláno nebo smazáno)</string>
-    <string name="gesture_data_review_screen_title">Zkontrolovat a sdílet data o gestech</string>
-    <string name="gesture_data_words_selected">%s slov</string>
-    <string name="gesture_data_date_range">Rozsah dat</string>
-    <string name="gesture_data_much_data">Máte spoustu neodeslaných dat. Odešlete je prosím a poté odstraňte stará data.</string>
-    <string name="gesture_data_how_to_use">Návod na použití</string>
-    <string name="gesture_data_active_start">Spustit aktivní sbírání</string>
-    <string name="gesture_data_active_stop">Zastavit aktivní sbírání</string>
-    <string name="gesture_data_ends_at">Fáze sbírání dat o gestech skončí %s. Před daným datem prosím odešlete vaše data.</string>
-    <string name="gesture_data_ended">Fáze sbírání dat o gestech skončila %s. Můžete sdílet vaše existující data, ale nemůžete přidávat nová.</string>
-    <string name="gesture_data_share_all">Sdílet všech %s slov</string>
-    <string name="gesture_data_share_new">Sdílet %s dříve neodeslaných slov</string>
-    <string name="gesture_data_delete_dialog">Máte data pro %1$s nových a %2$s již sdílených slov.</string>
-    <string name="gesture_data_delete_dialog_all">Smazat všech %s slov</string>
-    <string name="gesture_data_delete_dialog_confirm">Opravdu? Tato akce smaže %s slov. Ujistěte se, že je vaše sdílené datum odesláno!</string>
-    <string name="gesture_data_delete_dialog_submitted">Smazat %s odeslaných slov</string>
-    <string name="gesture_data_many_not_shared_words">Máte více než %s slov čekajících na odeslání</string>
-    <string name="gesture_data_description">Vítejte na obrazovce sbírání dat o gestech!&lt;br/&gt;&lt;br/&gt; Toto je část &lt;a href=https://nlnet.nl/project/GestureTyping&gt;projektu financovaného NLnet&lt;/a&gt; snažící se o vytvoření plně otevřené knihovny psaní pomocí gest schopné nahradit uzavřenou knihovnu společnosti Google.&lt;br/&gt;Výsledkem bude jednoduchá náhrada pro klávesnice založené na AOSP, ale použitelná také s jinými klávesnicemi, např. FlorisBoard&lt;br/&gt;&lt;br/&gt; Při vyvíjení knihovny je nesmírně nápomocné mít dostupná podrobná data o gestech v různých jazycích a od různých uživatelů.&lt;br/&gt; Sbíráním a odesláním dat o psaní gesty můžete přispět do otevřené sady dat o gestech, která bude použita pro vývoj knihovny. Sada dat bude zveřejněna pod licencí CC BY-SA 4.0 chvíli po dokončení fáze sběru dat %s. Jakmile nasbíráte data, můžete je odeslat pomocí ikony sdílení ve spodní části této obrazovky.</string>
-    <string name="gesture_data_description_modes">V současné době existuje pouze metoda aktivního sbírání, kdy vám je zobrazeno určité slovo a vy jej napíšete pomocí gest.\n Později bude přidán režim pasivního sbírání, kdy budete moci poskytovat vzorky z vašeho klasického psaní gesty v jiných aplikacích. Z důvodu citlivosti tohoto přístupu bude tato funkce opt-in, nastavitelná a bude obsahovat obrazovku kontroly dat, která se chystáte odeslat.</string>
-    <string name="gesture_data_description_privacy">Ochrana osobních údajů\n\n Údaje, které zadáváte, zahrnují cílové slovo, rozložení klávesnice a rozměry, gesta (časy a souřadnice), návrhy aktuální knihovny, hash použitých slovníků, verzi aplikace, režim shromažďování údajů, zda je knihovna pro psaní gesty výchozí knihovnou Google, a ID pro každé gesto.\n Odeslaná data budou stažena a smazána z e-mailové schránky Proton Mail, kde jsou uložena, jakmile to bude možné. Po skončení fáze sběru dat o gestech bude souhrnný datový soubor od všech uživatelů zveřejněn pod licencí Creative Commons BY-SA 4.0.\n\n V rámci snahy o ochranu vašeho soukromí nebudete výslovně uvedeni jako autoři. Vaše zásluhy budou uvedeny jako „Přispěvatelé projektu LeanType Gesture Data Project“. Nemělo by být možné spojit data, která na této obrazovce generujete, s vaší identitou. Může však být možné určit, která gesta byla provedena stejnou osobou. To lze provést například na základě vlastního rozložení klávesnice, rozměrů klávesnice, jazyka nebo individuálního stylu gestikulace.</string>
-    <string name="gesture_data_active_description">Klepněte na „Spustit aktivní sbírání“, volitelně přepněte slovník a začněte psát zobrazené slovo pomocí gest.&lt;br/&gt; Pokud vaše gesto odpovídá slovu, budou data uložena a bude zobrazeno další slovo. V opačném případě můžete pokus opakovat, přeskočit slovo nebo potvrdit, že jste jej zadali správně&lt;br/&gt; Můžete používat pouze vestavěné slovníky nebo slovníky dostupné v &lt;a href=%s&gt;repozitáři slovníků&lt;/a&gt;, žádná jiná slova nebudou použita.</string>
-    <string name="gesture_data_email_body">DŮLEŽITÉ:\n\n Dobrý den!\n Připomínáme, že tyto údaje budou veřejně sdíleny pod licencí CC BY-SA 4.0 a vy nebudete uvedeni jako autor, aby bylo chráněno vaše soukromí.\n\n Děkujeme, že s námi sdílíte práva k vašim údajům. Využijeme je k dobrému účelu!\n\n Upozorňujeme, že změna znění tohoto oznámení nemění to, co s vašimi údaji uděláme. Nejedná se o smlouvu, kterou lze měnit, pouze o přátelské upozornění!\n Pokud nám chcete spolu s daty poslat zprávu, napište ji pod tuto čáru.\n ---------------------------------------------</string>
-    <string name="gesture_data_promotion_message">Dobrý den!\n Jelikož jste nainstalovali knihovnu pro psaní gesty, možná vás bude zajímat projekt vývojářů LeanType zaměřený na vytvoření plně otevřené knihovny pro psaní gesty. Můžete pomoci tím, že přispějete daty o gestech. Více informací najdete na obrazovce pro shromažďování dat o gestech.</string>
-    <string name="gesture_data_reminder_message">Dobrý den!\n Dříve jste používali shromažďování gest, ale už delší dobu jsi nepřidali žádná data. Chcete znovu přispívat?</string>
-    <string name="ask_later">Zeptat se později</string>
-    <string name="gesture_data_take_me_there">Vezměte mě tam</string>
-    <string name="timestamp_description">Klávesu času můžete přidat pomocí vlastního rozložení s klávesou „čas“ nebo kódem klávesy -10043</string>
-    <string name="prefs_bottom_row_scale">Velikost spodní řady</string>
-    <string name="gesture_data_links">Informace o sběru dat o gestech:</string>
-    <string name="toolbar_swipe_down_to_hide">Skrýt klávesnici posunutím</string>
-    <string name="toolbar_swipe_down_to_hide_summary">Zavřít klávesnici posunutím prstu dolů na panelu nástrojů</string>
-    <string name="gesture_data_please_switch_keyboard">Přepněte prosím na %s</string>
-    <string name="gesture_data_share_limit">Pro zabránění překročení limitů velikosti bude exportováno pouze prvních %s slov</string>
-<string name="ime_name">LeanType</string>
     <string name="settings_screen_suggestions">Návrhy</string>
     <string name="settings_category_prediction">Předvídání &amp; učení</string>
     <string name="settings_category_smart_suggestions">Chytré návrhy &amp; nástroje</string>
     <string name="settings_category_configuration">Konfigurace</string>
     <string name="settings_category_visuals">Vizuál &amp; náhled</string>
-    <string name="settings_category_behavior">Chování</string>
     <string name="settings_category_gestures_advanced">Pokročilá gesta</string>
-    <string name="settings_category_touchpad">Touchpad</string>
     <string name="add_to_personal_dict_threshold">Práh učení</string>
     <string name="add_to_personal_dict_threshold_times_1">Přidat po 1 napsání</string>
     <string name="add_to_personal_dict_threshold_times_many">Přidat po %d napsáních</string>
     <string name="edit_blocked_words">Blokovaná slova</string>
-    <string name="blocked_words_summary">Spravovat slova blokovaná z návrhů</string>
     <string name="add_blocked_word">Zablokovat slovo</string>
     <string name="blocked_word_already_present">Slovo je již zablokováno</string>
     <string name="clear_all_blocked_words_confirmation">Opravdu chcete odblokovat všechna slova?</string>
@@ -516,50 +434,30 @@
     <string name="physical_keyboard_shortcut_alt">Alt + číslo (Alt+1, Alt+2, Alt+3)</string>
     <string name="physical_keyboard_shortcut_ctrl">Ctrl + číslo (Ctrl+1, Ctrl+2, Ctrl+3)</string>
     <string name="physical_keyboard_shortcut_number">Číselná klávesa (1, 2, 3 během psaní)</string>
-    <string name="large_screen_layout_note">Nastavení na této obrazovce platí pro rozložení velké obrazovky</string>
     <string name="auto_correct_aggressiveness_title">Agresivita automatických oprav</string>
-    <string name="auto_correct_aggressiveness_1">Mírná</string>
-    <string name="auto_correct_aggressiveness_2">Vyvážená (výchozí)</string>
-    <string name="auto_correct_aggressiveness_3">Agresivní</string>
-    <string name="auto_correct_aggressiveness_4">Velmi agresivní</string>
     <string name="auto_correct_aggressiveness_desc_1">Mírná\nAutomaticky opravuje pouze slova s velmi blízkým pravopisem ve standardních vstupních polích.</string>
     <string name="auto_correct_aggressiveness_desc_2">Vyvážená (výchozí)\nStandardní spolehlivost oprav v podporovaných vstupních polích.</string>
     <string name="auto_correct_aggressiveness_desc_3">Agresivní\nRozšiřuje automatické opravy na více aplikací a nepodporovaná textová pole.</string>
     <string name="auto_correct_aggressiveness_desc_4">Velmi agresivní\nBezpodmínečná oprava pro jakoukoli blízkou shodu ve všech polích.</string>
-    <string name="fine_tune_autocorrect_summary">Konfigurovat spouštěče, další situace a rozbalování zkratek</string>
-    <string name="fine_tune_prediction_summary">Ručně upravit prioritu osobních slov, kontextové shody a začátky vět</string>
     <string name="prioritize_personal_suggestions">Upřednostňovat osobní &amp; naučená slova</string>
     <string name="prioritize_personal_suggestions_summary">Dát vyšší prioritu skóre osobnímu slovníku a naučeným slovům během předvídání dalšího slova</string>
     <string name="suggestion_balance_title">Vyvážení návrhů</string>
     <string name="suggestion_balance_summary">Upravit rovnováhu mezi přesností slovníku a osobní historií psaní</string>
-    <string name="suggestion_balance_1">Zaměřeno na slovník</string>
-    <string name="suggestion_balance_2">Konzervativní</string>
-    <string name="suggestion_balance_3">Vyvážené (výchozí)</string>
-    <string name="suggestion_balance_4">Personalizované</string>
-    <string name="suggestion_balance_5">Vysoce personalizované</string>
     <string name="suggestion_balance_desc_1">Zaměřeno na slovník\nUpřednostňuje standardní jazykové slovníky; minimalizuje neověřená naučená slova.</string>
     <string name="suggestion_balance_desc_2">Konzervativní\nMírná preference pro standardní slovníky s nízkým posílením osobních slov.</string>
     <string name="suggestion_balance_desc_3">Vyvážené (výchozí)\nStandardní rovnováha mezi slovní zásobou slovníku a osobními návyky psaní.</string>
     <string name="suggestion_balance_desc_4">Personalizované\nUpřednostňuje slova a fráze, které často píšete.</string>
     <string name="suggestion_balance_desc_5">Vysoce personalizované\nSilně upřednostňuje naučenou historii a osobní slova před standardní slovní zásobou.</string>
-    <string name="next_word_boost_level">Úroveň posílení naučených slov</string>
-    <string name="next_word_boost_level_summary">Nastavit sílu posílení priority skóre pro naučené položky a položky osobního slovníku</string>
     <string name="next_word_strict_ngram">Vyžadovat kontextovou shodu pro naučená slova</string>
     <string name="next_word_strict_ngram_summary">Navrhovat naučená slova pouze tehdy, když kontext předchozího slova odpovídá</string>
     <string name="immediate_auto_space">Okamžitá automatická mezera</string>
     <string name="immediate_auto_space_summary">Při výběru návrhu okamžitě vložit mezeru, aby se předešlo zpoždění při dalším psaném písmenu</string>
-    <string name="pref_foldable_mode_title">Profil skládací obrazovky</string>
-    <string name="pref_foldable_mode_summary">Povolit automatickou detekci profilu obrazovky a škálování rozdělené klávesnice pro skládací zařízení</string>
     <string name="suggest_screenshots">Navrhovat nedávné snímky obrazovky</string>
     <string name="suggest_screenshots_summary">Zobrazit nedávno pořízené snímky obrazovky jako návrh</string>
-    <string name="auto_read_otp">Automaticky číst OTP z SMS</string>
-    <string name="auto_read_otp_summary">Zobrazit kód z příchozí SMS jako návrh, který můžete klepnutím vložit</string>
-    <string name="spoken_otp_suggestion">Zavřít návrh OTP</string>
     <string name="compress_screenshots">Komprimovat návrhy snímků obrazovky</string>
     <string name="compress_screenshots_summary">Snížit kvalitu a velikost návrhů snímků obrazovky pro úsporu místa</string>
     <string name="clipboard_fold_pinned">Ve výchozím nastavení sbalit připnuté položky</string>
     <string name="clear_clipboard_icon">Ikona vymazání schránky</string>
-    <string name="clear_clipboard_icon_summary">Vybrat styl ikony pro tlačítko vymazání schránky</string>
     <string name="clear_clipboard_icon_bin">Koš</string>
     <string name="clear_clipboard_icon_sweep">Smést / Vymazat vše</string>
     <string name="clear_clipboard_icon_sweep_slanted">Šikmé čáry</string>
@@ -570,57 +468,31 @@
     <string name="clipboard_empty_text">Nebyly nalezeny žádné položky</string>
     <string name="clipboard_item_deleted">Položka smazána</string>
     <string name="clipboard_no_search_results">Nebyly nalezeny žádné výsledky</string>
-    <string name="clipboard_clear_all_confirmation">Opravdu chcete vymazat celou historii?</string>
     <string name="clear_all">Vymazat vše</string>
-    <string name="gesture_method">Metoda psaní gesty</string>
-    <string name="gesture_method_summary">Vybrat algoritmus pro psaní tahem</string>
-    <string name="gesture_method_native">Nativní knihovna (vyžaduje swypelib)</string>
-    <string name="gesture_method_fallback">Záložní engine (čistá Java)</string>
-    <string name="load_gesture_library_button_download">Stáhnout knihovnu</string>
     <string name="load_gesture_library_downloading">Stahování knihovny gest…</string>
     <string name="load_gesture_library_download_success">Stahování dokončeno! Restartování…</string>
     <string name="load_gesture_library_download_failed">Stahování selhalo: %s</string>
     <string name="load_handwriting_plugin">Načíst plugin ručního psaní</string>
-    <string name="load_handwriting_plugin_summary">Poskytnout APK plugin pro povolení ručního psaní</string>
-    <string name="load_handwriting_plugin_message">Poskytněte APK plugin ručního psaní.\n\nVarování: načítání externího kódu může být bezpečnostní riziko. Používejte pouze plugin ze zdroje, kterému důvěřujete.</string>
-    <string name="load_handwriting_plugin_button_load">Načíst APK pluginu</string>
-    <string name="load_handwriting_plugin_button_delete">Smazat plugin</string>
-    <string name="load_handwriting_plugin_success">Plugin ručního psaní úspěšně importován</string>
     <string name="load_handwriting_plugin_failed">Nepodařilo se načíst APK plugin ručního psaní</string>
     <string name="load_translation_plugin">Načíst plugin překladu</string>
-    <string name="load_translation_plugin_summary">Poskytnout APK plugin pro povolení překladového enginu</string>
-    <string name="load_translation_plugin_button_delete">Smazat plugin</string>
-    <string name="load_translation_plugin_success">Plugin překladu úspěšně importován</string>
     <string name="load_translation_plugin_failed">Nepodařilo se načíst APK plugin překladu</string>
     <string name="load_offline_ai_plugin">Offline AI Plugin</string>
     <string name="load_offline_ai_plugin_summary">Poskytnout APK plugin pro povolení GGUF modelů na zařízení</string>
-    <string name="load_offline_ai_plugin_button_delete">Smazat plugin</string>
-    <string name="load_offline_ai_plugin_success">Offline AI plugin úspěšně importován</string>
     <string name="load_offline_ai_plugin_failed">Nepodařilo se načíst APK Offline AI pluginu</string>
     <string name="ocr">Rozpoznávání textu (OCR)</string>
     <string name="ocr_title">Rozpoznávání textu (OCR)</string>
     <string name="ocr_settings_title">Nastavení rozpoznávání textu</string>
-    <string name="ocr_settings_summary">Extrahovat text z kamery a snímků obrazovky offline</string>
     <string name="load_ocr_plugin">Načíst OCR plugin</string>
-    <string name="load_ocr_plugin_summary">Poskytnout APK plugin pro povolení rozpoznávání textu na zařízení</string>
-    <string name="load_ocr_plugin_button_delete">Smazat plugin</string>
     <string name="load_ocr_plugin_success">OCR plugin úspěšně importován</string>
     <string name="load_ocr_plugin_failed">Nepodařilo se načíst APK OCR pluginu</string>
     <string name="ocr_plugin_required_title">Vyžadován OCR plugin</string>
     <string name="ocr_plugin_required_summary">Nainstalujte APK plugin Rozpoznávání textu pro povolení OCR kamery a snímků obrazovky.</string>
     <string name="ocr_plugin_open_settings">Otevřít nastavení OCR</string>
-    <string name="ocr_result_title">Extrahovaný text</string>
-    <string name="ocr_insert_button">Vložit text</string>
-    <string name="ocr_retake_button">Znovu pořídit</string>
-    <string name="ocr_screenshot_button_desc">Extrahovat text z posledního snímku obrazovky</string>
     <string name="ocr_flash_button_desc">Přepnout blesk kamery</string>
     <string name="ocr_shutter_button_desc">Zachytit text z kamery</string>
     <string name="ocr_camera_permission_required">Pro hledáček OCR je vyžadováno oprávnění ke kameře</string>
-    <string name="ocr_camera_start_error">Nelze spustit hledáček kamery</string>
-    <string name="ocr_no_screenshot_found">Nebyl nalezen žádný nedávný snímek obrazovky</string>
     <string name="ocr_screenshot_load_failed">Nepodařilo se načíst obrázek snímku obrazovky</string>
     <string name="ocr_no_text_detected">Nebyl detekován žádný text</string>
-    <string name="ocr_processing_text">Rozpoznávání textu…</string>
     <string name="ocr_keep_line_breaks">Zachovat zalomení řádků</string>
     <string name="ocr_keep_line_breaks_summary">Zachovat zalomení řádků v rozpoznaných textových blocích</string>
     <string name="ocr_suggest_screenshot_text">Navrhovat extrakci textu ze snímků obrazovky</string>
@@ -691,41 +563,25 @@
     <string name="languages_title">Jazyky</string>
     <string name="compact_number_row_in_symbols">Kompaktní číselná řada symbolů</string>
     <string name="compact_number_row_in_symbols_summary">Nahradit první řadu symbolů místo přidání samostatné řady</string>
-    <string name="popup_keys_language">@string/subtype_locale</string>
-    <string name="paste">@android:string/paste</string>
-    <string name="copy">@android:string/copy</string>
-    <string name="cut">@android:string/cut</string>
     <string name="clipboard_search">Vyhledávání ve schránce</string>
     <string name="download">Stáhnout</string>
     <string name="downloading">Stahování…</string>
     <string name="download_failed">Stahování selhalo</string>
     <string name="installed">Nainstalováno</string>
     <string name="voice_input_title">Hlasový vstup</string>
-    <string name="offline_voice_title">Offline hlasový vstup</string>
-    <string name="pref_offline_voice_summary">Diktovat text offline pomocí místních modelů řeči</string>
     <string name="pref_voice_language_title">Jazyk rozpoznávání řeči</string>
     <string name="voice_lang_follow_keyboard">Sledovat jazyk klávesnice</string>
     <string name="voice_lang_auto_detect">Automaticky detekovat mluvený jazyk</string>
-    <string name="voice_commands_title">Hlasové příkazy</string>
-    <string name="voice_commands_summary">Provádět akce úprav hlasem (např. \"nový řádek\", \"smazat slovo\", \"vymazat vše\", \"odeslat\")</string>
-    <string name="voice_smart_punctuation_title">Chytrá mluvená interpunkce</string>
-    <string name="voice_smart_punctuation_summary">Převádět mluvená slova (\"čárka\", \"otazník\", \"tečka\") na interpunkční symboly</string>
     <string name="voice_command_executed">Hlasový příkaz proveden</string>
     <string name="voice_status_connecting">Připojování k řečovému enginu…</string>
     <string name="voice_status_listening">Poslouchám… mluvte nyní</string>
     <string name="voice_status_processing">Zpracovávání…</string>
     <string name="voice_action_done">Hotovo</string>
-    <string name="voice_action_cancel">Zrušit</string>
-    <string name="online_voice_title">Online převod řeči na text</string>
-    <string name="pref_online_voice_summary">Diktovat text online pomocí nakonfigurovaného AI poskytovatele a modelu řeči</string>
     <string name="voice_provider_title">Poskytovatel hlasového vstupu</string>
     <string name="voice_provider_summary">Vybrat, jak je zpracováván hlasový přepis</string>
     <string name="voice_provider_offline">Offline hlasový vstup (Plugin)</string>
-    <string name="voice_provider_offline_summary">Soukromý převod řeči na text Whisper na zařízení</string>
     <string name="voice_provider_online">Online AI hlasový vstup</string>
-    <string name="voice_provider_online_summary">Vysoce přesný cloudový AI převod řeči na text</string>
     <string name="voice_provider_third_party">Systém / hlasový vstup třetí strany</string>
-    <string name="voice_provider_third_party_summary">Použít výchozí systémovou nebo nainstalovanou aplikaci pro hlasové psaní</string>
     <string name="voice_provider_none">Zakázáno</string>
     <string name="voice_provider_none_summary">Vypnout hlasový vstup a skrýt klávesu mikrofonu</string>
     <string name="voice_third_party_app_title">Aplikace hlasového psaní</string>
@@ -734,32 +590,17 @@
     <string name="voice_open_system_settings_summary">Povolit nebo nakonfigurovat nainstalované aplikace hlasového psaní v nastavení Android</string>
     <string name="voice_app_not_enabled">Aplikace hlasového psaní je nainstalována, ale není povolena. Povolte ji v nastavení Android → Klávesnice na obrazovce.</string>
     <string name="voice_no_app_found">Nebyla nalezena žádná aplikace hlasového psaní. Nainstalujte aplikaci jako FUTO Voice Input nebo povolte Offline hlas v nastavení LeanType.</string>
-    <string name="numpad">@string/layout_numpad</string>
-    <string name="select_all">@android:string/selectAll</string>
     <string name="floating">Plovoucí</string>
     <string name="proofread">Korektura</string>
-    <string name="proofread_loading">Probíhá korektura…</string>
-    <string name="proofread_success">Text zkontrolován</string>
-    <string name="proofread_error">Korektura selhala: %s</string>
-    <string name="proofread_no_text">Žádný text ke korektuře</string>
     <string name="api_error_rate_limit">Dosažen limit požadavků. Počkejte chvíli a zkuste to znovu.</string>
     <string name="api_error_service_unavailable">Služba je dočasně nedostupná. Zkuste to prosím později.</string>
-    <string name="proofread_no_api_key">Gemini API klíč není nastaven. Přejděte do Nastavení → Integrace AI.</string>
     <string name="gemini_api_key_title">Gemini API klíč</string>
     <string name="gemini_api_key_summary">Zadejte svůj Google Gemini API klíč pro korekturu</string>
     <string name="gemini_api_key_hint">Zadejte API klíč</string>
     <string name="get_api_key">Získat API klíč</string>
     <string name="gemini_model_title">Gemini model</string>
     <string name="gemini_model_summary">Vyberte AI model pro korekturu</string>
-    <string name="gemini_test_api_key">Otestovat API klíč</string>
     <string name="gemini_api_key_valid">API klíč je platný!</string>
-    <string name="gemini_api_key_invalid">Test API klíče selhal: %s</string>
-    <string name="gemini_testing_api_key">Testování API klíče…</string>
-    <string name="disable_network_title">Zakázat veškerý síťový přístup</string>
-    <string name="disable_network_summary">Interní zámek: Blokuje všechny síťové požadavky z této aplikace. Pro úplné odebrání oprávnění použijte systémové nastavení Informace o aplikaci.</string>
-    <string name="open_app_info">Otevřít systémové informace o aplikaci</string>
-    <string name="open_app_info_summary">Spravovat oprávnění a využití baterie v nastavení Android</string>
-    <string name="gemini_network_disabled">Síťový přístup je zakázán v nastavení LeanType</string>
     <string name="ai_provider_title">AI poskytovatel</string>
     <string name="ai_provider_summary">Vybrat AI službu pro korekturu</string>
     <string name="ai_provider_gemini">Google Gemini</string>
@@ -792,20 +633,12 @@
     <string name="ai_allow_insecure_connections_summary">Povolit HTTP připojení a ignorovat chyby certifikátů SSL. Varování: vystavuje vstup odposlechu v místní síti.</string>
     <string name="backup_category_layouts">Rozložení</string>
     <string name="backup_category_theme">Motivy &amp; vlastní pozadí</string>
-    <string name="backup_category_dictionary">Slovníky &amp; historie psaní</string>
     <string name="backup_category_clipboard">Historie schránky</string>
     <string name="backup_category_general">Obecná nastavení</string>
     <string name="backup_select_items">Vyberte položky k zahrnutí:</string>
-    <string name="config_gemini_models_endpoint">https://generativelanguage.googleapis.com/v1beta/models?key=%1$s</string>
-    <string name="config_groq_models_endpoint">https://api.groq.com/openai/v1/models</string>
-    <string name="config_default_hf_endpoint">https://api.openai.com/v1/chat/completions</string>
-    <string name="config_groq_chat_endpoint">https://api.groq.com/openai/v1/chat/completions</string>
-    <string name="config_groq_audio_transcriptions_endpoint">https://api.groq.com/openai/v1/audio/transcriptions</string>
     <string name="offline_keep_model_loaded_title">Ponechat model načtený</string>
     <string name="offline_keep_model_loaded_summary">Ponechat offline AI model v paměti, aby se předešlo zpoždění při opětovném načítání (využívá více RAM)</string>
     <string name="translate">Přeložit</string>
-    <string name="translate_loading">Překládání…</string>
-    <string name="translate_success">Text přeložen</string>
     <string name="translate_error">Překlad selhal: %s</string>
     <string name="translate_no_text">Žádný text k překladu</string>
     <string name="translate_target_language_title">Cílový jazyk překladu</string>
@@ -838,19 +671,10 @@
     <string name="toolbar_keys_alignment_left">Vlevo</string>
     <string name="toolbar_keys_alignment_center">Na střed</string>
     <string name="toolbar_keys_alignment_right">Vpravo</string>
-    <string name="clipboard_keys_alignment">Zarovnání kláves panelu nástrojů</string>
-    <string name="clipboard_keys_alignment_left">Vlevo</string>
-    <string name="clipboard_keys_alignment_center">Na střed</string>
-    <string name="clipboard_keys_alignment_right">Vpravo</string>
     <string name="toolbar_long_press_hint">Zobrazit nápovědy pro dlouhé stisknutí</string>
     <string name="toolbar_long_press_hint_summary">Zobrazit popisky na klávesách panelu nástrojů, které mají akci dlouhého stisknutí</string>
     <string name="prefs_popup_keys_vertical_offset">Pozice vyskakovacího okna při dlouhém stisknutí</string>
     <string name="prefs_narrow_key_gaps_level">Úroveň zúžení</string>
-    <string name="narrowness_level_low">Nejmenší</string>
-    <string name="narrowness_level_medium_low">Malé</string>
-    <string name="narrowness_level_medium">Střední</string>
-    <string name="narrowness_level_medium_high">Velké</string>
-    <string name="narrowness_level_high">Největší</string>
     <string name="prefs_use_system_emoji">Použít systémové písmo emoji</string>
     <string name="prefs_use_system_emoji_summary">Použít systémové písmo emoji v nastavení a vyhledávání (restartuje aplikaci)</string>
     <string name="edit">Upravit</string>
@@ -865,7 +689,6 @@
     <string name="prefs_keypress_sound_style_system">Systémový výchozí</string>
     <string name="prefs_keypress_sound_style_dialog_title">Styl zvuku stisknutí klávesy</string>
     <string name="sound_packs_title">Zvuk stisknutí klávesy</string>
-    <string name="sound_pack_import_button">Importovat zvukový balíček</string>
     <string name="prefs_sound_acoustics_category">Akustika &amp; přehrávání</string>
     <string name="prefs_sound_pitch_scale">Posun výšky tónu</string>
     <string name="prefs_sound_random_pitch">Náhodná variace výšky tónu</string>
@@ -897,9 +720,7 @@
     <string name="theme_name_leanbitlab_light">LeanBitLab Light</string>
     <string name="theme_name_leanbitlab_dark">LeanBitLab Dark</string>
     <string name="sponsor_dialog_title">Sponzorovat tento projekt</string>
-    <string name="sponsor_dialog_message">Tento projekt je zcela řízen komunitou a spoléhá na dary, aby udržel vývoj při životě. Pokud vám tato klávesnice přijde užitečná, zvažte prosím sponzorování!</string>
     <string name="sponsor_dialog_never_show_again">Už nikdy nezobrazovat</string>
-    <string name="sponsor_dialog_sponsor">Sponzorovat</string>
     <string name="sponsor_dialog_not_now">Teď ne</string>
     <string name="about_features_link">Přejít na FEATURES.md</string>
     <string name="about_features_link_description">Seznam hlavních funkcí a manuál ke klávesnici</string>
@@ -907,18 +728,15 @@
     <string name="updates_check_title">Zkontrolovat aktualizace</string>
     <string name="updates_checking">Kontrola aktualizací…</string>
     <string name="updates_up_to_date">Používáte nejnovější verzi</string>
-    <string name="updates_available">Je k dispozici nová verze: %s</string>
     <string name="updates_auto_check_title">Automatická kontrola aktualizací</string>
     <string name="updates_auto_check_summary">Pravidelně kontrolovat nová vydání na pozadí</string>
     <string name="updates_frequency_title">Frekvence kontroly</string>
-    <string name="updates_changelog_title">Seznam změn</string>
     <string name="updates_support_title">Podpořit vývoj</string>
-    <string name="updates_support_summary">LeanType je 100% zdarma, open-source a nezávislý. Vaše podpora nám přímo pomáhá pokračovat v aktivním vývoji!</string>
+    <string name="updates_support_summary" formatted="false">LeanType je 100% zdarma, open-source a nezávislý. Vaše podpora nám přímo pomáhá pokračovat v aktivním vývoji!</string>
     <string name="updates_github_sponsor_title">GitHub Sponsors</string>
     <string name="updates_github_sponsor_desc">Sponzorujte měsíčně nebo jednorázově přes GitHub Sponsors</string>
     <string name="updates_opencollective_title">Přispět na Open Collective</string>
     <string name="updates_opencollective_desc">Podpořte náš open-source vývoj přes Open Collective</string>
-    <string name="updates_offline_notice">Offline sestavení nemají oprávnění k internetu pro automatickou kontrolu aktualizací.</string>
     <string name="updates_community_title">Komunita &amp; sociální sítě</string>
     <string name="updates_community_summary">Připojte se k našim oficiálním kanálům pro aktualizace, zpětnou vazbu a diskuse</string>
     <string name="social_website">Webová stránka</string>
@@ -927,16 +745,10 @@
     <string name="social_x">X</string>
     <string name="social_youtube">YouTube</string>
     <string name="libraries_hub_title">Knihovny</string>
-    <string name="libraries_hub_summary">Spravovat knihovnu psaní gesty, slovníky a knihovny emoji.</string>
-    <string name="libraries_hub_gesture_title">Knihovna psaní gesty</string>
-    <string name="libraries_hub_dictionary_title">Hlavní slovníky</string>
     <string name="libraries_hub_emoji_title">Knihovny emoji</string>
     <string name="libraries_hub_handwriting_title">Plugin pro ruční psaní</string>
     <string name="pref_handwriting_language_title">Jazyk ručního psaní</string>
-    <string name="pref_handwriting_language_summary">Vyberte vyhrazený jazyk pro rozpoznávání ručního psaní</string>
     <string name="handwriting_lang_follow_keyboard">Sledovat jazyk klávesnice</string>
-    <string name="libraries_hub_dict_guide_title">Průvodce načítáním slovníků</string>
-    <string name="libraries_hub_dict_guide_text">Přidání nového slovníku:\n1. Získejte soubor .dict pro váš jazyk.\n2. Klepněte na \"Spravovat slovníky\".\n3. Použijte tlačítko plus (+) pro import souboru.</string>
     <string name="libraries_status_active">Aktivní</string>
     <string name="libraries_status_not_installed">Nenainstalováno</string>
     <string name="log_options_title">Možnosti protokolování</string>
@@ -953,7 +765,6 @@
     <string name="settings_screen_ai_integration">Integrace AI</string>
     <string name="custom_ai_keys_title">Vlastní AI klávesy</string>
     <string name="custom_ai_keys_summary">Přizpůsobte číslované klávesy panelu nástrojů pomocí vlastních promptů</string>
-    <string name="label_language_switch_key">@string/show_language_switch_key</string>
     <string name="space_swipe_touchpad_mode_entry">Režim touchpadu</string>
     <string name="touchpad_sensitivity">Citlivost touchpadu</string>
     <string name="force_auto_caps_title">Vynutit automatickou kapitalizaci</string>
@@ -965,8 +776,6 @@
     <string name="auto_show_toolbar_select_summary">Zobrazit panel nástrojů při výběru textu</string>
     <string name="auto_show_toolbar_no_suggestions">Automaticky zobrazit panel nástrojů, když nejsou žádné návrhy</string>
     <string name="auto_show_toolbar_no_suggestions_summary">Zobrazit panel nástrojů, když nejsou k dispozici žádné návrhy slov</string>
-    <string name="toolbar_swipe_down_dismiss">Přejetím dolů zavřít</string>
-    <string name="toolbar_swipe_down_dismiss_summary">Přejetím dolů na panelu nástrojů skrýt klávesnici</string>
     <string name="auto_hide_pinned_keys">Automaticky skrýt připnuté klávesy</string>
     <string name="auto_hide_pinned_keys_summary">Skrýt připnuté klávesy, když je panel nástrojů rozbalen</string>
     <string name="remember_toolbar_state">Zapamatovat stav panelu nástrojů</string>
@@ -975,17 +784,12 @@
     <string name="offline_model_title">Offline model</string>
     <string name="offline_model_summary">Spravovat lokální LLM</string>
     <string name="offline_max_tokens_title">Offline AI Max Tokens</string>
-    <string name="offline_max_tokens_summary">Maximální délka generované opravy</string>
     <string name="offline_max_tokens_custom_option">Vlastní…</string>
     <string name="offline_max_tokens_custom_desc">Vlastní (%1$d tokenů)</string>
     <string name="offline_temp_title">Teplota</string>
-    <string name="offline_temp_summary">Ovládá náhodnost: nižší je více zaměřená a deterministická</string>
     <string name="offline_top_p_title">Top-P (Nucleus Sampling)</string>
-    <string name="offline_top_p_summary">Ovládá rozmanitost slovní zásoby: nižší hodnota ořezává méně pravděpodobné možnosti</string>
     <string name="offline_top_k_title">Top-K</string>
-    <string name="offline_top_k_summary">Omezuje výběr na K nejpravděpodobnějších tokenů</string>
     <string name="offline_min_p_title">Min-P</string>
-    <string name="offline_min_p_summary">Minimální práh pravděpodobnosti vzhledem k nejpravděpodobnějšímu tokenu</string>
     <string name="offline_show_thinking_title">Zobrazit myšlení</string>
     <string name="offline_show_thinking_summary">Zobrazit proces uvažování a interní tokeny myšlení, pokud je model generuje</string>
     <string name="cloud_ai_max_tokens_title">Cloud AI Max Tokens</string>
@@ -994,7 +798,6 @@
     <string name="cloud_ai_max_tokens_custom_desc">Vlastní (%1$d tokenů)</string>
     <string name="image_pasting_not_supported">Tato aplikace nepodporuje vkládání obrázků</string>
     <string name="clear_emoji_history_title">Vymazat historii emoji</string>
-    <string name="clear_emoji_history_message">Opravdu chcete vymazat své nedávno použité emoji?</string>
     <string name="floating_keyboard_drag_handle">Přetažením přesunout klávesnici</string>
     <string name="floating_keyboard_resize_handle">Přetažením změnit velikost klávesnice</string>
     <string name="floating_keyboard_dock_handle">Ukotvit klávesnici</string>
@@ -1018,19 +821,14 @@
     <string name="text_expander_custom_shortcuts_title">Vlastní zkratky</string>
     <string name="text_expander_add_shortcut">Přidat zkratku</string>
     <string name="text_expander_edit_shortcut">Upravit zkratku</string>
-    <string name="text_expander_quick_guide">💡 Rychlý průvodce funkcemi</string>
-    <string name="text_expander_template_placeholders_title">Podporované zástupné symboly šablon:</string>
     <string name="text_expander_prefix_title">Předpona (volitelné)</string>
     <string name="text_expander_shortcut_title">Zkratka (např. \'brb\')</string>
     <string name="text_expander_regex_pattern_title">Regex vzor</string>
     <string name="text_expander_regex_title">Regulární výraz</string>
     <string name="text_expander_regex_invalid">⚠️ Neplatný vzor regulárního výrazu</string>
     <string name="text_expander_template_title">Rozbalení šablony</string>
-    <string name="text_expander_template_hint">Hned jsem zpět! nebo Můj e-mail je %clipboard%</string>
+    <string name="text_expander_template_hint" formatted="false">Hned jsem zpět! nebo Můj e-mail je %clipboard%</string>
     <string name="text_expander_quick_placeholders_title">Rychlé zástupné symboly (klepnutím vložíte na pozici kurzoru):</string>
-    <string name="text_expander_save">Uložit</string>
-    <string name="text_expander_add">Přidat</string>
-    <string name="text_expander_delete">Smazat</string>
     <string name="custom_ai_keys_what_are_keywords">Co jsou klíčová slova?</string>
     <string name="custom_ai_keys_keywords_description">Klíčová slova (jako #proofread nebo #summarize) fungují jako rychlé pokyny pro AI. Vyberte je při konfiguraci klávesy pro definování jejího chování. Musíte také přidat vlastní prompt pro vytvoření klávesy.</string>
     <string name="custom_ai_keys_show_tags_title">Zobrazit štítky na klávesnici</string>
@@ -1041,13 +839,10 @@
     <string name="custom_ai_keys_prompt_label">Vlastní prompt pro klávesu %1$d</string>
     <string name="custom_ai_keys_tag_label">Štítek / Popisek (např. \'Francouzština\', \'Gramatika\', \'Přepsat\')</string>
     <string name="custom_ai_keys_selected_functions">Vybrané funkce klíčových slov:</string>
-    <string name="settings_category_app_profiles">Profily aplikací</string>
     <string name="settings_category_window_modes">Režimy okna &amp; plovoucí</string>
     <string name="settings_category_key_appearance">Vzhled kláves &amp; nápovědy</string>
     <string name="app_quirks_title">Profily aplikací</string>
     <string name="app_quirks_summary">Chování klávesnice pro jednotlivé aplikace, webová kompatibilita a auto-inkognito</string>
-    <string name="app_quirks_search_hint">Hledat aplikace podle názvu nebo balíčku</string>
-    <string name="app_quirks_empty">Nebyly nalezeny žádné aplikace</string>
     <string name="app_quirks_force_web_editor">Kompatibilita s webovým editorem</string>
     <string name="app_quirks_force_web_editor_summary">Vynutit webově bezpečný backspace, dávkovou synchronizaci a obcházení mezipaměti pro textová pole</string>
     <string name="app_quirks_force_incognito">Automatické inkognito</string>
@@ -1124,21 +919,6 @@
     <string name="toolbar_swipe_more_suggestions_entry">Více návrhů</string>
     <string name="vertical_swipe_threshold">Práh vertikálního přejetí</string>
     <string name="vertical_swipe_threshold_summary">Vzdálenost potřebná ke spuštění vertikálních gest přejetí na mezerníku a panelu nástrojů</string>
-    <string name="emoticon_group_classic">Klasické</string>
-    <string name="emoticon_group_smiling">Úsměv</string>
-    <string name="emoticon_group_love">Láska</string>
-    <string name="emoticon_group_hugging">Objetí</string>
-    <string name="emoticon_group_cheering">Fandění</string>
-    <string name="emoticon_group_flexing">Svaly</string>
-    <string name="emoticon_group_animals">Zvířata</string>
-    <string name="emoticon_group_surprise">Překvapení</string>
-    <string name="emoticon_group_worried">Obavy</string>
-    <string name="emoticon_group_crying">Pláč</string>
-    <string name="emoticon_group_look_of_disapproval">Nesouhlasný pohled</string>
-    <string name="emoticon_group_pointing">Ukazování</string>
-    <string name="emoticon_group_dancing">Tanec</string>
-    <string name="emoticon_group_shruggie">Pokrčení rameny</string>
-    <string name="emoticon_group_table_flip">Převrácení stolu</string>
 
     <string name="caps_control_on">Zapnuto</string>
     <string name="caps_control_off">Vypnuto</string>
@@ -1163,8 +943,6 @@
     <string name="setup_choose_languages_button">Vybrat jazyky</string>
     <string name="setup_step4_title_libraries">Knihovny</string>
     <string name="setup_step4_instruction_libraries">Stáhněte si knihovny emotikonů a gest pro vylepšení psaní a návrhů.</string>
-    <string name="setup_enable_gesture_typing">Povolit psaní gesty</string>
-    <string name="setup_gesture_typing_summary">Posouváním po klávesách pište slova</string>
     <string name="setup_step5_title_offline_ai">Integrace offline AI</string>
     <string name="setup_step5_instruction_offline_ai">Nakonfigurujte GGUF AI modely v zařízení pro místní korektury a překlad bez internetu.</string>
     <string name="setup_step5_title_cloud_ai">Integrace AI</string>
@@ -1180,10 +958,10 @@
     <string name="setup_step6_title_screenshots">Návrhy snímků obrazovky</string>
     <string name="setup_step6_instruction_screenshots">Navrhovat nedávno pořízené snímky obrazovky v pruhu návrhů. Poznámka: Toto oprávnění také umožňuje ukládání snímků do schránky.</string>
     <string name="setup_step7_title_height">Výška klávesnice</string>
-    <string name="setup_step7_instruction_height">Upravte výšku klávesnice. Doporučeno: 77% pro čtvercovější klávesy, 100% pro vyšší klávesy.</string>
+    <string name="setup_step7_instruction_height" formatted="false">Upravte výšku klávesnice. Doporučeno: 77% pro čtvercovější klávesy, 100% pro vyšší klávesy.</string>
     <string name="setup_step0_headline">Vítejte v lepším zážitku z psaní</string>
     <string name="setup_step0_subtitle">LeanType je od základů navržen pro soukromí, rychlost a hluboké přizpůsobení.</string>
-    <string name="setup_step0_feature1_title">100% Soukromá a bezpečná</string>
+    <string name="setup_step0_feature1_title" formatted="false">100% Soukromá a bezpečná</string>
     <string name="setup_step0_feature1_desc">Žádná telemetrie, sledování sítě ani ukládání do cloudu. Vaše psaní zůstává ve vašem zařízení.</string>
     <string name="setup_step0_feature2_title">Hluboce přizpůsobitelná</string>
     <string name="setup_step0_feature2_desc">Přizpůsobte rozvržení, motivy klávesnice, velikosti, gesta a vícejazyčné psaní podle svých preferencí.</string>
@@ -1191,32 +969,6 @@
     <string name="setup_step0_feature3_desc">Rychlé návrhy slov, správce schránky, hlasové zadávání a bohaté klávesové zkratky pro úpravy.</string>
     <string name="text_expander_no_shortcuts_title">Zatím nejsou nakonfigurovány žádné zkratky.</string>
     <string name="text_expander_no_shortcuts_desc">Klepnutím na plovoucí tlačítko \'Přidat zkratku\' v dolním rohu rychle vytvoříte svou první chytrou šablonu pro rozšiřování textu.</string>
-    <string name="text_expander_how_it_works_title">Jak to funguje:</string>
-    <string name="text_expander_step1_title">Zadejte předponu zkratky</string>
-    <string name="text_expander_step1_desc">Nakonfigurujte volitelnou předponu jako \'.\' nebo \';\' pro každou zkratku na obrazovce úprav, abyste zabránili nechtěnému rozšíření.</string>
-    <string name="text_expander_step2_title">Přidat vlastní zkratky</string>
-    <string name="text_expander_step2_desc">Definujte spouštěče (např. \'brb\') a jejich rozšířené šablony (např. \'Hned jsem zpět!\').</string>
-    <string name="text_expander_step3_title">Napište předponu + zkratku</string>
-    <string name="text_expander_step3_desc">Napište předponu následovanou klíčovým slovem zkratky (např. \'.brb\') a stisknutím mezerníku nebo interpunkce okamžitě rozbalte text.</string>
-    <string name="text_expander_tag_desc_date">Datum (RRRR-MM-DD)</string>
-    <string name="text_expander_tag_desc_time">Čas (24h, HH:MM)</string>
-    <string name="text_expander_tag_desc_time12">Čas (12h, hh:mm AM/PM)</string>
-    <string name="text_expander_tag_desc_year">Rok (RRRR)</string>
-    <string name="text_expander_tag_desc_week">Týden v roce (1-53)</string>
-    <string name="text_expander_tag_desc_battery">Úroveň baterie (např. 85%)</string>
-    <string name="text_expander_tag_desc_greeting">Pozdrav podle denní doby</string>
-    <string name="text_expander_tag_desc_tomorrow">Zítřejší datum (RRRR-MM-DD)</string>
-    <string name="text_expander_tag_desc_clipboard">Obsah schránky</string>
-    <string name="text_expander_tag_desc_clipboard_clean">Schránka (očištěno od citací)</string>
-    <string name="text_expander_tag_desc_clipboard_singleline">Schránka (jeden řádek)</string>
-    <string name="text_expander_tag_desc_clipboard_title">Schránka (Velká Písmena Slov)</string>
-    <string name="text_expander_tag_desc_clipboard_slug">Schránka (URL kebab-slug)</string>
-    <string name="text_expander_tag_desc_day">Název dne (např. Pondělí)</string>
-    <string name="text_expander_tag_desc_month">Měsíc (např. Červen)</string>
-    <string name="text_expander_tag_desc_language">Jazyk klávesnice (např. Čeština)</string>
-    <string name="text_expander_tag_desc_cursor">Pozice kurzoru po rozšíření</string>
-    <string name="text_expander_tag_desc_bullets">Odrážkový seznam (např. %bullets_5%)</string>
-    <string name="text_expander_tag_desc_list">Číslovaný seznam (např. %list_5%)</string>
     <string name="updates_new_update_title">K dispozici je nová aktualizace</string>
     <string name="updates_new_update_desc">Verze %s je připravena k instalaci</string>
     <string name="updates_view_release">Zobrazit vydání</string>
@@ -1228,7 +980,6 @@
     <string name="updates_frequency_daily">Denně</string>
     <string name="updates_frequency_weekly">Týdně</string>
     <string name="updates_frequency_monthly">Měsíčně</string>
-    <string name="updates_check_failed_http">Kontrola se nezdařila (HTTP %d)</string>
     <string name="updates_network_error">Chyba sítě při kontrole aktualizací</string>
     <string name="updates_update_available">Dostupná aktualizace: %s</string>
     <string name="sponsor_github_button">Sponzorovat na GitHub</string>
@@ -1238,12 +989,9 @@
     <string name="emoji_dict_load_failed">Načtení slovníku emotikonů ze souboru se nezdařilo</string>
     <string name="emoji_dict_download_failed">Stažení slovníku emotikonů se nezdařilo</string>
     <string name="word_learning_category">Učení slov</string>
-    <string name="dictionary_installed_on_device">Nainstalováno v zařízení</string>
     <string name="dictionary_available_in_repo">Dostupné v repozitáři slovníků</string>
-    <string name="dictionary_download_from_github">Stáhnout z GitHub</string>
     <string name="dictionary_no_active">Žádné aktivní slovníky</string>
     <string name="downloading_in_browser_import">Stahování v prohlížeči… po dokončení importujte slovník</string>
-    <string name="personal_dict_import_gboard">Importovat slovník Gboard</string>
     <string name="personal_dict_imported_count">Importováno %1$d slov</string>
     <string name="personal_dict_import_failed">Import se nezdařil: %1$s</string>
     <string name="libraries_active_engines_title">Aktivní moduly a funkce</string>
@@ -1311,7 +1059,6 @@ Varování: načítání externího kódu může představovat bezpečnostní ri
     <string name="translation_import_failed">Import překladového modelu se nezdařil</string>
     <string name="translation_model_browser_note">Stáhněte model v prohlížeči, poté importujte .zip</string>
     <string name="translation_model_app_note">Stáhněte v aplikaci nebo importujte .zip</string>
-    <string name="translation_import_zip_button">Importovat .zip</string>
     <string name="translation_model_builtin">Vestavěný</string>
     <string name="translation_model_downloaded_offline_ready">Staženo (Offline připraveno)</string>
     <string name="translation_model_removed">Model %s odebrán</string>
@@ -1320,7 +1067,6 @@ Varování: načítání externího kódu může představovat bezpečnostní ri
     <string name="translation_model_url_not_available">URL ke stažení není k dispozici</string>
     <string name="handwriting_models_title">Modely rukopisu</string>
     <string name="handwriting_import_model_title">Importovat model rukopisu</string>
-    <string name="handwriting_import_files_button">Importovat soubory</string>
     <string name="handwriting_browser_download_note">Stáhněte modely v prohlížeči, poté importujte</string>
     <string name="handwriting_app_download_note">Stáhněte v aplikaci nebo importujte soubory</string>
     <string name="handwriting_status_ready_full">Připraveno (Kompletní: Model + FST)</string>
@@ -1365,7 +1111,6 @@ Varování: načítání externího kódu může představovat bezpečnostní ri
     <string name="error_getting_suggestions">Chyba při získávání návrhů</string>
     <string name="ai_error_format">Chyba AI: %s</string>
     <string name="suggestion_word_removed">\"%1$s\" odebráno</string>
-    <string name="error_loading_keyboard_fallback">Chyba při načítání klávesnice, návrat k výchozím hodnotám</string>
     <string name="key_set">Klávesa nastavena</string>
     <string name="key_not_set">Nenastaveno</string>
     <string name="default_proofreading">Výchozí (Korektura)</string>
@@ -1395,9 +1140,6 @@ Varování: načítání externího kódu může představovat bezpečnostní ri
     <string name="label_all">Vše</string>
     <string name="label_word">Slovo</string>
     <string name="next_step">Další</string>
-    <string name="button_download">Stáhnout</string>
-    <string name="button_load_from_file">Načíst ze souboru</string>
-    <string name="button_delete">Smazat</string>
 <string name="handwriting_plugin_update_available_dialog">Je k dispozici aktualizace pluginu pro psaní rukou!
 Místní verze: %1$s
 Nejnovější verze: %2$s
@@ -1431,8 +1173,6 @@ Varování: načítání externího kódu může představovat bezpečnostní ri
 Varování: načítání externího kódu může představovat bezpečnostní riziko. Používejte pouze pluginy z důvěryhodných zdrojů.</string>
     <string name="ocr_plugin_button_update_version">Aktualizovat na %s</string>
     <string name="ocr_plugin_button_download_version">Stáhnout plugin (%s)</string>
-    <string name="ocr_plugin_button_download">Stáhnout plugin</string>
-    <string name="ocr_plugin_button_load_storage">Načíst APK z úložiště</string>
     <string name="ocr_plugin_removed_restarting">Plugin OCR byl odebrán. Restartování...</string>
     <string name="ocr_plugin_open_browser_toast">Otevírání vydání GitHubu v prohlížeči… stáhněte APK a použijte \'Načíst APK z úložiště\'</string>
     <string name="ocr_plugin_downloading">Stahování pluginu...</string>
@@ -1481,11 +1221,10 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="voice_model_installed_success">Model %s byl úspěšně nainstalován!</string>
     <string name="voice_plugin_import_failed">Import modelu do hlasového pluginu se nezdařil. Zkontrolujte, zda je hlasový plugin aktualizován.</string>
     <string name="voice_opening_browser_for">Otevírání prohlížeče pro %s</string>
-    <string name="voice_whisper_models_title">Modely Whisper</string>
-    <string name="voice_custom_model_title">Vlastní model GGML</string>
+    <string name="voice_custom_model_title">Vlastní model</string>
     <string name="voice_loaded_external_model">Načten externí model</string>
     <string name="voice_imported_and_ready">Importováno a připraveno</string>
-    <string name="voice_load_external_bin">Načíst externí soubor .bin</string>
+    <string name="voice_load_external_bin">Načíst externí soubor .bin / .tzf</string>
     <string name="voice_custom_model_removed">Vlastní model byl odebrán</string>
     <string name="voice_model_replace">Nahradit</string>
     <string name="voice_model_removed">Model %s byl odebrán</string>
@@ -1494,20 +1233,12 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="button_import">Importovat</string>
     <string name="sound_pack_browser_note">Stáhněte v prohlížeči a poté importujte .zip</string>
     <string name="sound_pack_app_note">Stáhněte v aplikaci nebo importujte .zip</string>
-    <string name="sound_pack_import_zip">Importovat .zip</string>
     <string name="search_sound_pack_placeholder">Hledat zvukový balíček…</string>
     <string name="sound_pack_default_system_desc">Výchozí systémový zvuk stisknutí klávesy</string>
     <string name="sound_pack_installed_title">Nainstalované zvukové balíčky</string>
     <string name="sound_pack_available_title">Dostupné zvukové balíčky</string>
     <string name="sound_pack_imported_success">Zvukový balíček byl úspěšně importován</string>
     <string name="sound_pack_import_failed">Import zvukového balíčku se nezdařil (musí obsahovat platné zvukové soubory nebo pack.json)</string>
-    <string name="sound_pack_delete_title">Smazat zvukový balíček</string>
-    <string name="sound_pack_delete_message">Smazat zvukový balíček „%s“?</string>
-    <string name="sound_pack_status_active">Aktivní</string>
-    <string name="sound_pack_size_mb_format">%.1f MB</string>
-    <string name="sound_pack_download_dialog_title">Zvukové balíčky</string>
-    <string name="sound_pack_download_dialog_desc">Stahujte balíčky zvuků kláves od komunity nebo importujte vlastní balíčky .zip.</string>
-    <string name="sound_pack_delete_button">Smazat</string>
 <string name="sound_pack_downloaded_activated">%s stažen a aktivován</string>
     <string name="sound_pack_download_failed">Stažení %s se nezdařilo</string>
     <string name="sound_pack_deleted_format">%s smazán</string>
@@ -1560,15 +1291,11 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="clipboard_action_deselect_all">Zrušte výběr všech</string>
     <string name="clipboard_action_pin">Kolík</string>
     <string name="clipboard_action_unpin">Odepnout</string>
-    <string name="clipboard_action_edit">Upravit</string>
-    <string name="clipboard_action_delete">Vymazat</string>
     <string name="clipboard_action_select">Vybrat</string>
-    <string name="clipboard_options_title">Možnosti klipu</string>
     <string name="clipboard_items_deleted">Počet smazaných položek: %1$d</string>
     <string name="shift_recapitalizes_word">Shift změní velká písmena napsaného slova</string>
     <string name="shift_recapitalizes_word_summary">Stisknutím Shift na konci slova se střídají malá písmena, velká a VELKÁ PÍSMENA (s caps lock)</string>
     <string name="action_back">Zadní</string>
-    <string name="action_clear_search">Vymazat vyhledávání</string>
     <string name="touchpad_close">Zavřete režim touchpadu</string>
     <string name="text_expander_greeting_morning">Dobré ráno</string>
     <string name="text_expander_greeting_afternoon">Dobré odpoledne</string>
@@ -1586,7 +1313,7 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="voice_plugin_connect">Připojit</string>
     <string name="voice_plugin_uninstall">Odinstalovat</string>
     <string name="voice_plugin_update_available_msg">Je k dispozici aktualizace pro hlasový plugin!\nInstalovaná verze:%1$s\nNejnovější verze:%2$s\n\nNavštivte stránku vydání GitHubu, kde si můžete stáhnout a aktualizovat.</string>
-    <string name="voice_plugin_active_msg">Zásuvný modul Voice je aktivní (verze%1$s).\n\nPlugin LeanType Voice zvládá na zařízení vysoce výkonné odvozování převodu řeči na text Whisperem.</string>
+    <string name="voice_plugin_active_msg">Zásuvný modul Voice je aktivní (verze%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Zásuvný modul Voice je na tomto zařízení nainstalován, ale momentálně je odpojen.\n\nKlepnutím na Připojit navážete připojení.</string>
     <string name="voice_plugin_download_latest_msg">Stáhněte si nejnovější hlasový plugin (verze%1$s) z GitHubu a povolte soukromé, rychlé offline hlasové psaní.</string>
     <string name="voice_plugin_download_required_msg">Offline hlasový vstup vyžaduje LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nStáhněte si hlasový plugin z GitHubu a povolte soukromé, rychlé offline hlasové psaní.</string>
@@ -1635,15 +1362,13 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="voice_cpu_threads_6">6 vláken (vysoký výkon)</string>
     <string name="voice_cpu_threads_8">8 vláken (maximální rychlost)</string>
     <string name="voice_custom_prompt_title">Výzva ke slovní zásobě a kontextu</string>
-    <string name="voice_custom_prompt_desc">Průvodce šeptáním odbornými výrazy, jmény, slangem nebo žargonem</string>
-    <string name="voice_whisper_keep_loaded_title">Keep Whisper Loaded</string>
+    <string name="voice_custom_prompt_desc">Odborné výrazy, jména, slang nebo žargon</string>
     <string name="voice_keep_loaded_always">Vždy mějte v paměti</string>
     <string name="voice_keep_loaded_15m">Uchovávejte v paměti po dobu 15 minut</string>
     <string name="voice_keep_loaded_5m">Uchovávejte v paměti po dobu 5 minut</string>
     <string name="voice_keep_loaded_1m">Uchovávejte v paměti po dobu 1 minuty</string>
     <string name="voice_keep_loaded_never">Vyložte ihned po sezení</string>
     <string name="voice_ai_provider_model_title">Poskytovatel AI a hlasový model</string>
-    <string name="voice_whisper_import_dispatched">Import modelu Whisper byl odeslán</string>
     <string name="voice_model_import_failed_format">Import modelu se nezdařil:%s</string>
     <string name="voice_model_multilingual">Vícejazyčný</string>
     <string name="app_quirks_hide_suggestion_strip">Skrýt pruh návrhů</string>
@@ -1652,7 +1377,6 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="app_quirks_hide_toolbar_summary">Při psaní v této aplikaci skryjte klávesy, akce a rozbalovací tlačítko na panelu nástrojů</string>
     <string name="app_quirks_badge_no_suggestions">Žádné návrhy</string>
     <string name="app_quirks_badge_no_toolbar">Bez lišty</string>
-    <string name="text_expander_tag_desc_date_format">Formátované datum (např.%date:yyyy/MM/dd% nebo%date:format(pattern)%)</string>
     <string name="app_quirks_always_show_suggestions">Vždy zobrazovat návrhy</string>
     <string name="app_quirks_always_show_suggestions_summary">Ignorujte požadavky této aplikace na deaktivaci návrhů</string>
     <string name="app_quirks_badge_always_suggestions">Vždy návrhy</string>
@@ -1672,32 +1396,24 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="gif_error_timeout">Vypršel časový limit</string>
     <string name="gif_error_busy">Plugin GIF je zaneprázdněn, zkuste to znovu</string>
     <string name="gif_error_generic">Nelze načíst GIFy</string>
-    <string name="gif_insertion_unsupported">Aplikace nepodporuje vkládání GIF</string>
-    <string name="gif_install_plugin">Nainstalujte si plugin GIF</string>
     <string name="gif_settings_title">Vyhledávání GIFů</string>
     <string name="gif_plugin_status_title">Stav pluginu</string>
     <string name="gif_plugin_not_installed_desc">Zásuvný modul GIF poskytuje vyhledávání a vkládání pro GIPHY, Klipy a další poskytovatele bez udělování síťového přístupu ke klávesnici.</string>
     <string name="gif_plugin_untrusted_desc">Podpis nainstalovaného pluginu GIF neodpovídá důvěryhodnému certifikátu.</string>
     <string name="gif_plugin_unavailable_desc">Služba pluginu GIF neodpovídá. Spusťte plugin jednou nebo ověřte jeho oprávnění.</string>
-    <string name="gif_download_plugin">Stáhnout plugin</string>
     <string name="gif_providers_title">Dostupní poskytovatelé</string>
     <string name="gif_dialog_title">Konfigurace klíče API</string>
     <string name="gif_provider_configured">Nakonfigurováno</string>
     <string name="gif_provider_not_configured">Je vyžadován klíč API</string>
     <string name="gif_enter_api_key">Zadejte klíč API</string>
-    <string name="gif_clear_key">Jasný</string>
-    <string name="gif_save">Uložit</string>
     <string name="gif_connecting">Spojovací…</string>
     <string name="gif_api_key_saved">Klíč API byl uložen</string>
     <string name="gif_api_key_cleared">Klíč API vymazán</string>
     <string name="gif_provider_active">Aktivní</string>
-    <string name="gif_set_as_active">Nastavit jako aktivní</string>
-    <string name="gif_search_hint_provider">Hledat%s…</string>
     <string name="gif_search_clear">Vymazat vyhledávání</string>
     <string name="gif_retry">Zkuste to znovu</string>
     <string name="gif_open_settings">Otevřete Nastavení</string>
     <string name="gif_no_results_query">Pro \"%s\" nebyly nalezeny žádné GIFy</string>
-    <string name="gif_inserting">Odesílání GIF…</string>
     <string name="gif_category_gifs">GIFy</string>
     <string name="gif_category_stickers">Samolepky</string>
     <string name="gif_category_memes">Memy</string>
@@ -1735,25 +1451,19 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="cjk_candidate_prev_page">Předchozí kandidáti</string>
     <string name="cjk_candidate_next_page">Další kandidáti</string>
     <string name="cjk_settings_title">Vstup CJK</string>
-    <string name="cjk_settings_summary">Čínský, japonský a korejský skládací motor</string>
     <string name="cjk_plugin_management">Správa pluginů</string>
     <string name="load_cjk_plugin">Načtěte doprovodný plugin CJK</string>
-    <string name="load_cjk_plugin_summary">Poskytuje čínský pchin-jin a japonskou konverzi Romaji-Kana-Kanji</string>
-    <string name="load_cjk_plugin_button_delete">Smazat plugin</string>
     <string name="load_cjk_plugin_success">Plugin CJK byl úspěšně importován</string>
     <string name="load_cjk_plugin_failed">Načtení APK pluginu CJK se nezdařilo</string>
     <string name="cjk_plugin_active_status">Plugin je aktivní</string>
     <string name="cjk_plugin_active_version_status">Plugin aktivní (v%s)</string>
-    <string name="cjk_plugin_not_installed">Plugin není nainstalován</string>
     <string name="cjk_plugin_downloading">Stahování pluginu CJK…</string>
     <string name="cjk_plugin_update_available_dialog">Pro plugin CJK je k dispozici aktualizace!\nMístní verze:%1$s\nNejnovější verze:%2$s\n\nChcete stáhnout a aktualizovat?</string>
     <string name="cjk_plugin_active_warning">Doprovodný plugin CJK je aktivní (verze%s).\n\nUpozornění: načítání externího kódu může představovat bezpečnostní riziko. Používejte pouze plugin ze zdroje, kterému důvěřujete.</string>
     <string name="cjk_plugin_download_dialog_msg">Stáhněte si nebo načtěte oficiální doplněk LeanType CJK (APK), abyste povolili čínský pchin-jin a japonský vstup Romaji-Kana-Kanji.\n\nUpozornění: načítání externího kódu může představovat bezpečnostní riziko. Používejte pouze plugin ze zdroje, kterému důvěřujete.</string>
     <string name="cjk_plugin_download_dialog_version_msg">Stáhněte nebo načtěte LeanType CJK plugin (%s), abyste povolili čínský pchin-jin a japonský vstup Romaji-Kana-Kanji.\n\nUpozornění: načítání externího kódu může představovat bezpečnostní riziko. Používejte pouze plugin ze zdroje, kterému důvěřujete.</string>
-    <string name="cjk_plugin_button_download">Stáhnout a nainstalovat</string>
     <string name="cjk_plugin_button_download_version">Stáhnout a nainstalovat (%s)</string>
     <string name="cjk_plugin_button_update_version">Aktualizovat na%s</string>
-    <string name="cjk_plugin_button_load_storage">Načíst z úložiště (APK)</string>
     <string name="cjk_plugin_loaded_restarting">Plugin CJK načten. Restartování...</string>
     <string name="cjk_plugin_removed_restarting">Plugin CJK odstraněn. Restartování...</string>
     <string name="cjk_plugin_open_browser_toast">Otevírání vydání GitHubu v prohlížeči... stáhněte si soubor APK a použijte \'Načíst z úložiště\'</string>
@@ -1787,33 +1497,228 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="message_keycodes_reference">Referenční kódy a akce:%s</string>
     <string name="updates_plugins_title">Doprovodné pluginy</string>
     <string name="updates_plugin_update_available">K dispozici je nová verze%s</string>
-    <string name="updates_plugin_updates_found">Dostupné aktualizace pluginů</string>
-    <string name="fine_tune_theme_summary">Upravte poloměr rohů, barvu navigačního panelu, rozostření pozadí a vlastní ikony</string>
-    <string name="fine_tune_key_previews_summary">Nakonfigurujte velikost náhledu, poloměr, vertikální odsazení a rychlost animace</string>
-    <string name="fine_tune_keyboard_layout_summary">Upravte boční a spodní výplň, zužte mezery mezi klávesami, dělené mezery a měřítko písma</string>
-    <string name="fine_tune_haptics_summary">Nakonfigurujte výběr haptického motoru, amplitudu vibrací a potlačení funkce Nerušit</string>
-    <string name="fine_tune_additional_keys_summary">Nakonfigurujte lokalizované číslice, řádky čísel symbolů, přepínací klávesy a chování vyskakovacích oken</string>
-    <string name="fine_tune_clipboard_summary">Upravte pořadí připnutých položek, skládání a velikost písma schránky</string>
-    <string name="fine_tune_toolbar_summary">Nakonfigurujte režimy automatického rozšíření, automatického skrytí psaní, zarovnání kláves a hardwarové klávesnice</string>
-    <string name="fine_tune_gesture_summary">Nakonfigurujte polohu plovoucího náhledu, rychlost prolínání stopy a psaní gesty s ohledem na mezeru</string>
-    <string name="fine_tune_swipes_summary">Nakonfigurujte akce svislého přejetí, vzdálenosti přejetí, citlivost a nastavení touchpadu</string>
-    <string name="fine_tune_advanced_summary">Konfigurace rozložení hardwarové klávesnice, detekce URL a experimentální příznaky</string>
     <string name="fine_tune_foldable_title">Skládací a velký displej</string>
-    <string name="fine_tune_foldable_summary">Nakonfigurujte výšku klávesnice, rozdělení rozložení a odsazení při rozloženém stavu</string>
     <string name="unfolded_keyboard_height_scale">Výška rozložené klávesnice</string>
     <string name="unfolded_bottom_padding_scale">Rozložené spodní polstrování</string>
     <string name="unfolded_split_keyboard">Rozdělená klávesnice při rozložení</string>
     <string name="unfolded_split_spacer_scale">Rozložená dělená distanční stupnice</string>
-    <string name="fine_tune_autocorrect_title">Automatická korekce</string>
-    <string name="fine_tune_prediction_title">Podrobnosti předpovědi</string>
-    <string name="fine_tune_theme_title">Téma a hranice</string>
     <string name="fine_tune_key_previews_title">Klíčová vyskakovací okna a náhledy</string>
-    <string name="fine_tune_keyboard_layout_title">Velikost klávesnice a písma</string>
-    <string name="fine_tune_haptics_title">Haptika a vibrace</string>
-    <string name="fine_tune_additional_keys_title">Sekundární a rozložení kláves</string>
-    <string name="fine_tune_clipboard_title">Chování schránky</string>
     <string name="fine_tune_toolbar_title">Chování lišty nástrojů</string>
     <string name="fine_tune_gesture_title">Psaní gesty</string>
     <string name="fine_tune_swipes_title">Přejíždění gesty a touchpadem</string>
     <string name="fine_tune_advanced_title">Fyzické klávesnice a experimentální</string>
+    <string name="layout_symbols_cjk">Symboly (čínština / CJK)</string>
+    <string name="import_blocked_words">Importujte blokovaná slova</string>
+    <string name="export_blocked_words">Exportujte blokovaná slova</string>
+    <string name="blocked_words_imported_count">Importováno%1$dblokovaných slov ( vynechány duplikáty:%2$d)</string>
+    <string name="blocked_words_exported_count">Exportováno%1$dblokovaných slov</string>
+    <string name="blocked_words_no_words_to_export">Žádná blokovaná slova k exportu</string>
+    <string name="blocked_words_import_failed">Nepodařilo se importovat blokovaná slova:%1$s</string>
+    <string name="blocked_words_export_failed">Nepodařilo se exportovat blokovaná slova:%1$s</string>
+    <string name="select_import_language">Vyberte výchozí jazyk pro importovaná slova bez jazykových značek:</string>
+    <string name="clear_learned_words_title">Jasná naučená slova</string>
+    <string name="clear_learned_words_success">Naučená slova vyčištěna</string>
+    <string name="space_swipe_delete_word_entry">Smazat slovo</string>
+    <string name="personal_dict_export">Exportovat slovník</string>
+    <string name="personal_dict_exported_count">Exportováno%1$dslov</string>
+    <string name="personal_dict_export_failed">Export se nezdařil:%1$s</string>
+    <string name="auto_pair_symbols_title">Symboly automatického párování</string>
+    <string name="auto_pair_symbols_summary">Automaticky vkládat uzavírací závorky, uvozovky a značky názvu</string>
+    <string name="font_style">Styl písma</string>
+    <string name="style_active_indicator">Aktivní styl:%s</string>
+    <string name="style_active_none">Žádné (prostý text)</string>
+    <string name="style_plain">Normální</string>
+    <string name="setup_skip_action">Přejít na nastavení</string>
+    <string name="setup_wizard_title">Průvodce nastavením</string>
+    <string name="setup_not_active_title">Povolit %s</string>
+    <string name="setup_not_active_summary">Klepnutím dokončete nastavení klávesnice</string>
+    <string name="setup_welcome_summary">Spusťte průvodce počátečním nastavením a konfigurací</string>
+    <string name="localized_numbers_in_popups">Lokalizovaná čísla ve vyskakovacích oknech</string>
+    <string name="localized_numbers_in_popups_summary">Zobrazovat lokalizované číslice ve vyskakovacích oknech čísel, pokud řada čísel používá latinské číslice</string>
+    <string name="text_expander_suggestions_title">Zobrazit v návrzích</string>
+    <string name="text_expander_suggestions_summary">Zobrazovat rozbalitelné úryvky textu v pruhu návrhů při psaní.</string>
+    <string name="text_expander_suggestions_only_title">Pouze návrh (bez automatického rozbalování)</string>
+    <string name="text_expander_suggestions_only_summary">Rozbalit text pouze tehdy, je-li vybrán z návrhů, čímž se zabrání automatickému vkládání.</string>
+    <string name="portrait">Portrét</string>
+    <string name="proofread_error">Korektura se nezdařila:%s</string>
+    <string name="proofread_no_text">Žádný text ke korektuře</string>
+    <string name="proofread_no_api_key">Gemini API klíč není nastaven. Přejděte do Nastavení → Integrace AI.</string>
+    <string name="restart_ime_title">Restartujte klávesnici</string>
+    <string name="restart_ime_summary">Znovu načtěte všechny modely, pluginy a služby na pozadí</string>
+    <string name="restart_ime_dialog_title">Znovu načíst proces</string>
+    <string name="restart_ime_dialog_message">Tím se ukončí proces klávesnice a znovu se spustí Nastavení. Všechny modely, pluginy a služby na pozadí budou čistě znovu načteny.</string>
+    <string name="restart_ime_confirm">Restartujte nyní</string>
+    <string name="text_expander_all_as_text">Hromadný editor</string>
+    <string name="text_expander_all_title">Hromadný editor</string>
+    <string name="text_expander_shortcuts_count">%d zkratek</string>
+    <string name="text_expander_all_hint">Formát: === zkratka === následovaná textem pro rozšíření</string>
+    <string name="text_expander_save_file">Uložit jako soubor</string>
+    <string name="text_expander_file_name">text_shorcuts.txt</string>
+    <string name="text_expander_file_error">Soubor nelze číst ani zapisovat</string>
+    <string name="text_expander_restore_previous">Obnovit předchozí</string>
+    <string name="text_expander_restore_previous_confirm">Obnovit zástupce tak, jak byly před posledním uložením? Aktuální stav je zachován, takže můžete přepnout zpět.</string>
+    <string name="text_expander_no_changes">Žádné změny</string>
+    <string name="text_expander_saved">Uloženo</string>
+    <string name="text_expander_save_question">Uložit změny?</string>
+    <string name="text_expander_changes">%1$dnové,%2$dzměněno,%3$dsmazáno</string>
+    <string name="text_expander_changes_deleted">Smazáno:%s</string>
+    <string name="text_expander_errors_title">Prosím o opravu</string>
+    <string name="text_expander_error_text_before">Řádek%d: text před prvním === zástupcem === řádkem</string>
+    <string name="text_expander_error_empty_shortcut">Řádek%d: chybí zástupce</string>
+    <string name="text_expander_error_space">Řádek%1$d: v \"%2$s\" nejsou povoleny žádné mezery</string>
+    <string name="text_expander_error_empty_text">Řádek%1$d: žádný text pro \"%2$s\"</string>
+    <string name="text_expander_error_duplicate">Řádek%1$d: \"%2$s\" se zobrazí dvakrát</string>
+    <string name="text_expander_error_regex">Řádek%1$d: neplatný regulární výraz \"%2$s\"</string>
+    <string name="text_expander_discard_title">Zahodit změny?</string>
+    <string name="text_expander_discard">Vyřadit</string>
+    <string name="text_expander_options_category">Konfigurace</string>
+    <string name="text_expander_tools_category">Správa a nástroje</string>
+    <string name="text_expander_guide_title">Online průvodce a reference syntaxe</string>
+    <string name="text_expander_guide_summary">Kompletní průvodce pro dynamické zástupné symboly, vzory regulárních výrazů a modifikátory</string>
+    <string name="text_expander_all_as_text_summary">Úprava, export a import zkratek v prostém textu</string>
+    <string name="text_expander_attach_image">Připojte fotografii nebo obrázek</string>
+    <string name="text_expander_attach_image_desc">Vyberte fotografii, diagram nebo obrázek z úložiště</string>
+    <string name="text_expander_change_image">Změnit fotku</string>
+    <string name="text_expander_remove_image">Odebrat fotku</string>
+    <string name="text_expander_image_shortcut_badge">Fotografie</string>
+    <string name="text_expander_image_optional_label">Volitelný titulek nebo štítek</string>
+    <string name="text_expander_delete_confirm_title">Smazat zástupce</string>
+    <string name="text_expander_delete_confirm_message">Opravdu chcete smazat \"%s\"?</string>
+    <string name="text_expander_create_first_button">Vytvořit zástupce</string>
+    <string name="text_expander_file_too_large">Vybraný obrázek překračuje maximální limit velikosti (20 MB)</string>
+    <string name="text_expander_image_attached">Foto přiloženo</string>
+    <string name="active_keyboards_title">Aktivní klávesnice</string>
+    <string name="add_language_title">Přidat jazyk</string>
+    <string name="add_language_summary">Spravujte a povolte jazyky psaní</string>
+    <string name="auto_correct_indicator_underline_title">Podtržení indikátoru automatické opravy</string>
+    <string name="auto_correct_indicator_underline_summary">Zobrazit podtržení pod slovy, která budou při psaní automaticky opravena</string>
+    <string name="after_keyboard_reopen">Opětovné otevření klávesnice</string>
+    <string name="text_expander_image_missing">Soubor obrázku nebyl nalezen. Upravte zkratku a znovu ji připojte.</string>
+    <string name="text_expander_image_missing_short">Obrázek chybí – klepnutím jej znovu připojte</string>
+    <string name="text_expander_image_load_failed">Nelze načíst nebo zpracovat vybraný obrázek</string>
+    <string name="text_expander_image_processing">Příprava obrázku…</string>
+    <string name="voice_max_duration_10m">10 minut</string>
+    <string name="text_expander_prefix_autocomplete_title">Zkratky automatického doplňování</string>
+    <string name="text_expander_prefix_autocomplete_summary">Navrhněte částečné shody pro textové a obrázkové zkratky bez předpony po zadání 2 a více znaků (zkratky s předponou se také automaticky doplňují).</string>
+    <string name="unfolded_side_padding_scale">Rozložené boční polstrování</string>
+    <string name="voice_futo_models_title">Hlasové modely FUTO (ACFT)</string>
+    <string name="button_browse">Prohlížet</string>
+    <string name="voice_transcribe_while_speaking_title">Přepisujte při mluvení</string>
+    <string name="voice_piecewise_field_changed">Diktování zastaveno: textové pole se změnilo, zbytek nebyl vložen</string>
+    <string name="settings_search_show_in_screen">Zobrazit na jeho obrazovce</string>
+    <string name="custom_text_styles_title">Vlastní styly textu</string>
+    <string name="custom_text_styles_summary">Jeden styl na řádek. Formát: Název: stylizovaný A-Z a-z 0-9 (52 nebo 62 znaků).</string>
+    <string name="voice_transcribe_while_speaking_summary">Kratší čekání na dlouhé diktáty</string>
+    <string name="backup_category_personal_dictionary">Osobní slovník</string>
+    <string name="backup_category_text_expander">Text Expander</string>
+    <string name="gif_pack_close">Zavřít balíček</string>
+    <string name="settings_screen_gestures_swipes">Gesta a přejetí</string>
+    <string name="settings_category_input_sound_vibration">Vstup, zvuk a vibrace</string>
+    <string name="settings_category_size_layout_fonts">Velikost, rozvržení a písma</string>
+    <string name="settings_group_keyboard">Klávesnice</string>
+    <string name="settings_group_typing">Psaní</string>
+    <string name="settings_group_extras">Extra</string>
+    <string name="settings_group_system">Systém</string>
+    <string-array name="translate_language_names">
+        <item>Angličtina</item>
+        <item>Španělština</item>
+        <item>Francouzština</item>
+        <item>Němčina</item>
+        <item>Italština</item>
+        <item>Portugalština</item>
+        <item>Čínština (zjednodušené)</item>
+        <item>Čínština (tradiční)</item>
+        <item>Japonština</item>
+        <item>Korejština</item>
+        <item>Arabština</item>
+        <item>Ruština</item>
+        <item>Hindština</item>
+        <item>Bengálština</item>
+        <item>Indonéština</item>
+        <item>Nizozemština</item>
+        <item>Turečtina</item>
+        <item>Polština</item>
+        <item>Ukrajinština</item>
+        <item>Švédština</item>
+        <item>Dánština</item>
+        <item>Norština</item>
+        <item>Finština</item>
+        <item>Řečtina</item>
+        <item>Hebrejština</item>
+        <item>Thajština</item>
+        <item>Vietnamština</item>
+        <item>Tamilština</item>
+        <item>Telugština</item>
+        <item>Maráthština</item>
+        <item>Gudžarátština</item>
+        <item>Kannadština</item>
+        <item>Malajálamština</item>
+        <item>Urdština</item>
+        <item>Perština</item>
+        <item>Svahilština</item>
+        <item>Rumunština</item>
+        <item>Čeština</item>
+        <item>Maďarština</item>
+        <item>Filipínština (tagalog)</item>
+        <item>Malajština</item>
+        <item>Srbština</item>
+        <item>Chorvatština</item>
+        <item>Bulharština</item>
+        <item>Slovenština</item>
+        <item>Slovinština</item>
+        <item>Litevština</item>
+        <item>Lotyština</item>
+        <item>Estonština</item>
+        <item>Katalánština</item>
+        <item>Baskičtina</item>
+    </string-array>
+    <string name="language_pack_title">Překlad aplikace</string>
+    <string name="language_pack_installed">%s: nainstalováno</string>
+    <string name="language_pack_missing">%s: není nainstalováno, aplikace zobrazuje angličtinu</string>
+    <string name="language_pack_dialog_title">Překlad pro %s</string>
+    <string name="language_pack_dialog_message">Aby aplikace zůstala malá, jsou její překlady stahovány samostatně. Stáhněte překlad pro %s nebo jej importujte ze souboru.</string>
+    <string name="language_pack_download_failed">Stahování selhalo. Pro tuto verzi aplikace zatím není k dispozici žádný překlad.</string>
+    <string name="language_pack_wrong_build">Tento soubor s překladem byl vytvořen pro jinou verzi aplikace.</string>
+    <string name="language_pack_invalid">Tento soubor není souborem s překladem.</string>
+    <string name="storage_language_packs">Překlady aplikace (%d)</string>
+    <string name="storage_item_language_pack_desc">Stažený překlad aplikace (texty rozhraní)</string>
+    <string name="storage_type_language_pack">překlad aplikace</string>
+    <string name="ocr_camera_failed">Kameru se nepodařilo spustit. Klepnutím to zkuste znovu.</string>
+    <string name="handwriting_not_recognized">Rukopis se nepodařilo rozpoznat. Zkuste to znovu.</string>
+    <string name="cursor_swipe_step">Vzdálenost posunu kurzoru</string>
+    <string name="cursor_swipe_step_summary">Vzdálenost prstu pro každý znak při posunu na mezerníku nebo klávese delete. Vyšší hodnota znamená pomalejší posun</string>
+    <string name="ai_cancelled">Požadavek AI zrušen</string>
+    <string name="learned_words">Naučená slova</string>
+    <string name="learned_words_summary">Zobrazit a smazat jednotlivá slova naučená psaním</string>
+    <string name="learned_words_empty">Pro aktuální jazyky klávesnice zatím nejsou žádná naučená slova</string>
+    <string name="clear_learned_words_details">Tímto se smažou všechna slova a návrhy následujících slov, které se naučily z vašeho psaní, ve všech jazycích. Vaše osobní slovník a blokovaná slova zůstanou zachována. Tuto akci nelze vrátit zpět.</string>
+    <string name="auto_add_learned_words">Automaticky přidávat naučená slova</string>
+    <string name="auto_add_learned_words_summary">Ukládat slova, která klávesnice zjistí z vašeho psaní, do osobního slovníku zařízení</string>
+    <string name="prefs_physical_key_long_press_popup">Podržet fyzické klávesy pro znaky z vyskakovacího menu</string>
+    <string name="prefs_physical_key_long_press_popup_summary">Podržení fyzické klávesy zobrazí znaky jejího vyskakovacího menu v panelu návrhů; vyberte jeden a nahraďte tak napsané písmeno</string>
+    <string name="clipboard_history_retention">Doba uchovávání historie</string>
+    <string name="abbreviation_unit_hours">%sh</string>
+    <string name="abbreviation_unit_days">%sd</string>
+    <string name="abbreviation_unit_months">%směs</string>
+    <string name="abbreviation_unit_years">%sr</string>
+    <string name="theme_name_dynamic_vivid">Dynamické barvy (živé)</string>
+    <string name="theme_name_warm_night">Teplá noc</string>
+    <string name="theme_name_high_contrast_light">Vysoký kontrast – světlý</string>
+    <string name="theme_name_high_contrast_dark">Vysoký kontrast – tmavý</string>
+    <string name="theme_name_arctic">Arktický</string>
+    <string name="theme_name_solar_light">Solární světlý</string>
+    <string name="theme_name_solar_dark">Solární tmavý</string>
+    <string name="theme_name_ocean">Oceán</string>
+    <string name="theme_name_dynamic_subtle">Dynamické barvy (jemné)</string>
+    <string name="theme_name_clean_light">Čistý světlý</string>
+    <string name="theme_name_clean_dark">Čistý tmavý</string>
+    <string name="theme_name_graphite">Grafitový</string>
+    <string name="theme_name_pure_black">Čistě černý (ztlumený)</string>
+    <string name="theme_name_deep_sea">Hluboké moře</string>
+    <string name="theme_name_pastel">Pastelový</string>
+    <string name="auto">Automaticky</string>
+    <string name="layout_handwriting_bottom_row">Spodní řada rukopisu</string>
+    <string name="layout_handwriting_bottom_row_with_action">Spodní řada rukopisu s akční klávesou</string>
+    <string name="fade_unavailable_toolbar_keys">Ztlumit nedostupné klávesy</string>
+    <string name="sponsor_dialog_monthly_message">LeanType je zdarma, bez reklam a sledování. 25 lidí, kteří přispívají 5 dolary měsíčně, by zajistilo jeho aktivní vývoj. Budete jedním z nich?</string>
 </resources>

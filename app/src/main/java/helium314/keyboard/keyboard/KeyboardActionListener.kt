@@ -200,7 +200,11 @@ interface KeyboardActionListener {
         const val SWIPE_HIDE_KEYBOARD = 4
         const val SWIPE_TOUCHPAD_MODE = 5
         const val SWIPE_MORE_SUGGESTIONS = 6
-        const val SWIPE_FLEKSY = 7
+        const val SWIPE_DELETE_WORD = 7
+        const val SWIPE_DELETE_SPACE = 8
+        const val SWIPE_SELECT_TEXT = 9
+        // far from the values above, as LeanType keeps adding new ones
+        const val SWIPE_FLEKSY = 100
 
         const val FLEKSY_RIGHT = 0
         const val FLEKSY_LEFT = 1

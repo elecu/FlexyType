@@ -23,8 +23,8 @@ class KeyboardIconsSet private constructor() {
         val prefs = context.prefs()
         val iconStyle = prefs.getString(Settings.PREF_ICON_STYLE, Defaults.PREF_ICON_STYLE)
         val defaultIds = when (iconStyle) {
-            KeyboardTheme.STYLE_HOLO -> keyboardIconsHolo
-            KeyboardTheme.STYLE_ROUNDED -> keyboardIconsRounded
+            KeyboardTheme.STYLE_HOLO -> keyboardIconsMaterial + keyboardIconsHolo
+            KeyboardTheme.STYLE_ROUNDED -> keyboardIconsMaterial + keyboardIconsRounded
             else -> keyboardIconsMaterial
         }
         val clearClipboardIconPref = prefs.getString(Settings.PREF_CLEAR_CLIPBOARD_ICON, Defaults.PREF_CLEAR_CLIPBOARD_ICON) ?: Defaults.PREF_CLEAR_CLIPBOARD_ICON
@@ -132,12 +132,12 @@ class KeyboardIconsSet private constructor() {
             NAME_FORWARD_DELETE_KEY to          R.drawable.sym_keyboard_forward_delete_holo,
 //            NAME_SPACE_KEY to                   null,
             NAME_ENTER_KEY to                   R.drawable.sym_keyboard_return_holo,
-//            NAME_GO_KEY to                      null,
+            NAME_GO_KEY to                      R.drawable.sym_keyboard_go_lxx,
             NAME_SEARCH_KEY to                  R.drawable.sym_keyboard_search_holo,
-//            NAME_SEND_KEY to                    null,
+            NAME_SEND_KEY to                    R.drawable.sym_keyboard_send_lxx,
             NAME_DONE_KEY to                    R.drawable.sym_keyboard_done_lxx,
-//            NAME_NEXT_KEY to                    null,
-//            NAME_PREVIOUS_KEY to                null,
+            NAME_NEXT_KEY to                    R.drawable.ic_arrow_right,
+            NAME_PREVIOUS_KEY to                R.drawable.ic_arrow_left,
             NAME_TAB_KEY to                     R.drawable.sym_keyboard_tab_holo,
             NAME_SPACE_KEY_FOR_NUMBER_LAYOUT to R.drawable.sym_keyboard_space_holo,
             NAME_SHORTCUT_KEY_DISABLED to       R.drawable.sym_keyboard_voice_off_holo,
@@ -161,7 +161,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.SETTINGS -> R.drawable.sym_keyboard_settings_holo
                     ToolbarKey.SELECT_ALL -> R.drawable.ic_select_all
                     ToolbarKey.SELECT_WORD -> R.drawable.ic_select
-                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select
+                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select_mode
                     ToolbarKey.COPY -> R.drawable.sym_keyboard_copy
                     ToolbarKey.CUT -> R.drawable.sym_keyboard_cut
                     ToolbarKey.PASTE -> R.drawable.sym_keyboard_paste
@@ -194,6 +194,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.TRANSLATE -> R.drawable.ic_translate
                     ToolbarKey.OCR -> R.drawable.ic_ocr
                     ToolbarKey.GIF -> R.drawable.ic_gif
+                    ToolbarKey.FONT_STYLE -> R.drawable.ic_font_style
                     ToolbarKey.CUSTOM_AI_1 -> R.drawable.ic_custom_ai_1
                     ToolbarKey.CUSTOM_AI_2 -> R.drawable.ic_custom_ai_2
                     ToolbarKey.CUSTOM_AI_3 -> R.drawable.ic_custom_ai_3
@@ -245,7 +246,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.SETTINGS -> R.drawable.sym_keyboard_settings_lxx
                     ToolbarKey.SELECT_ALL -> R.drawable.ic_select_all
                     ToolbarKey.SELECT_WORD -> R.drawable.ic_select
-                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select
+                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select_mode
                     ToolbarKey.COPY -> R.drawable.sym_keyboard_copy
                     ToolbarKey.CUT -> R.drawable.sym_keyboard_cut
                     ToolbarKey.PASTE -> R.drawable.sym_keyboard_paste
@@ -278,6 +279,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.TRANSLATE -> R.drawable.ic_translate
                     ToolbarKey.OCR -> R.drawable.ic_ocr
                     ToolbarKey.GIF -> R.drawable.ic_gif
+                    ToolbarKey.FONT_STYLE -> R.drawable.ic_font_style
                     ToolbarKey.CUSTOM_AI_1 -> R.drawable.ic_custom_ai_1
                     ToolbarKey.CUSTOM_AI_2 -> R.drawable.ic_custom_ai_2
                     ToolbarKey.CUSTOM_AI_3 -> R.drawable.ic_custom_ai_3
@@ -329,7 +331,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.SETTINGS -> R.drawable.sym_keyboard_settings_rounded
                     ToolbarKey.SELECT_ALL -> R.drawable.ic_select_all_rounded
                     ToolbarKey.SELECT_WORD -> R.drawable.ic_select_rounded
-                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select_rounded
+                    ToolbarKey.SELECT_MODE -> R.drawable.ic_select_mode_rounded
                     ToolbarKey.COPY -> R.drawable.sym_keyboard_copy_rounded
                     ToolbarKey.CUT -> R.drawable.sym_keyboard_cut_rounded
                     ToolbarKey.PASTE -> R.drawable.sym_keyboard_paste_rounded
@@ -362,6 +364,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.TRANSLATE -> R.drawable.ic_translate_rounded
                     ToolbarKey.OCR -> R.drawable.ic_ocr
                     ToolbarKey.GIF -> R.drawable.ic_gif_rounded
+                    ToolbarKey.FONT_STYLE -> R.drawable.ic_font_style_rounded
                     ToolbarKey.CUSTOM_AI_1 -> R.drawable.ic_custom_ai_1
                     ToolbarKey.CUSTOM_AI_2 -> R.drawable.ic_custom_ai_2
                     ToolbarKey.CUSTOM_AI_3 -> R.drawable.ic_custom_ai_3

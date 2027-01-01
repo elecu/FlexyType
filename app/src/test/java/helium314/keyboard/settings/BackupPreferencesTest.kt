@@ -5,12 +5,18 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.TextExpanderUtils
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.settings.preferences.BackupCategory
+import helium314.keyboard.settings.preferences.backupFilePatterns
+import helium314.keyboard.settings.preferences.getCategoryForFilePath
+import helium314.keyboard.settings.preferences.getCategoryForPrefKey
+import helium314.keyboard.settings.preferences.moveFilesInto
 import helium314.keyboard.settings.preferences.restoreMainPreferences
+import java.io.File
 import kotlinx.serialization.json.Json
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +65,53 @@ class BackupPreferencesTest {
     }
 
     @Test
+    fun aPartialBackupKeepsTheOtherSettings() {
+        TextExpanderUtils.saveShortcuts(context, shortcuts)
+        assertTrue(prefs.edit().putBoolean(Settings.PREF_AUTO_CAP, true).putBoolean("other_general", true).commit())
+        // everything is ticked, but the backup only has general settings
+        restoreMainPreferences(context, lines(mapOf(Settings.PREF_AUTO_CAP to "x")), lines(emptyMap()), allCategories)
+        TextExpanderUtils.clearCache()
+        assertEquals(shortcuts, TextExpanderUtils.getShortcuts(context))
+        assertFalse(prefs.contains("other_general")) // general settings are still replaced
+    }
+
+    @Test
+    fun aListedCategoryWithoutSettingsIsReset() {
+        TextExpanderUtils.saveShortcuts(context, shortcuts)
+        assertTrue(prefs.edit().putBoolean("other_general", true).commit())
+        restoreMainPreferences(context, lines(emptyMap()), lines(emptyMap()), allCategories, setOf(BackupCategory.TEXT_EXPANDER))
+        TextExpanderUtils.clearCache()
+        assertTrue(TextExpanderUtils.getShortcuts(context).isEmpty())
+        assertTrue(prefs.contains("other_general"))
+    }
+
+    @Test
+    fun restoredFilesReplaceTheOldOnes() {
+        val from = File(context.cacheDir, "from")
+        val to = File(context.cacheDir, "to")
+        File(from, "layouts/main").mkdirs()
+        File(from, "layouts/main/a").writeText("new")
+        File(to, "layouts/main").mkdirs()
+        File(to, "layouts/main/a").writeText("old")
+        File(to, "layouts/main/b").writeText("kept")
+        moveFilesInto(from, to)
+        assertEquals("new", File(to, "layouts/main/a").readText())
+        assertEquals("kept", File(to, "layouts/main/b").readText())
+        moveFilesInto(File(context.cacheDir, "missing"), to) // a backup without files
+    }
+
+    @Test
+    fun restoreKeepsTheGestureLibraryChecksum() {
+        // the keyboard deletes the installed library if its checksum is removed or replaced
+        val key = Settings.PREF_LIBRARY_CHECKSUM
+        assertTrue(prefs.edit().putString(key, "installed").commit())
+        for (backup in listOf(emptyMap(), mapOf(key to "other"))) {
+            restoreMainPreferences(context, lines(backup), lines(backup), allCategories)
+            assertEquals("installed", prefs.getString(key, null))
+        }
+    }
+
+    @Test
     fun separateStoresKeepSeparateArchives() {
         val other = credentialContext.protectedPrefs()
         assertFalse(credentialContext.isDeviceProtectedStorage)
@@ -81,9 +134,24 @@ class BackupPreferencesTest {
         assertTrue(prefs.edit().putString("theme_style", "keep").putString("pref_text_expander_data", "old").commit())
         restoreMainPreferences(context,
             lines(mapOf("pref_text_expander_data" to "{}")), lines(emptyMap()),
-            setOf(BackupCategory.DICTIONARIES))
+            setOf(BackupCategory.TEXT_EXPANDER))
         assertEquals("keep", prefs.getString("theme_style", null))
         assertEquals("{}", prefs.getString(TextExpanderUtils.PREF_DATA, null))
+    }
+
+    @Test
+    fun dictionariesDoNotRestoreTextExpander() {
+        restoreMainPreferences(context, lines(mapOf(TextExpanderUtils.PREF_DATA to "{}")),
+            null, setOf(BackupCategory.DICTIONARIES, BackupCategory.PERSONAL_DICTIONARY))
+        assertFalse(prefs.contains(TextExpanderUtils.PREF_DATA))
+    }
+
+    @Test
+    fun dictionaryFilesAndSettingsStayInDictionaries() {
+        assertEquals(BackupCategory.DICTIONARIES, getCategoryForPrefKey("block_potentially_offensive"))
+        assertEquals(BackupCategory.DICTIONARIES, getCategoryForFilePath("dicts${File.separator}en${File.separator}main_en.dict"))
+        assertEquals(BackupCategory.DICTIONARIES, getCategoryForFilePath("blacklists${File.separator}en.txt"))
+        assertEquals(BackupCategory.TEXT_EXPANDER, getCategoryForPrefKey(TextExpanderUtils.PREF_ENABLED))
     }
 
     @Test
@@ -145,6 +213,16 @@ class BackupPreferencesTest {
         restoreMainPreferences(context, data, lines(emptyMap()), allCategories)
         assertEquals(mapOf("enabled" to true, "count" to 2, "time" to 3L, "scale" to 0.5f,
             "text" to "line\n\"quote\"", "set" to setOf("one", "two")), prefs.all)
+    }
+
+    @Test
+    fun textExpanderImagesUseTextExpanderCategoryAndMatchBackupPattern() {
+        val samplePath = "text_expander_images${File.separator}img_1700000000_abcd1234.png"
+        val tempPath = "text_expander_images${File.separator}pending_1234.tmp"
+
+        assertEquals(BackupCategory.TEXT_EXPANDER, getCategoryForFilePath("text_expander_images/img_1700000000_abcd1234.png"))
+        assertTrue(backupFilePatterns.any { it.matches(samplePath) })
+        assertFalse(backupFilePatterns.any { it.matches(tempPath) })
     }
 
     private fun lines(strings: Map<String, String>) = listOf("string settings", Json.encodeToString(strings))

@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">"חיפוש שמות של אנשי קשר"</string>
     <string name="vibrate_on_keypress">"רטט בלחיצה על מקשים"</string>
     <string name="sound_on_keypress">"צלילים בעת לחיצה על מקשים"</string>
     <string name="popup_on_keypress">חלונית קופצת בלחיצה על מקש</string>
     <string name="settings_screen_preferences">"העדפות"</string>
-    <string name="settings_screen_gesture">"הקלדה רציפה"</string>
     <string name="settings_screen_correction">תיקון מלל</string>
     <string name="settings_screen_advanced">"אפשרויות מתקדמות"</string>
     <string name="settings_screen_theme">"עיצוב"</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">"מתג החלפת שפה"</string>
     <string name="abbreviation_unit_milliseconds">"%s אלפ\' שניה"</string>
     <string name="settings_system_default">"ברירת מחדל של המערכת"</string>
-    <string name="use_contacts_dict_summary">השתמש בשמות מרשימת אנשי הקשר עבור הצעות ותיקונים</string>
     <string name="use_personalized_dicts">"הצעות מותאמות אישית"</string>
     <string name="use_double_space_period">"רווח כפול לנקודה"</string>
     <string name="use_double_space_period_summary">"הקשה פעמיים על מקש הרווח מזינה נקודה ואחריה רווח"</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"מחמיר מאוד"</string>
     <string name="bigram_prediction">"הצעות למילה הבאה"</string>
     <string name="bigram_prediction_summary">שימוש במילה הקודמת ביצירת הצעות</string>
-    <string name="gesture_input">"אפשר הקלדה רציפה"</string>
-    <string name="gesture_input_summary">"הזן מילה על ידי החלקת האצבע מאות לאות"</string>
     <string name="gesture_preview_trail">"הצגת שובל תנועות"</string>
     <string name="gesture_floating_preview_text">"תצוגה צפה דינמית"</string>
     <string name="gesture_space_aware">"הקלדה רציפה של משפט"</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">"ללא שפה"</string>
     <string name="subtype_emoji">"אמוג\'י"</string>
     <string name="add">הוספה</string>
-    <string name="remove">הסרה</string>
     <string name="save">שמירה</string>
     <string name="subtype_locale">"שפה"</string>
     <string name="keyboard_layout_set">"פריסה"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">"‏מקש Alt הפיזי מציג את לוח סמלי האמוג\'י"</string>
     <string name="button_default">"ברירת מחדל"</string>
     <string name="setup_welcome_title">"ברוכים הבאים אל %s"</string>
-    <string name="setup_welcome_additional_description">"עם הקלדה רציפה"</string>
     <string name="setup_start_action">"תחילת העבודה"</string>
     <string name="setup_steps_title">"הגדרת %s"</string>
     <string name="setup_step1_title">"הפעל את %s"</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"ברכותינו, הכל מוכן!"</string>
     <string name="setup_step3_instruction">"כעת תוכל להקליד בכל האפליקציות המועדפות עליך באמצעות %s."</string>
     <string name="setup_finish_action">"סיום"</string>
-    <string name="show_setup_wizard_icon">"הצג את סמל האפליקציה"</string>
-    <string name="show_setup_wizard_icon_summary">"הצג את סמל האפליקציה במפעיל"</string>
     <string name="dictionary_category_title">"תוספי מילונים"</string>
     <string name="dictionary_available">"מילון זמין"</string>
     <string name="settings">"הגדרות"</string>
@@ -89,12 +80,10 @@
     <string name="user_dict_settings_add_shortcut_hint">"קיצור דרך אופציונלי"</string>
     <string name="user_dict_settings_edit_dialog_title">"עריכת מילה"</string>
     <string name="user_dict_settings_all_languages">"לכל השפות"</string>
-    <string name="user_dict_settings_more_languages">"עוד שפות…"</string>
     <string name="settings_no_limit">ללא גבול</string>
     <string name="abbreviation_unit_minutes">%smin</string>
     <string name="enable_clipboard_history">הפעל את היסטוריית הלוח</string>
     <string name="enable_clipboard_history_summary">אם מושבת, לוח מקשים ידביק את תוכן הלוח אם קיים</string>
-    <string name="clipboard_history_retention_time">שמירת זמן היסטוריה</string>
     <string name="number_row">שורת מספרים</string>
     <string name="number_row_summary">הצגת שורת מספרים קבועה</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">לחיצה ארוכה על מקש הרווח תציג תפריט בחירת שיטת הזנה</string>
@@ -112,10 +101,8 @@
     <string name="autospace_after_punctuation">הוספת רווח אוטומטית אחרי סימני פיסוק</string>
     <string name="day_night_mode_summary">המראה יעקוב אחר הגדרות המערכת</string>
     <string name="autospace_after_punctuation_summary">הוספת רווח אוטומטית לאחר סימני פיסוק בעת הקלדת מילה חדשה</string>
-    <string name="ime_settings">הגדרות LeanType</string>
-    <string name="settings_category_input">קֶלֶט</string>
+    <string name="ime_settings">LeanType</string>
     <string name="settings_category_experimental">נסיוני</string>
-    <string name="settings_category_miscellaneous">שונות</string>
     <string name="settings_category_additional_keys">מפתחות נוספים</string>
     <string name="settings_category_correction">תיקונים</string>
     <string name="settings_category_suggestions">הצעות</string>
@@ -138,7 +125,6 @@
     <string name="label_search_key">"חיפוש"</string>
     <string name="label_pause_key">"השהה"</string>
     <string name="label_wait_key">המתנה</string>
-    <string name="all_colors_warning">הגדרה זו חושפת את כל הצבעים שבשימוש פנימי. רשימת הצבעים עשויה להשתנות בכל עת. צבע ברירת המחדל נגזר מהצבעים הרגילים, והשמות לא יתורגמו.</string>
     <string name="quick_pin_toolbar_keys">נעיצת כפתור בסרגל הכלים ע\"י לחיצה ממושכת</string>
     <string name="quick_pin_toolbar_keys_summary">השבתת פעולות אחרות בלחיצה ממושכת לכפתורי סרגל הכלים שאינם נעוצים</string>
     <string name="pinned_toolbar_keys">בחירת כפתורים נעוצים בסרגל הכלים</string>
@@ -150,21 +136,16 @@
     <string name="theme_name_black" tools:keep="@string/theme_name_black">שחור</string>
     <string name="action_none">ללא</string>
     <string name="var_toolbar_direction">כיוון משתנה של סרגל הכלים</string>
-    <string name="auto_show_toolbar">הצגה אוטומטית של סרגל הכלים</string>
     <string name="auto_show_toolbar_summary">הצגת סרגל הכלים אם מתחיל קלט או נבחר מלל</string>
     <string name="auto_hide_toolbar">הסתרה אוטומטית של סרגל הכלים</string>
     <string name="customize_currencies_detail">הגדרת סימן מטבע ראשי ועד 6 סימני מטבע משניים, מופרדים ברווח</string>
     <string name="customize_currencies">התאמת סוגי מטבע</string>
     <string name="user_dict_word_already_present">מילה זו כבר קיימת במילון המשתמש %s. אנא הקלידו מילה אחרת.</string>
-    <string name="user_dict_add_word_button">הוספת מילה</string>
     <string name="theme_colors">צבעים</string>
     <string name="settings_screen_about">אודות</string>
     <string name="about_github_link">צפייה ב-GitHub</string>
     <string name="toast_msg_clipboard_copy">התוכן הועתק ללוח</string>
     <string name="language_switch_key_behavior">התנהגות מקש מעבר שפות</string>
-    <string name="disable_personalized_dicts_message">אזהרה: השבתת אפשרות זו תביא למחיקת הנתונים שנלמדו</string>
-    <string name="add_to_personal_dictionary">הוספת מילים למילון האישי</string>
-    <string name="add_to_personal_dictionary_summary">שימוש במילון האישי במכשיר לשמירת מילים שנלמדות</string>
     <string name="prefs_always_show_suggestions">תמיד יוצגו הצעות</string>
     <string name="more_autocorrect">תיקון שגיאות אוטומטי מורחב</string>
     <string name="more_autocorrect_summary">תיקון שגיאות אוטומטי גם כאשר אינו נדרש במפורש ע\"י שדה הקלט</string>
@@ -172,13 +153,11 @@
     <string name="backup_restore_title">גיבוי ושחזור</string>
     <string name="checksum_mismatch_message">קובץ ספריה בלתי ידוע. האם אתם בטוחים שקיבלתם אותו ממקור מהימן ושהוא מיועד ל\'%s\'?</string>
     <string name="backup_restore_message">שמירה לקובץ או טעינה מקובץ. אזהרה: שחזור נתונים יחליף את הנתונים הקיימים</string>
-    <string name="load_gesture_library_summary">נדרש לבחור ספריה תואמת כדי לאפשר הקלדה במחוות</string>
     <string name="load_gesture_library_message">נדרשת הספריה המתאימה ל\'%s\'. ספריות שאינן תואמות עלולות לקרוס בשימוש בהקלדה במחוות.
 \n
 \nאזהרה: טעינת קוד חיצוני עלולה להוות סיכון אבטחה. השתמשו רק בספריה ממקור שאתם בוטחים בו.</string>
     <string name="show_popup_keys_all">הוספת כל הניבים הזמינים</string>
     <string name="url_detection_summary">נסיון לאיתור כתובות URL ודומות כמילה יחידה</string>
-    <string name="load_gesture_library_button_delete">מחיקת ספריה</string>
     <string name="language_and_layouts_title">שפות ופריסות</string>
     <string name="toolbar_keys">בחירת כפתורי סרגל הכלים</string>
     <string name="prefs_narrow_key_gaps">מרווחי צרים בין המקשים</string>
@@ -188,9 +167,7 @@
     <string name="popup_keys_layout" tools:keep="@string/popup_keys_layout">פריסה</string>
     <string name="popup_keys_symbols" tools:keep="@string/popup_keys_symbols">סימנים</string>
     <string name="file_read_error">הקובץ אינו ניתן לקריאה</string>
-    <string name="remove_dictionary_message">באמת להסיר את המילון שנוסף ע\"י המשתמש \"%s\"?</string>
     <string name="no_dictionary_message">"ללא מילון, תקבלו הצעות למלל שהקלדתם בעבר בלבד.&lt;br&gt;\n        באפשרותך להוריד מילונים %1$s, או לבדוק אם מילון עבור \"%2$s\" ניתן להורדה ישירות %3$s."</string>
-    <string name="no_dictionary_dont_show_again_button">לא להציג שוב</string>
     <string name="add_dictionary">בחירת המילון להוספה. מילונים בפורמט .dict ניתנים להורדה %s.</string>
     <string name="dictionary_link_text">כאן</string>
     <string name="available_dictionary_experimental">%s (נסיוני)</string>
@@ -235,13 +212,11 @@
     <string name="dictionary_file_wrong_script">שגיאה: הכתב אינו תואם למקלדת זו</string>
     <string name="dictionary_load_error">שגיאה בטעינת קובץ מילון</string>
     <string name="auto_user_color">בחירת צבע אוטומטית</string>
-    <string name="main_colors">הצגת צבעים ראשיים בלבד</string>
     <string name="show_horizontal_space_swipe">מחוות החלקה אופקית על מקש רווח</string>
     <string name="show_vertical_space_swipe">מחוות החלקה אנכית על מקש הרווח</string>
     <string name="button_restore">שחזור</string>
     <string name="secondary_locale">הקלדה מרובת-שפות</string>
     <string name="load_gesture_library">טעינת ספריית הקלדה במחוות</string>
-    <string name="load_gesture_library_button_load">טעינת ספריה</string>
     <string name="switch_language">מעבר שפות</string>
     <string name="restore_error">שגיאה בשחזור מהגיבוי: %s</string>
     <string name="show_popup_keys_title">הצגת תווים נוספים עם סימני הבחן (דיאקריטיים) בחלונית הקופצת</string>
@@ -284,9 +259,7 @@
     <string name="suggest_clipboard_content_summary">הצגת התוכן שהועתק ללוח לאחרונה כהצעה</string>
     <string name="hint_source">בחירת מקור הרמזים</string>
     <string name="popup_order">בחירת סדר המקשים בחלונית הקופצת</string>
-    <string name="button_load_custom">טעינת קובץ</string>
     <string name="customize_background_image">הגדרת תמונת רקע</string>
-    <string name="all_colors">הצגת כל הצבעים</string>
     <string name="select_color_background">רקע המקלדת</string>
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">מעוגל</string>
     <string name="save_log">שמירת יומן הרישום (לוג)</string>
@@ -299,7 +272,6 @@
     <string name="after_emoji">בחירת אימוג\'י בתצוגת האימוג\'י</string>
     <string name="after_clip">בחירת רשומה בהיסטוריית הלוח</string>
     <string name="after_symbol_and_space">לחיצה על enter או רווח אחרי תווים אחרים בתצוגת הסימנים</string>
-    <string name="setup_step3_action">הגדרות המקלדת</string>
     <string name="remove_redundant_popups_summary">השבתת תווי popup שכבר נכללים בפריסה הבסיסית</string>
     <string name="space_swipe_toggle_numpad_entry">מעבר לNumpad</string>
     <string name="auto_hide_toolbar_summary">הסתרת סרגל הכלים כאשר יש הצעות זמינות</string>
@@ -319,7 +291,6 @@
     <string name="theme_name_indigo" tools:keep="@string/theme_name_indigo">אינדיגו</string>
     <string name="hidden_features_text">אחסון מוגן של המכשיר</string>
     <string name="hidden_features_summary">הצגת תכונות שעשויות לחמוק מתשומת הלב</string>
-    <string name="more_colors">הצגת יותר צבעים</string>
     <string name="select_color_key_hint">מלל רמז המקש</string>
     <string name="select_color_suggestion">מלל סרגל ההצעות</string>
     <string name="select_color_key_background">רקע המקשים</string>
@@ -387,7 +358,6 @@
     <string name="enable_split_keyboard_landscape">הפעלת אפשרות מקלדת מפוצלת (במצב אופקי)</string>
     <string name="split" tools:keep="@string/split">מקלדת מפוצלת</string>
     <string name="name_invalid">השם אינו תקף</string>
-    <string name="custom_subtype">תת-סוג מותאם</string>
     <string name="subtype_baishakhi_bn_IN">%s (באישאקי)</string>
     <string name="layout_in_use">התרעה: הפריסה בשימוש כעת</string>
     <string name="layout_functional_keys_tablet" tools:keep="@string/layout_functional_keys_tablet">מקשים פונקציונליים (מסך גדול)</string>
@@ -435,8 +405,6 @@
     <string name="space_swipe_hide_keyboard_entry">הסתרת המקלדת</string>
     <string name="suggest_punctuation">הצעות פיסוק</string>
     <string name="suggest_punctuation_summary">הצגת פיסוק כאשר אין הצעות זמינות אחרות</string>
-    <string name="about_wiki_link">מעבר ל-Wiki</string>
-    <string name="about_wiki_link_description">ה-Wiki יכול להיות משופר ע\"י כל משתמש GitHub!</string>
     <string name="subtype_khipro_bn">%s (כיפרו)</string>
     <string name="save_subtype_per_app">שיוך שפה ליישום</string>
     <string name="clipboard_history_pinned_first">הצגת פריטים נעוצים תחילה</string>
@@ -449,62 +417,16 @@
     <string name="custom_emoji_font">הגדרת גופן אמוג\'י מותאם מקובץ</string>
     <string name="number_row_in_symbols">הצגת שורת מספרים בתצוגת הסמלים</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">פקדים פונקציונליים (Khipro)</string>
-    <string name="emoji_search_title">חיפוש אמוג׳י</string>
-    <string name="search_field_placeholder">חיפוש</string>
-    <string name="gesture_data_screen">איסוף נתוני מחוות</string>
-    <string name="gesture_data_description">ברוך בואך אל מסך איסוף נתוני המחוות!&lt;br/&gt;&lt;br/&gt; זהו חלק מפרויקט &lt;a href=https://nlnet.nl/project/GestureTyping&gt; ממומן-NLnet&lt;/a&gt; החותר ליצור ספריית הקלדה במחוות בקוד פתוח מלא שתוכל להחליף את הספרייה של Google שהיא בקוד סגור.&lt;br/&gt; התוצר מתוכנן להוות חלופה פשוטה למקלדות מבוססות-AOSP, אך גם ניתנת לשימוש במקלדות אחרות, כדוגמת FlorisBoard.&lt;br/&gt;&lt;br/&gt; לצורך פיתוח הספרייה מאד עוזר שתהיה זמינות של נתוני שימוש במחוות בשפות שונות וע\"י משתמשים שונים.&lt;br/&gt; ע\"י איסוף והגשה של נתוני הקלדה במחוות באפשרותך לתרום למאגר פתוח של נתוני מחוות שישמש בפיתוח הספרייה. ערכת הנתונים תפורסם בהתאם לרישיון CC BY-SA 4.0 זמן מה לאחר סיום שלב איסוף הנתונים ב-%s. לאחר שביצעת איסוף של הנתונים, באפשרותך להגיש אותם באמצעות סמל השיתוף בתחתית מסך זה.</string>
-    <string name="gesture_data_info">מה זה?</string>
-    <string name="gesture_data_copy_mail">העתקת כתובת הדוא\"ל</string>
-    <string name="gesture_data_mail_use">שימו לב שכתובת הדוא\"ל נועדה למסירות נתונים, ייתכן שלא תקבלו תגובות מהירות או עקביות.</string>
-    <string name="gesture_data_please_type">נא להקליד במחווה:</string>
-    <string name="gesture_data_next_save">התקבל %s. ליחצו אם אתם בטוחים שהחוויתם נכון</string>
-    <string name="gesture_data_next">דילוג מילה</string>
-    <string name="gesture_data_active_count">%1$s מילים במופע הנוכחי, %2$s מילים בסה\"כ (%3$s כבר נמסרו או נמחקו)</string>
-    <string name="gesture_data_review_screen_title">סקירה ושיתוף של נתוני המחוות</string>
-    <string name="gesture_data_words_selected">%s מילים</string>
-    <string name="gesture_data_date_range">טווח תאריכים</string>
-    <string name="gesture_data_much_data">יש לכם הרבה נתונים שלא נמסרו. אנא מיסרו אותם ומחקו את הנתונים הישנים.</string>
-    <string name="gesture_data_how_to_use">איך להשתמש</string>
-    <string name="gesture_data_description_modes">כעת קיים רק מצב האיסוף הפעיל, בו מוצגת לך מילה מוגדרת שנדרש להקליד בהקלדה ע\"י מחוות.\n בהמשך יתווסף מצב של איסוף סביל, בו יהיה באפשרותך לספק דוגמיות מהשימוש הרגיל שלך בהקלדה ע\"י מחוות מיישומים אחרים. בשל רגישותה של גישה זו, האפשרות תהיה מבחירה, ניתנת להגדרה, ותכלול תצוגה לסקירה של הנתונים שיוגשו מטעמך.</string>
-    <string name="gesture_data_description_privacy">פרטיות\n\nהנתונים שיוגשו מטעמך כוללים מילת יעד, פריסת המקלדת ומידותיה, המחווה (זמנים וקואורדינטות), הצעות מהספרייה הנוכחית, Hash של המילונים שבשימוש, גרסת היישום, מצב איסוף הנתונים, האם הספרייה המשמשת להקלדה ע\"י מחוות היא ספריית ברירת-המחדל של Google, ומזהה לכל מחווה.\n הנתונים שיוגשו יוסרו לאחר הורדתם מתיבת הדואר של ProtonMail שבה הם נשמרים בהקדם האפשרי. לאחר ששלב האיסוף של נתוני הקלדה במחוות הסתיים, המאגר המצטבר של הנתונים שהוגשו ע\"י כל המשתמשים יפורסם תחת רישיון Creative Commons BY-SA 4.0.\n\n במסגרת החתירה לשמירה על פרטיותך, לא יצויין שמך במפורש כמחבר. הקרדיט שלך יוצג כ\"תורמי פרויקט נתוני המחוות של LeanType\". לא יתאפשר לקשור את הנתונים שיוגשו על-ידך במסך זה לזהות שלך. עם זאת, עשוי להיות אפשרי לקבוע אילו מחוות בוצעו ע\"י אותו משתמש. הדבר מתאפשר לדוגמה עפ\"י פריסת מקלדת מותאמת, מימדי המקלדת, השפה, או סגנון הקלדה אישי.</string>
-    <string name="gesture_data_privacy">פרטיות</string>
-    <string name="gesture_data_get_data">שיתוף קובץ נתוני ההקלדה במחוות</string>
-    <string name="gesture_data_delete_data">הסרת נתוני ההקלדה במחוות</string>
-    <string name="gesture_data_send_mail">שליחת הנתונים באמצעות דוא\"ל</string>
-    <string name="gesture_data_share_new">שתפו %s מילים שלא שותפו בעבר</string>
-    <string name="gesture_data_delete_dialog">יש לך נתונים עבור %1$s מילים חדשות ו-%2$s מילים שכבר שותפו.</string>
-    <string name="gesture_data_delete_dialog_all">מחיקת כל %s המילים</string>
-    <string name="gesture_data_delete_dialog_confirm">בטוחים? הפעולה תמחק %s מילים. וודאו שהנתונים ששיתפתם נמסרו!</string>
-    <string name="gesture_data_delete_dialog_submitted">מחיקת %s מילים שנמסרו</string>
-    <string name="gesture_data_many_not_shared_words">יש לך יותר מ-%s מילים שממתינות למסירה</string>
-    <string name="ask_later">לשאול אותי מאוחר יותר</string>
-    <string name="timestamp_description">באפשרותך להוסיף את מקש חתימת-הזמן לשימוש בפריסה מותאמת עם מקש \'timestamp\', או קוד מקש -10043</string>
-    <string name="prefs_bottom_row_scale">קנה-מידה של השורה התחתונה</string>
-    <string name="gesture_data_active_description">ליחצו על \"התחלת איסוף פעיל\", ניתן להחליף את המילון, והתחילו להקליד במחוות את המילה המוצגת.&lt;br/&gt; אם המחווה שלך תואמת למילה, הנתונים נשמרים והמילה הבאה תוצג. אחרת באפשרותך לנסות שוב, לפסוח על המילה, או לאשר שהמחווה שביצעת תקינה.&lt;br/&gt; ניתן להשתמש רק במילונים המובנים ביישום או בכאלה שזמינים ב-&lt;a href=%s&gt;dictionaries repository&lt;/a&gt;, לא יהיה שימוש במילים אחרות.</string>
-    <string name="gesture_data_active_start">התחלת איסוף פעיל</string>
-    <string name="gesture_data_active_stop">עצירת האיסוף הפעיל</string>
-    <string name="gesture_data_ends_at">שלב איסוף נתוני המחוות יסתיים ב-%s. אנא שילחו את הנתונים שלכם לפני מועד זה.</string>
-    <string name="gesture_data_ended">שלב איסוף נתוני המחוות הסתיים ב-%s. באפשרותך לשתף את הנתונים הקיימים, אך לא להוסיף חדשים.</string>
-    <string name="gesture_data_share_all">שיתוף כל %s המילים</string>
-    <string name="gesture_data_email_body">חשוב:\n\n היי לך!\nלתזכורת, הנתונים הללו ישותפו ציבורית תחת רישיון CC BY-SA 4.0, ושמך לא יצויין ברשימת יוצרי הנתונים כדי לשמור על פרטיותך.\n\nתודה על שיתוף הזכויות לנתונים שלך איתנו. נעשה בהם שימוש טוב!\n\nיודגש ששינויים בניסוח הודעה זו לא משנים את השימוש שנעשה בעזרת הנתונים שלך. זה איננו חוזה שעובר שינוי, זו רק תזכורת ידידותית!\n אם ברצונך לשלוח לנו מסר ביחד עם הנתונים שלך, נא לכתוב אותו מתחת לקו כאן.\n ---------------------------------------------</string>
-    <string name="gesture_data_promotion_message">היי לך!\n מאחר והתקנת את ספריית ההקלדה במחוות, עשוי לעניין אותך גם המיזם של LeanType ליצירת ספריית הקלדה במחוות פתוחה במלואה. באפשרותך לסייע ע\"י נידוב נתוני הקלדה במחוות. למידע נוסף ניתן לבקר במסך איסוף נתוני ההקלדה במחוות.</string>
-    <string name="gesture_data_reminder_message">היי לך!\n בעבר השתמשת באיסוף נתוני המחוות, אך לא הוספת נתונים מזה זמן מה. האם ברצונך לנדב נתונים שוב?</string>
-    <string name="gesture_data_take_me_there">מעבר למסך כעת</string>
-    <string name="gesture_data_links">מידע על איסוף נתוני שימוש במחוות:</string>
-<string name="ime_name">LeanType</string>
     <string name="settings_screen_suggestions">הצעות</string>
     <string name="settings_category_prediction">חיזוי ולמידה</string>
     <string name="settings_category_smart_suggestions">הצעות חכמות וכלים</string>
     <string name="settings_category_configuration">תצורה</string>
     <string name="settings_category_visuals">ויזואליה ותצוגה מקדימה</string>
-    <string name="settings_category_behavior">התנהגות</string>
     <string name="settings_category_gestures_advanced">מחוות מתקדמות</string>
-    <string name="settings_category_touchpad">משטח מגע</string>
     <string name="add_to_personal_dict_threshold">סף למידה</string>
     <string name="add_to_personal_dict_threshold_times_1">הוסף לאחר הקלדה פעם אחת</string>
     <string name="add_to_personal_dict_threshold_times_many">הוסף לאחר הקלדה %d פעמים</string>
     <string name="edit_blocked_words">מילים חסומות</string>
-    <string name="blocked_words_summary">נהל מילים החסומות מההצעות</string>
     <string name="add_blocked_word">חסום מילה</string>
     <string name="blocked_word_already_present">המילה כבר חסומה</string>
     <string name="clear_all_blocked_words_confirmation">האם אתה בטוח שברצונך לבטל את חסימת כל המילים?</string>
@@ -518,50 +440,30 @@
     <string name="physical_keyboard_shortcut_alt">Alt + מספר (Alt+1, Alt+2, Alt+3)</string>
     <string name="physical_keyboard_shortcut_ctrl">Ctrl + מספר (Ctrl+1, Ctrl+2, Ctrl+3)</string>
     <string name="physical_keyboard_shortcut_number">מקש מספר (1, 2, 3 במהלך הקלדה)</string>
-    <string name="large_screen_layout_note">ההגדרות במסך זה חלות על פריסת מסך גדול</string>
     <string name="auto_correct_aggressiveness_title">רמת אגרסיביות של תיקון אוטומטי</string>
-    <string name="auto_correct_aggressiveness_1">מתון</string>
-    <string name="auto_correct_aggressiveness_2">מאוזן (ברירת מחדל)</string>
-    <string name="auto_correct_aggressiveness_3">אגרסיבי</string>
-    <string name="auto_correct_aggressiveness_4">אגרסיבי מאוד</string>
     <string name="auto_correct_aggressiveness_desc_1">מתון\nמתקן אוטומטית רק מילים עם איות דומה מאוד בשדות קלט סטנדרטיים.</string>
     <string name="auto_correct_aggressiveness_desc_2">מאוזן (ברירת מחדל)\nביטחון תיקון סטנדרטי בשדות קלט נתמכים.</string>
     <string name="auto_correct_aggressiveness_desc_3">אגרסיבי\nמרחיב את התיקון האוטומטי ליותר אפליקציות ושדות טקסט ללא סיוע.</string>
     <string name="auto_correct_aggressiveness_desc_4">אגרסיבי מאוד\nתיקון ללא תנאי עבור כל התאמה קרובה בכל השדות.</string>
-    <string name="fine_tune_autocorrect_summary">הגדר טריגרים, מצבים נוספים והרחבות קיצורי דרך</string>
-    <string name="fine_tune_prediction_summary">כוונן ידנית את העדיפות של מילים אישיות, התאמות הקשר ותחילת משפטים</string>
     <string name="prioritize_personal_suggestions">תעדף מילים אישיות ונלמדות</string>
     <string name="prioritize_personal_suggestions_summary">תן עדיפות ניקוד גבוהה יותר למילון אישי ומילים נלמדות במהלך חיזוי המילה הבאה</string>
     <string name="suggestion_balance_title">איזון הצעות</string>
     <string name="suggestion_balance_summary">כוונן את האיזון בין דיוק המילון להיסטוריית ההקלדה האישית</string>
-    <string name="suggestion_balance_1">ממוקד מילון</string>
-    <string name="suggestion_balance_2">שמרני</string>
-    <string name="suggestion_balance_3">מאוזן (ברירת מחדל)</string>
-    <string name="suggestion_balance_4">מותאם אישית</string>
-    <string name="suggestion_balance_5">מותאם אישית מאוד</string>
     <string name="suggestion_balance_desc_1">ממוקד מילון\nמתעדף מילוני שפה סטנדרטיים; ממזער מילים נלמדות לא מאומתות.</string>
     <string name="suggestion_balance_desc_2">שמרני\nהעדפה קלה למילונים סטנדרטיים עם דחיפה נמוכה למילים אישיות.</string>
     <string name="suggestion_balance_desc_3">מאוזן (ברירת מחדל)\nאיזון סטנדרטי בין אוצר מילים במילון להרגלי הקלדה אישיים.</string>
     <string name="suggestion_balance_desc_4">מותאם אישית\nמתעדף מילים וביטויים שהקלדת לעתים קרובות.</string>
     <string name="suggestion_balance_desc_5">מותאם אישית מאוד\nמעדיף בחוזקה היסטוריה נלמדת ומילים אישיות על פני אוצר מילים סטנדרטי.</string>
-    <string name="next_word_boost_level">רמת דחיפה למילים נלמדות</string>
-    <string name="next_word_boost_level_summary">הגדר את עוצמת דחיפת עדיפות הניקוד עבור ערכים במילון נלמד ואישי</string>
     <string name="next_word_strict_ngram">דרוש התאמת הקשר עבור מילים נלמדות</string>
     <string name="next_word_strict_ngram_summary">הצע רק מילים נלמדות כאשר הקשר המילה הקודמת תואם</string>
     <string name="immediate_auto_space">רווח אוטומטי מיידי</string>
     <string name="immediate_auto_space_summary">בצע רווח באופן מיידי בעת בחירת הצעה כדי למנוע עיכוב באות הבאה שמוקלדת</string>
-    <string name="pref_foldable_mode_title">פרופיל מסך מתקפל</string>
-    <string name="pref_foldable_mode_summary">אפשר זיהוי אוטומטי של פרופיל מסך ושינוי קנה מידה של מקלדת מפוצלת עבור מכשירים מתקפלים</string>
     <string name="suggest_screenshots">הצע צילומי מסך אחרונים</string>
     <string name="suggest_screenshots_summary">הצג צילומי מסך שצולמו לאחרונה כהצעה</string>
-    <string name="auto_read_otp">קרא OTP אוטומטית מ-SMS</string>
-    <string name="auto_read_otp_summary">הצג את הקוד מ-SMS נכנס כהצעה שתוכל להקיש עליה כדי להוסיף</string>
-    <string name="spoken_otp_suggestion">דחה הצעת OTP</string>
     <string name="compress_screenshots">דחוס הצעות צילום מסך</string>
     <string name="compress_screenshots_summary">הפחת את האיכות והגודל של הצעות צילום מסך כדי לחסוך מקום</string>
     <string name="clipboard_fold_pinned">קפל פריטים מוצמדים כברירת מחדל</string>
     <string name="clear_clipboard_icon">סמל ניקוי לוח</string>
-    <string name="clear_clipboard_icon_summary">בחר את סגנון הסמל עבור כפתור ניקוי הלוח</string>
     <string name="clear_clipboard_icon_bin">פח אשפה</string>
     <string name="clear_clipboard_icon_sweep">טאטא / נקה הכל</string>
     <string name="clear_clipboard_icon_sweep_slanted">קווים אלכסוניים</string>
@@ -572,57 +474,31 @@
     <string name="clipboard_empty_text">לא נמצאו פריטים</string>
     <string name="clipboard_item_deleted">הפריט נמחק</string>
     <string name="clipboard_no_search_results">לא נמצאו תוצאות</string>
-    <string name="clipboard_clear_all_confirmation">האם אתה בטוח שברצונך לנקות את כל ההיסטוריה?</string>
     <string name="clear_all">נקה הכל</string>
-    <string name="gesture_method">שיטת הקלדה במחוות</string>
-    <string name="gesture_method_summary">בחר אלגוריתם להקלדה בהחלקה</string>
-    <string name="gesture_method_native">ספרייה מקורית (דורש swypelib)</string>
-    <string name="gesture_method_fallback">מנוע גיבוי (Java טהור)</string>
-    <string name="load_gesture_library_button_download">הורד ספרייה</string>
     <string name="load_gesture_library_downloading">מוריד ספריית מחוות…</string>
     <string name="load_gesture_library_download_success">ההורדה הושלמה! מפעיל מחדש…</string>
     <string name="load_gesture_library_download_failed">ההורדה נכשלה: %s</string>
     <string name="load_handwriting_plugin">טען תוסף כתב יד</string>
-    <string name="load_handwriting_plugin_summary">ספק תוסף APK כדי לאפשר קלט בכתב יד</string>
-    <string name="load_handwriting_plugin_message">ספק APK של תוסף כתב יד.\n\nאזהרה: טעינת קוד חיצוני עלולה להוות סיכון אבטחה. השתמש רק בתוסף ממקור שאתה סומך עליו.</string>
-    <string name="load_handwriting_plugin_button_load">טען APK תוסף</string>
-    <string name="load_handwriting_plugin_button_delete">מחק תוסף</string>
-    <string name="load_handwriting_plugin_success">תוסף כתב היד יובא בהצלחה</string>
     <string name="load_handwriting_plugin_failed">טעינת APK תוסף כתב היד נכשלה</string>
     <string name="load_translation_plugin">טען תוסף תרגום</string>
-    <string name="load_translation_plugin_summary">ספק תוסף APK כדי לאפשר מנוע תרגום</string>
-    <string name="load_translation_plugin_button_delete">מחק תוסף</string>
-    <string name="load_translation_plugin_success">תוסף התרגום יובא בהצלחה</string>
     <string name="load_translation_plugin_failed">טעינת APK תוסף התרגום נכשלה</string>
     <string name="load_offline_ai_plugin">תוסף AI לא מקוון</string>
     <string name="load_offline_ai_plugin_summary">ספק תוסף APK כדי לאפשר מודלי GGUF במכשיר</string>
-    <string name="load_offline_ai_plugin_button_delete">מחק תוסף</string>
-    <string name="load_offline_ai_plugin_success">תוסף AI לא מקוון יובא בהצלחה</string>
     <string name="load_offline_ai_plugin_failed">טעינת APK תוסף AI לא מקוון נכשלה</string>
     <string name="ocr">זיהוי טקסט (OCR)</string>
     <string name="ocr_title">זיהוי טקסט (OCR)</string>
     <string name="ocr_settings_title">הגדרות זיהוי טקסט</string>
-    <string name="ocr_settings_summary">חלץ טקסט מהמצלמה ומצילומי מסך במצב לא מקוון</string>
     <string name="load_ocr_plugin">טען תוסף OCR</string>
-    <string name="load_ocr_plugin_summary">ספק תוסף APK כדי לאפשר זיהוי טקסט במכשיר</string>
-    <string name="load_ocr_plugin_button_delete">מחק תוסף</string>
     <string name="load_ocr_plugin_success">תוסף OCR יובא בהצלחה</string>
     <string name="load_ocr_plugin_failed">טעינת APK תוסף OCR נכשלה</string>
     <string name="ocr_plugin_required_title">נדרש תוסף OCR</string>
     <string name="ocr_plugin_required_summary">התקן את APK תוסף זיהוי הטקסט כדי לאפשר OCR למצלמה ולצילומי מסך.</string>
     <string name="ocr_plugin_open_settings">פתח הגדרות OCR</string>
-    <string name="ocr_result_title">טקסט שחולץ</string>
-    <string name="ocr_insert_button">הוסף טקסט</string>
-    <string name="ocr_retake_button">צלם שוב</string>
-    <string name="ocr_screenshot_button_desc">חלץ טקסט מצילום המסך האחרון</string>
     <string name="ocr_flash_button_desc">הפעל/כבה מבזק מצלמה</string>
     <string name="ocr_shutter_button_desc">לכד טקסט מהמצלמה</string>
     <string name="ocr_camera_permission_required">נדרשת הרשאת מצלמה עבור עינית OCR</string>
-    <string name="ocr_camera_start_error">לא ניתן להפעיל את עינית המצלמה</string>
-    <string name="ocr_no_screenshot_found">לא נמצא צילום מסך אחרון</string>
     <string name="ocr_screenshot_load_failed">טעינת תמונת צילום המסך נכשלה</string>
     <string name="ocr_no_text_detected">לא זוהה טקסט</string>
-    <string name="ocr_processing_text">מזהה טקסט…</string>
     <string name="ocr_keep_line_breaks">שמור על מעברי שורה</string>
     <string name="ocr_keep_line_breaks_summary">שמור על מעברי שורה בבלוקי טקסט מזוהים</string>
     <string name="ocr_suggest_screenshot_text">הצע חילוץ טקסט מצילומי מסך</string>
@@ -693,41 +569,25 @@
     <string name="languages_title">שפות</string>
     <string name="compact_number_row_in_symbols">שורת מספרים קומפקטית בסמלים</string>
     <string name="compact_number_row_in_symbols_summary">החלף את השורה הראשונה של הסמלים במקום להוסיף שורה נפרדת</string>
-    <string name="popup_keys_language">@string/subtype_locale</string>
-    <string name="paste">@android:string/paste</string>
-    <string name="copy">@android:string/copy</string>
-    <string name="cut">@android:string/cut</string>
     <string name="clipboard_search">חיפוש בלוח</string>
     <string name="download">הורד</string>
     <string name="downloading">מוריד…</string>
     <string name="download_failed">ההורדה נכשלה</string>
     <string name="installed">מותקן</string>
     <string name="voice_input_title">קלט קולי</string>
-    <string name="offline_voice_title">קלט קולי לא מקוון</string>
-    <string name="pref_offline_voice_summary">הכתב טקסט במצב לא מקוון באמצעות מודלי דיבור מקומיים</string>
     <string name="pref_voice_language_title">שפת זיהוי קולי</string>
     <string name="voice_lang_follow_keyboard">עקוב אחר שפת המקלדת</string>
     <string name="voice_lang_auto_detect">זהה אוטומטית שפה מדוברת</string>
-    <string name="voice_commands_title">פקודות קוליות</string>
-    <string name="voice_commands_summary">בצע פעולות עריכה באמצעות קול (למשל &quot;שורה חדשה&quot;, &quot;מחק מילה&quot;, &quot;נקה הכל&quot;, &quot;שלח&quot;)</string>
-    <string name="voice_smart_punctuation_title">פיסוק מדובר חכם</string>
-    <string name="voice_smart_punctuation_summary">המר מילים מדוברות (&quot;פסיק&quot;, &quot;סימן שאלה&quot;, &quot;נקודה&quot;) לסמלי פיסוק</string>
     <string name="voice_command_executed">הפקודה הקולית בוצעה</string>
     <string name="voice_status_connecting">מתחבר למנוע הדיבור…</string>
     <string name="voice_status_listening">מאזין… דבר כעת</string>
     <string name="voice_status_processing">מעבד…</string>
     <string name="voice_action_done">בוצע</string>
-    <string name="voice_action_cancel">בטל</string>
-    <string name="online_voice_title">קול לטקסט מקוון</string>
-    <string name="pref_online_voice_summary">הכתב טקסט באופן מקוון באמצעות ספק ה-AI ומודל הקול שהגדרת</string>
     <string name="voice_provider_title">ספק קלט קולי</string>
     <string name="voice_provider_summary">בחר כיצד תעובד ההכתבה הקולית</string>
     <string name="voice_provider_offline">קלט קולי לא מקוון (תוסף)</string>
-    <string name="voice_provider_offline_summary">קול לטקסט פרטי של Whisper במכשיר</string>
     <string name="voice_provider_online">קלט קולי של AI מקוון</string>
-    <string name="voice_provider_online_summary">קול לטקסט של AI בענן בדיוק גבוה</string>
     <string name="voice_provider_third_party">קלט קולי של המערכת / צד שלישי</string>
-    <string name="voice_provider_third_party_summary">השתמש בברירת המחדל של המערכת או באפליקציית הקלדה קולית מותקנת</string>
     <string name="voice_provider_none">מושבת</string>
     <string name="voice_provider_none_summary">כבה קלט קולי והסתר את מקש המיקרופון</string>
     <string name="voice_third_party_app_title">אפליקציית הקלדה קולית</string>
@@ -736,32 +596,17 @@
     <string name="voice_open_system_settings_summary">אפשר או הגדר אפליקציות הקלדה קולית מותקנות בהגדרות Android</string>
     <string name="voice_app_not_enabled">אפליקציית ההקלדה הקולית מותקנת אך אינה מופעלת. הפעל אותה בהגדרות Android ← מקלדת על המסך.</string>
     <string name="voice_no_app_found">לא נמצאה אפליקציית הקלדה קולית. התקן אפליקציה כמו FUTO Voice Input או אפשר קלט קולי לא מקוון בהגדרות LeanType.</string>
-    <string name="numpad">@string/layout_numpad</string>
-    <string name="select_all">@android:string/selectAll</string>
     <string name="floating">צף</string>
     <string name="proofread">הגהה</string>
-    <string name="proofread_loading">מבצע הגהה…</string>
-    <string name="proofread_success">הטקסט עבר הגהה</string>
-    <string name="proofread_error">ההגהה נכשלה: %s</string>
-    <string name="proofread_no_text">אין טקסט להגהה</string>
     <string name="api_error_rate_limit">הגעת למגבלת הקצב. אנא המתן רגע ונסה שוב.</string>
     <string name="api_error_service_unavailable">השירות אינו זמין זמנית. אנא נסה שוב מאוחר יותר.</string>
-    <string name="proofread_no_api_key">מפתח API של Gemini לא הוגדר. עבור אל הגדרות ← שילוב AI.</string>
     <string name="gemini_api_key_title">מפתח API של Gemini</string>
     <string name="gemini_api_key_summary">הזן את מפתח ה-API של Google Gemini שלך להגהה</string>
     <string name="gemini_api_key_hint">הזן מפתח API</string>
     <string name="get_api_key">קבל מפתח API</string>
     <string name="gemini_model_title">מודל Gemini</string>
     <string name="gemini_model_summary">בחר את מודל ה-AI להגהה</string>
-    <string name="gemini_test_api_key">בדוק מפתח API</string>
     <string name="gemini_api_key_valid">מפתח ה-API תקף!</string>
-    <string name="gemini_api_key_invalid">בדיקת מפתח ה-API נכשלה: %s</string>
-    <string name="gemini_testing_api_key">בודק מפתח API…</string>
-    <string name="disable_network_title">השבת את כל הגישה לרשת</string>
-    <string name="disable_network_summary">נעילה פנימית: חוסם את כל בקשות הרשת מאפליקציה זו. כדי לבטל את ההרשאה לחלוטין, השתמש בהגדרות פרטי האפליקציה של המערכת.</string>
-    <string name="open_app_info">פתח פרטי אפליקציית מערכת</string>
-    <string name="open_app_info_summary">נהל הרשאות ושימוש בסוללה בהגדרות Android</string>
-    <string name="gemini_network_disabled">הגישה לרשת מושבתת בהגדרות LeanType</string>
     <string name="ai_provider_title">ספק AI</string>
     <string name="ai_provider_summary">בחר שירות AI להגהה</string>
     <string name="ai_provider_gemini">Google Gemini</string>
@@ -794,20 +639,12 @@
     <string name="ai_allow_insecure_connections_summary">אפשר חיבורי HTTP והתעלם משגיאות תעודת SSL. אזהרה: חושף קלט להאזנת סתר ברשת המקומית.</string>
     <string name="backup_category_layouts">פריסות</string>
     <string name="backup_category_theme">ערכות נושא ורקעים מותאמים אישית</string>
-    <string name="backup_category_dictionary">מילונים והיסטוריית הקלדה</string>
     <string name="backup_category_clipboard">היסטוריית לוח</string>
     <string name="backup_category_general">הגדרות כלליות</string>
     <string name="backup_select_items">בחר פריטים לכלול:</string>
-    <string name="config_gemini_models_endpoint">https://generativelanguage.googleapis.com/v1beta/models?key=%1$s</string>
-    <string name="config_groq_models_endpoint">https://api.groq.com/openai/v1/models</string>
-    <string name="config_default_hf_endpoint">https://api.openai.com/v1/chat/completions</string>
-    <string name="config_groq_chat_endpoint">https://api.groq.com/openai/v1/chat/completions</string>
-    <string name="config_groq_audio_transcriptions_endpoint">https://api.groq.com/openai/v1/audio/transcriptions</string>
     <string name="offline_keep_model_loaded_title">שמור על המודל טעון</string>
     <string name="offline_keep_model_loaded_summary">שמור את מודל ה-AI הלא מקוון בזיכרון כדי למנוע עיכוב בטעינה מחדש (משתמש ביותר RAM)</string>
     <string name="translate">תרגם</string>
-    <string name="translate_loading">מתרגם…</string>
-    <string name="translate_success">הטקסט תורגם</string>
     <string name="translate_error">התרגום נכשל: %s</string>
     <string name="translate_no_text">אין טקסט לתרגום</string>
     <string name="translate_target_language_title">שפת יעד לתרגום</string>
@@ -840,19 +677,10 @@
     <string name="toolbar_keys_alignment_left">שמאל</string>
     <string name="toolbar_keys_alignment_center">מרכז</string>
     <string name="toolbar_keys_alignment_right">ימין</string>
-    <string name="clipboard_keys_alignment">יישור מקשי לוח</string>
-    <string name="clipboard_keys_alignment_left">שמאל</string>
-    <string name="clipboard_keys_alignment_center">מרכז</string>
-    <string name="clipboard_keys_alignment_right">ימין</string>
     <string name="toolbar_long_press_hint">הצג בלוני רמז ללחיצה ארוכה</string>
     <string name="toolbar_long_press_hint_summary">הצג בלונים על מקשי סרגל הכלים שיש להם פעולת לחיצה ארוכה</string>
     <string name="prefs_popup_keys_vertical_offset">מיקום חלון קופץ בלחיצה ארוכה</string>
     <string name="prefs_narrow_key_gaps_level">רמת צמצום</string>
-    <string name="narrowness_level_low">הקטן ביותר</string>
-    <string name="narrowness_level_medium_low">קטן</string>
-    <string name="narrowness_level_medium">בינוני</string>
-    <string name="narrowness_level_medium_high">גדול</string>
-    <string name="narrowness_level_high">הגדול ביותר</string>
     <string name="prefs_use_system_emoji">השתמש בגופן אמוג\'י של המערכת</string>
     <string name="prefs_use_system_emoji_summary">השתמש בגופן אמוג\'י של המערכת בהגדרות ובחיפוש (מאתחל את האפליקציה)</string>
     <string name="edit">ערוך</string>
@@ -867,7 +695,6 @@
     <string name="prefs_keypress_sound_style_system">ברירת מחדל של המערכת</string>
     <string name="prefs_keypress_sound_style_dialog_title">סגנון צליל בלחיצת מקש</string>
     <string name="sound_packs_title">שמע לחיצת מקש</string>
-    <string name="sound_pack_import_button">ייבא חבילת צלילים</string>
     <string name="prefs_sound_acoustics_category">אקוסטיקה והשמעה</string>
     <string name="prefs_sound_pitch_scale">הזזת גובה צליל</string>
     <string name="prefs_sound_random_pitch">וריאציית גובה צליל אקראית</string>
@@ -899,9 +726,7 @@
     <string name="theme_name_leanbitlab_light">LeanBitLab Light</string>
     <string name="theme_name_leanbitlab_dark">LeanBitLab Dark</string>
     <string name="sponsor_dialog_title">תמוך בפרויקט זה</string>
-    <string name="sponsor_dialog_message">פרויקט זה מונע לחלוטין על ידי הקהילה ומסתמך על תרומות כדי לשמור על הפיתוח בחיים. אם אתה מוצא מקלדת זו שימושית, אנא שקול לתמוך!</string>
     <string name="sponsor_dialog_never_show_again">אל תציג שוב לעולם</string>
-    <string name="sponsor_dialog_sponsor">תמוך</string>
     <string name="sponsor_dialog_not_now">לא עכשיו</string>
     <string name="about_features_link">עבור אל FEATURES.md</string>
     <string name="about_features_link_description">רשימת תכונות עיקריות ומדריך מקלדת</string>
@@ -909,18 +734,15 @@
     <string name="updates_check_title">בדוק עדכונים</string>
     <string name="updates_checking">בודק עדכונים…</string>
     <string name="updates_up_to_date">אתה משתמש בגרסה העדכנית ביותר</string>
-    <string name="updates_available">גרסה חדשה זמינה: %s</string>
     <string name="updates_auto_check_title">בדיקת עדכונים אוטומטית</string>
     <string name="updates_auto_check_summary">בדוק מעת לעת גרסאות חדשות ברקע</string>
     <string name="updates_frequency_title">תדירות בדיקה</string>
-    <string name="updates_changelog_title">יומן שינויים</string>
     <string name="updates_support_title">תמוך בפיתוח</string>
-    <string name="updates_support_summary">LeanType היא 100% חינמית, קוד פתוח ועצמאית. התמיכה שלך עוזרת לנו ישירות להמשיך בפיתוח פעיל!</string>
+    <string name="updates_support_summary" formatted="false">LeanType היא 100% חינמית, קוד פתוח ועצמאית. התמיכה שלך עוזרת לנו ישירות להמשיך בפיתוח פעיל!</string>
     <string name="updates_github_sponsor_title">GitHub Sponsors</string>
     <string name="updates_github_sponsor_desc">תמוך חודשית או חד-פעמית דרך GitHub Sponsors</string>
     <string name="updates_opencollective_title">תרום ב-Open Collective</string>
     <string name="updates_opencollective_desc">תמוך בפיתוח הקוד הפתוח שלנו דרך Open Collective</string>
-    <string name="updates_offline_notice">לגרסאות לא מקוונות אין הרשאת אינטרנט לבדוק עדכונים אוטומטית.</string>
     <string name="updates_community_title">קהילה ורשתות חברתיות</string>
     <string name="updates_community_summary">הצטרף לערוצים הרשמיים שלנו לעדכונים, משוב ודיונים</string>
     <string name="social_website">אתר אינטרנט</string>
@@ -929,16 +751,10 @@
     <string name="social_x">X</string>
     <string name="social_youtube">YouTube</string>
     <string name="libraries_hub_title">ספריות</string>
-    <string name="libraries_hub_summary">נהל ספריית הקלדה במחוות, מילונים וספריות אמוג\'י.</string>
-    <string name="libraries_hub_gesture_title">ספריית הקלדה במחוות</string>
-    <string name="libraries_hub_dictionary_title">מילונים ראשיים</string>
     <string name="libraries_hub_emoji_title">ספריות אמוג\'י</string>
     <string name="libraries_hub_handwriting_title">תוסף קלט כתב יד</string>
     <string name="pref_handwriting_language_title">שפת כתב יד</string>
-    <string name="pref_handwriting_language_summary">בחר שפה ייעודית לזיהוי כתב יד</string>
     <string name="handwriting_lang_follow_keyboard">עקוב אחר שפת המקלדת</string>
-    <string name="libraries_hub_dict_guide_title">מדריך טעינת מילון</string>
-    <string name="libraries_hub_dict_guide_text">כדי להוסיף מילון חדש:\n1. השג קובץ .dict עבור השפה שלך.\n2. הקש על &quot;נהל מילונים&quot;.\n3. השתמש בכפתור הפלוס (+) כדי לייבא את הקובץ.</string>
     <string name="libraries_status_active">פעיל</string>
     <string name="libraries_status_not_installed">לא מותקן</string>
     <string name="log_options_title">אפשרויות יומן</string>
@@ -955,7 +771,6 @@
     <string name="settings_screen_ai_integration">שילוב AI</string>
     <string name="custom_ai_keys_title">מקשי AI מותאמים אישית</string>
     <string name="custom_ai_keys_summary">התאם אישית מקשי סרגל כלים ממוספרים עם ההנחיות שלך</string>
-    <string name="label_language_switch_key">@string/show_language_switch_key</string>
     <string name="space_swipe_touchpad_mode_entry">מצב משטח מגע</string>
     <string name="touchpad_sensitivity">רגישות משטח מגע</string>
     <string name="force_auto_caps_title">כפה אותיות גדולות אוטומטיות</string>
@@ -967,8 +782,6 @@
     <string name="auto_show_toolbar_select_summary">הצג את סרגל הכלים בעת בחירת טקסט</string>
     <string name="auto_show_toolbar_no_suggestions">הצג אוטומטית סרגל כלים כשאין הצעות</string>
     <string name="auto_show_toolbar_no_suggestions_summary">הצג את סרגל הכלים כאשר אין הצעות מילים זמינות</string>
-    <string name="toolbar_swipe_down_dismiss">החלק למטה לסגירה</string>
-    <string name="toolbar_swipe_down_dismiss_summary">החלק למטה על סרגל הכלים כדי להסתיר את המקלדת</string>
     <string name="auto_hide_pinned_keys">הסתר אוטומטית מקשים מוצמדים</string>
     <string name="auto_hide_pinned_keys_summary">הסתר מקשים מוצמדים כאשר סרגל הכלים מורחב</string>
     <string name="remember_toolbar_state">זכור מצב סרגל כלים</string>
@@ -977,17 +790,12 @@
     <string name="offline_model_title">מודל לא מקוון</string>
     <string name="offline_model_summary">נהל LLM מקומי</string>
     <string name="offline_max_tokens_title">מקסימום טוקנים ל-AI לא מקוון</string>
-    <string name="offline_max_tokens_summary">אורך מרבי של התיקון שנוצר</string>
     <string name="offline_max_tokens_custom_option">מותאם אישית…</string>
     <string name="offline_max_tokens_custom_desc">מותאם אישית (%1$d טוקנים)</string>
     <string name="offline_temp_title">טמפרטורה</string>
-    <string name="offline_temp_summary">שולט באקראיות: נמוך יותר הוא ממוקד ודטרמיניסטי יותר</string>
     <string name="offline_top_p_title">Top-P (דגימת גרעין)</string>
-    <string name="offline_top_p_summary">שולט במגוון אוצר המילים: נמוך יותר חותך אפשרויות פחות סבירות</string>
     <string name="offline_top_k_title">Top-K</string>
-    <string name="offline_top_k_summary">מגביל בחירות ל-K הטוקנים הסבירים ביותר</string>
     <string name="offline_min_p_title">Min-P</string>
-    <string name="offline_min_p_summary">סף הסתברות מינימלי ביחס לטוקן הסביר ביותר</string>
     <string name="offline_show_thinking_title">הצג חשיבה</string>
     <string name="offline_show_thinking_summary">הצג תהליך חשיבה וטוקני חשיבה פנימיים אם המודל מייצר אותם</string>
     <string name="cloud_ai_max_tokens_title">מקסימום טוקנים ל-AI בענן</string>
@@ -996,7 +804,6 @@
     <string name="cloud_ai_max_tokens_custom_desc">מותאם אישית (%1$d טוקנים)</string>
     <string name="image_pasting_not_supported">אפליקציה זו אינה תומכת בהדבקת תמונות</string>
     <string name="clear_emoji_history_title">נקה היסטוריית אמוג\'י</string>
-    <string name="clear_emoji_history_message">האם אתה בטוח שברצונך לנקות את האמוג\'ים שהשתמשת בהם לאחרונה?</string>
     <string name="floating_keyboard_drag_handle">גרור כדי להזיז את המקלדת</string>
     <string name="floating_keyboard_resize_handle">גרור כדי לשנות את גודל המקלדת</string>
     <string name="floating_keyboard_dock_handle">עגן מקלדת</string>
@@ -1020,19 +827,14 @@
     <string name="text_expander_custom_shortcuts_title">קיצורי דרך מותאמים אישית</string>
     <string name="text_expander_add_shortcut">הוסף קיצור דרך</string>
     <string name="text_expander_edit_shortcut">ערוך קיצור דרך</string>
-    <string name="text_expander_quick_guide">💡 מדריך תכונות מהיר</string>
-    <string name="text_expander_template_placeholders_title">מחזיקי מקום לתבניות נתמכים:</string>
     <string name="text_expander_prefix_title">קידומת (אופציונלי)</string>
     <string name="text_expander_shortcut_title">קיצור דרך (למשל \'brb\')</string>
     <string name="text_expander_regex_pattern_title">תבנית Regex</string>
     <string name="text_expander_regex_title">ביטוי רגולרי</string>
     <string name="text_expander_regex_invalid">⚠️ תבנית ביטוי רגולרי לא חוקית</string>
     <string name="text_expander_template_title">הרחבת תבנית</string>
-    <string name="text_expander_template_hint">מיד חוזר! או שהאימייל שלי הוא %clipboard%</string>
+    <string name="text_expander_template_hint" formatted="false">מיד חוזר! או שהאימייל שלי הוא %clipboard%</string>
     <string name="text_expander_quick_placeholders_title">מחזיקי מקום מהירים (הקש כדי להוסיף בסמן):</string>
-    <string name="text_expander_save">שמור</string>
-    <string name="text_expander_add">הוסף</string>
-    <string name="text_expander_delete">מחק</string>
     <string name="custom_ai_keys_what_are_keywords">מהן מילות מפתח?</string>
     <string name="custom_ai_keys_keywords_description">מילות מפתח (כמו #proofread או #summarize) פועלות כהוראות מהירות עבור ה-AI. בחר אותן בעת הגדרת מקש כדי להגדיר את התנהגותו. עליך גם להוסיף הנחיה מותאמת אישית משלך כדי ליצור את המקש.</string>
     <string name="custom_ai_keys_show_tags_title">הצג תגיות במקלדת</string>
@@ -1043,13 +845,10 @@
     <string name="custom_ai_keys_prompt_label">הנחיה מותאמת אישית עבור מקש %1$d</string>
     <string name="custom_ai_keys_tag_label">תגית / תווית (למשל \'צרפתית\', \'דקדוק\', \'שכתוב\')</string>
     <string name="custom_ai_keys_selected_functions">פונקציות מילות מפתח נבחרות:</string>
-    <string name="settings_category_app_profiles">פרופילי אפליקציה</string>
     <string name="settings_category_window_modes">מצבי חלון וצף</string>
     <string name="settings_category_key_appearance">מראה מקש ורמזים</string>
     <string name="app_quirks_title">פרופילי אפליקציה</string>
     <string name="app_quirks_summary">התנהגות מקלדת לכל אפליקציה, תאימות לאינטרנט ואינקוגניטו אוטומטי</string>
-    <string name="app_quirks_search_hint">חפש אפליקציות לפי שם או חבילה</string>
-    <string name="app_quirks_empty">לא נמצאו אפליקציות</string>
     <string name="app_quirks_force_web_editor">תאימות עורך אינטרנט</string>
     <string name="app_quirks_force_web_editor_summary">כפה מקש מחיקה בטוח לאינטרנט, סנכרון אצווה ועקיפת מטמון עבור שדות טקסט</string>
     <string name="app_quirks_force_incognito">אינקוגניטו אוטומטי</string>
@@ -1126,21 +925,6 @@
     <string name="toolbar_swipe_more_suggestions_entry">הצעות נוספות</string>
     <string name="vertical_swipe_threshold">סף החלקה אנכית</string>
     <string name="vertical_swipe_threshold_summary">המרחק הנדרש להפעלת מחוות החלקה אנכיות במקש הרווח ובסרגל הכלים</string>
-    <string name="emoticon_group_classic">קלאסי</string>
-    <string name="emoticon_group_smiling">מחייך</string>
-    <string name="emoticon_group_love">אהבה</string>
-    <string name="emoticon_group_hugging">חיבוק</string>
-    <string name="emoticon_group_cheering">עידוד</string>
-    <string name="emoticon_group_flexing">שרירים</string>
-    <string name="emoticon_group_animals">חיות</string>
-    <string name="emoticon_group_surprise">הפתעה</string>
-    <string name="emoticon_group_worried">מודאג</string>
-    <string name="emoticon_group_crying">בוכה</string>
-    <string name="emoticon_group_look_of_disapproval">מבט של אי-הסכמה</string>
-    <string name="emoticon_group_pointing">מצביע</string>
-    <string name="emoticon_group_dancing">רוקד</string>
-    <string name="emoticon_group_shruggie">משיכת כתפיים</string>
-    <string name="emoticon_group_table_flip">הפיכת שולחן</string>
 
     <string name="caps_control_on">פועל</string>
     <string name="caps_control_off">כבוי</string>
@@ -1165,8 +949,6 @@
     <string name="setup_choose_languages_button">בחר שפות</string>
     <string name="setup_step4_title_libraries">ספריות</string>
     <string name="setup_step4_instruction_libraries">הורד ספריות אימוג\'י ומחוות כדי לשפר את ההקלדה וההצעות.</string>
-    <string name="setup_enable_gesture_typing">הפעל הקלדה במחוות</string>
-    <string name="setup_gesture_typing_summary">החלק על פני מקשים כדי להקליד מילים</string>
     <string name="setup_step5_title_offline_ai">שילוב AI לא מקוון</string>
     <string name="setup_step5_instruction_offline_ai">הגדר מודלי GGUF AI במכשיר להגהה ותרגום מקומיים ללא אינטרנט.</string>
     <string name="setup_step5_title_cloud_ai">שילוב AI</string>
@@ -1182,10 +964,10 @@
     <string name="setup_step6_title_screenshots">הצעות צילומי מסך</string>
     <string name="setup_step6_instruction_screenshots">הצע צילומי מסך אחרונים בסרגל ההצעות. הערה: הרשאה זו מאפשרת גם שמירת צילומי מסך ללוח הגזירים.</string>
     <string name="setup_step7_title_height">גובה המקלדת</string>
-    <string name="setup_step7_instruction_height">התאם את גובה המקלדת. מומלץ: 77% למקשים מרובעים יותר, 100% למקשים גבוהים יותר.</string>
+    <string name="setup_step7_instruction_height" formatted="false">התאם את גובה המקלדת. מומלץ: 77% למקשים מרובעים יותר, 100% למקשים גבוהים יותר.</string>
     <string name="setup_step0_headline">ברוכים הבאים לחוויית הקלדה טובה יותר</string>
     <string name="setup_step0_subtitle">LeanType עוצבה מהיסוד לפרטיות, מהירות והתאמה אישית עמוקה.</string>
-    <string name="setup_step0_feature1_title">100% פרטית ומאובטחת</string>
+    <string name="setup_step0_feature1_title" formatted="false">100% פרטית ומאובטחת</string>
     <string name="setup_step0_feature1_desc">ללא טלמטריה, מעקב רשת או רישום בענן. ההקלדה שלך נשארת במכשיר שלך.</string>
     <string name="setup_step0_feature2_title">התאמה אישית עמוקה</string>
     <string name="setup_step0_feature2_desc">התאם פריסות, ערכות נושא, גדלים, מחוות והקלדה רב-לשונית להעדפותיך.</string>
@@ -1193,32 +975,6 @@
     <string name="setup_step0_feature3_desc">הצעות מילים מהירות, מנהל לוח גזירים, קלט קולי וקיצורי עריכה עשירים.</string>
     <string name="text_expander_no_shortcuts_title">עדיין לא הוגדרו קיצורי דרך.</string>
     <string name="text_expander_no_shortcuts_desc">הקש על הכפתור הצף \'הוסף קיצור דרך\' בפינה התחתונה כדי ליצור במהירות את תבנית הרחבת הטקסט הראשונה שלך.</string>
-    <string name="text_expander_how_it_works_title">איך זה עובד:</string>
-    <string name="text_expander_step1_title">ציין קידומת קיצור דרך</string>
-    <string name="text_expander_step1_desc">הגדר קידומת אופציונלית כמו \'.\' או \';\' לכל קיצור במסך העריכה כדי למנוע הרחבות בשוגג.</string>
-    <string name="text_expander_step2_title">הוסף קיצורי דרך מותאמים אישית</string>
-    <string name="text_expander_step2_desc">הגדר טריגרים (למשל \'brb\') ואת התבניות המורחבות שלהם (למשל \'אחזור מיד!\').</string>
-    <string name="text_expander_step3_title">הקלד קידומת + קיצור דרך</string>
-    <string name="text_expander_step3_desc">הקלד את הקידומת ולאחריה את מילת המפתח (למשל \'.brb\') ולחץ על רווח או סימן פיסוק להרחבה מיידית.</string>
-    <string name="text_expander_tag_desc_date">תאריך (YYYY-MM-DD)</string>
-    <string name="text_expander_tag_desc_time">שעה (24 שעות, HH:MM)</string>
-    <string name="text_expander_tag_desc_time12">שעה (12 שעות, hh:mm AM/PM)</string>
-    <string name="text_expander_tag_desc_year">שנה (YYYY)</string>
-    <string name="text_expander_tag_desc_week">שבוע בשנה (1-53)</string>
-    <string name="text_expander_tag_desc_battery">רמת סוללה (למשל 85%)</string>
-    <string name="text_expander_tag_desc_greeting">ברכה מותאמת לשעה</string>
-    <string name="text_expander_tag_desc_tomorrow">תאריך מחר (YYYY-MM-DD)</string>
-    <string name="text_expander_tag_desc_clipboard">תוכן לוח הגזירים</string>
-    <string name="text_expander_tag_desc_clipboard_clean">לוח גזירים (ללא ציטוטים)</string>
-    <string name="text_expander_tag_desc_clipboard_singleline">לוח גזירים (שורה אחת)</string>
-    <string name="text_expander_tag_desc_clipboard_title">לוח גזירים (אות גדולה בראש מילה)</string>
-    <string name="text_expander_tag_desc_clipboard_slug">לוח גזירים (URL kebab-slug)</string>
-    <string name="text_expander_tag_desc_day">שם היום (למשל יום שני)</string>
-    <string name="text_expander_tag_desc_month">חודש (למשל יוני)</string>
-    <string name="text_expander_tag_desc_language">שפת מקלדת (למשל עברית)</string>
-    <string name="text_expander_tag_desc_cursor">מיקום הסמן לאחר ההרחבה</string>
-    <string name="text_expander_tag_desc_bullets">רשימת תבליטים (למשל %bullets_5%)</string>
-    <string name="text_expander_tag_desc_list">רשימה ממוספרת (למשל %list_5%)</string>
     <string name="updates_new_update_title">עדכון חדש זמין</string>
     <string name="updates_new_update_desc">גרסה %s מוכנה להתקנה</string>
     <string name="updates_view_release">הצג גרסה</string>
@@ -1230,7 +986,6 @@
     <string name="updates_frequency_daily">יומי</string>
     <string name="updates_frequency_weekly">שבועי</string>
     <string name="updates_frequency_monthly">חודשי</string>
-    <string name="updates_check_failed_http">הבדיקה נכשלה (HTTP %d)</string>
     <string name="updates_network_error">שגיאת רשת בבדיקת עדכונים</string>
     <string name="updates_update_available">עדכון זמין: %s</string>
     <string name="sponsor_github_button">תן חסות ב-GitHub</string>
@@ -1240,12 +995,9 @@
     <string name="emoji_dict_load_failed">טעינת מילון אימוג\'י מקובץ נכשלה</string>
     <string name="emoji_dict_download_failed">הורדת מילון אימוג\'י נכשלה</string>
     <string name="word_learning_category">לימוד מילים</string>
-    <string name="dictionary_installed_on_device">מותקן במכשיר</string>
     <string name="dictionary_available_in_repo">זמין במאגר המילונים</string>
-    <string name="dictionary_download_from_github">הורד מ-GitHub</string>
     <string name="dictionary_no_active">אין מילונים פעילים</string>
     <string name="downloading_in_browser_import">מוריד בדפדפן… ייבא מילון בסיום</string>
-    <string name="personal_dict_import_gboard">ייבא מילון Gboard</string>
     <string name="personal_dict_imported_count">יובאו %1$d מילים</string>
     <string name="personal_dict_import_failed">הייבוא נכשל: %1$s</string>
     <string name="libraries_active_engines_title">מנועים ויכולות פעילים</string>
@@ -1313,7 +1065,6 @@
     <string name="translation_import_failed">ייבוא מודל התרגום נכשל</string>
     <string name="translation_model_browser_note">הורד מודל בדפדפן, ואז ייבא .zip</string>
     <string name="translation_model_app_note">הורד באפליקציה או ייבא .zip</string>
-    <string name="translation_import_zip_button">ייבא .zip</string>
     <string name="translation_model_builtin">מובנה</string>
     <string name="translation_model_downloaded_offline_ready">הורד (מוכן לשימוש לא מקוון)</string>
     <string name="translation_model_removed">מודל %s הוסר</string>
@@ -1322,7 +1073,6 @@
     <string name="translation_model_url_not_available">כתובת ה-URL להורדה אינה זמינה</string>
     <string name="handwriting_models_title">מודלי כתב יד</string>
     <string name="handwriting_import_model_title">ייבא מודל כתב יד</string>
-    <string name="handwriting_import_files_button">ייבא קבצים</string>
     <string name="handwriting_browser_download_note">הורד מודלים בדפדפן, ואז ייבא</string>
     <string name="handwriting_app_download_note">הורד באפליקציה או ייבא קבצים</string>
     <string name="handwriting_status_ready_full">מוכן (מלא: מודל + FST)</string>
@@ -1367,7 +1117,6 @@
     <string name="error_getting_suggestions">שגיאה בקבלת הצעות</string>
     <string name="ai_error_format">שגיאת AI: %s</string>
     <string name="suggestion_word_removed">\"%1$s\" הוסר</string>
-    <string name="error_loading_keyboard_fallback">שגיאה בטעינת המקלדת, חוזר לברירות מחדל</string>
     <string name="key_set">מקש מוגדר</string>
     <string name="key_not_set">לא מוגדר</string>
     <string name="default_proofreading">ברירת מחדל (הגהה)</string>
@@ -1397,9 +1146,6 @@
     <string name="label_all">הכל</string>
     <string name="label_word">מילה</string>
     <string name="next_step">הבא</string>
-    <string name="button_download">הורד</string>
-    <string name="button_load_from_file">טען מקובץ</string>
-    <string name="button_delete">מחק</string>
 <string name="handwriting_plugin_update_available_dialog">קיים עדכון זמין עבור תוסף כתב היד!
 גרסה מקומית: %1$s
 גרסה אחרונה: %2$s
@@ -1433,8 +1179,6 @@
 אזהרה: טעינת קוד חיצוני עלולה להוות סיכון אבטחה. השתמש רק בתוספים ממקורות מהימנים.</string>
     <string name="ocr_plugin_button_update_version">עדכן ל-%s</string>
     <string name="ocr_plugin_button_download_version">הורד תוסף (%s)</string>
-    <string name="ocr_plugin_button_download">הורד תוסף</string>
-    <string name="ocr_plugin_button_load_storage">טען APK מהאחסון</string>
     <string name="ocr_plugin_removed_restarting">תוסף OCR הוסר. מפעיל מחדש...</string>
     <string name="ocr_plugin_open_browser_toast">פותח את מהדורות GitHub בדפדפן… הורד את ה-APK והשתמש ב\'טען APK מהאחסון\'</string>
     <string name="ocr_plugin_downloading">מוריד תוסף...</string>
@@ -1483,11 +1227,10 @@
     <string name="voice_model_installed_success">מודל %s הותקן בהצלחה!</string>
     <string name="voice_plugin_import_failed">ייבוא המודל לתוסף הקול נכשל. ודא שתוסף הקול מעודכן.</string>
     <string name="voice_opening_browser_for">פותח דפדפן עבור %s</string>
-    <string name="voice_whisper_models_title">מודלי Whisper</string>
-    <string name="voice_custom_model_title">מודל GGML מותאם אישית</string>
+    <string name="voice_custom_model_title">מודל מותאם אישית</string>
     <string name="voice_loaded_external_model">מודל חיצוני נטען</string>
     <string name="voice_imported_and_ready">יובא ומוכן לשימוש</string>
-    <string name="voice_load_external_bin">טען קובץ .bin חיצוני</string>
+    <string name="voice_load_external_bin">טען קובץ .bin / .tzf חיצוני</string>
     <string name="voice_custom_model_removed">מודל מותאם אישית הוסר</string>
     <string name="voice_model_replace">החלף</string>
     <string name="voice_model_removed">מודל %s הוסר</string>
@@ -1496,20 +1239,12 @@
     <string name="button_import">ייבוא</string>
     <string name="sound_pack_browser_note">הורד בדפדפן ולאחר מכן ייבא .zip</string>
     <string name="sound_pack_app_note">הורד באפליקציה או ייבא .zip</string>
-    <string name="sound_pack_import_zip">ייבא .zip</string>
     <string name="search_sound_pack_placeholder">חיפוש חבילת צלילים…</string>
     <string name="sound_pack_default_system_desc">צליל לחיצת מקש ברירת מחדל של המערכת</string>
     <string name="sound_pack_installed_title">חבילות צלילים מותקנות</string>
     <string name="sound_pack_available_title">חבילות צלילים זמינות</string>
     <string name="sound_pack_imported_success">חבילת הצלילים יובאה בהצלחה</string>
     <string name="sound_pack_import_failed">ייבוא חבילת הצלילים נכשל (חייבת להכיל קובצי שמע תקינים או pack.json)</string>
-    <string name="sound_pack_delete_title">מחק חבילת צלילים</string>
-    <string name="sound_pack_delete_message">למחוק את חבילת הצלילים \'%s\'?</string>
-    <string name="sound_pack_status_active">פעיל</string>
-    <string name="sound_pack_size_mb_format">%.1f מ\"ב</string>
-    <string name="sound_pack_download_dialog_title">חבילות צלילים</string>
-    <string name="sound_pack_download_dialog_desc">הורד חבילות צלילי מקשים מהקהילה או ייבא חבילות .zip משלך.</string>
-    <string name="sound_pack_delete_button">מחק</string>
 <string name="sound_pack_downloaded_activated">%s הורד והופעל</string>
     <string name="sound_pack_download_failed">הורדת %s נכשלה</string>
     <string name="sound_pack_deleted_format">%s נמחק</string>
@@ -1562,15 +1297,11 @@
     <string name="clipboard_action_deselect_all">בטל את הבחירה בכולם</string>
     <string name="clipboard_action_pin">פִּין</string>
     <string name="clipboard_action_unpin">לְהוֹצִיא סִיכָּה</string>
-    <string name="clipboard_action_edit">לַעֲרוֹך</string>
-    <string name="clipboard_action_delete">לִמְחוֹק</string>
     <string name="clipboard_action_select">לִבחוֹר</string>
-    <string name="clipboard_options_title">אפשרויות קליפ</string>
     <string name="clipboard_items_deleted">%1$d פריטים נמחקו</string>
     <string name="shift_recapitalizes_word">Shift משנה אותיות רישיות במילה שהוקלדה</string>
     <string name="shift_recapitalizes_word_summary">לחיצה על Shift בסוף מילה עוברת בין אותיות קטנות, אותיות רישיות ורישיות (עם Caps Lock)</string>
     <string name="action_back">בְּחֲזָרָה</string>
-    <string name="action_clear_search">נקה חיפוש</string>
     <string name="touchpad_close">סגור את מצב לוח המגע</string>
     <string name="text_expander_greeting_morning">בוקר טוב</string>
     <string name="text_expander_greeting_afternoon">צהריים טובים</string>
@@ -1588,7 +1319,7 @@
     <string name="voice_plugin_connect">לְחַבֵּר</string>
     <string name="voice_plugin_uninstall">הסר את ההתקנה</string>
     <string name="voice_plugin_update_available_msg">עדכון זמין עבור הפלאגין הקולי!\nגרסה מותקנת:%1$s\nגרסה אחרונה:%2$s\n\nבקר בדף ההפצה של GitHub כדי להוריד ולעדכן.</string>
-    <string name="voice_plugin_active_msg">הפלאגין הקולי פעיל (גרסה%1$s).\n\nתוסף הקול של LeanType מטפל בהסקת דיבור לטקסט במכשיר בעל ביצועים גבוהים.</string>
+    <string name="voice_plugin_active_msg">הפלאגין הקולי פעיל (גרסה%1$s).</string>
     <string name="voice_plugin_disconnected_msg">פלאגין קולי מותקן במכשיר זה, אך מנותק כעת.\n\nהקש על \'התחבר\' כדי ליצור חיבור.</string>
     <string name="voice_plugin_download_latest_msg">הורד את התוסף הקולי האחרון (גרסה%1$s) מ-GitHub כדי לאפשר הקלדה קולית פרטית ומהירה במצב לא מקוון.</string>
     <string name="voice_plugin_download_required_msg">קלט קולי במצב לא מקוון דורש את תוסף הקול LeanType (com.leanbitlab.leantype.voice.offline).\n\nהורד את הפלאגין הקולי מ-GitHub כדי לאפשר הקלדה קולית פרטית ומהירה במצב לא מקוון.</string>
@@ -1637,15 +1368,13 @@
     <string name="voice_cpu_threads_6">6 שרשורים (ביצועים גבוהים)</string>
     <string name="voice_cpu_threads_8">8 חוטים (מהירות מרבית)</string>
     <string name="voice_custom_prompt_title">הנחיה אוצר מילים והקשר</string>
-    <string name="voice_custom_prompt_desc">מדריך Whisper עם מונחים טכניים, שמות, סלנג או ז\'רגון</string>
-    <string name="voice_whisper_keep_loaded_title">שמור על Whisper טעון</string>
+    <string name="voice_custom_prompt_desc">מונחים טכניים, שמות, סלנג או ז\'רגון</string>
     <string name="voice_keep_loaded_always">שמור תמיד בזיכרון</string>
     <string name="voice_keep_loaded_15m">שמור בזיכרון למשך 15 דקות</string>
     <string name="voice_keep_loaded_5m">שמור בזיכרון למשך 5 דקות</string>
     <string name="voice_keep_loaded_1m">שמור בזיכרון למשך דקה</string>
     <string name="voice_keep_loaded_never">לפרוק מיד לאחר הפגישה</string>
     <string name="voice_ai_provider_model_title">ספק בינה מלאכותית ודגם קול</string>
-    <string name="voice_whisper_import_dispatched">יבוא דגם Whisper נשלח</string>
     <string name="voice_model_import_failed_format">ייבוא ​​המודל נכשל:%s</string>
     <string name="voice_model_multilingual">רב לשוני</string>
     <string name="app_quirks_hide_suggestion_strip">הסתר רצועת הצעות</string>
@@ -1654,7 +1383,6 @@
     <string name="app_quirks_hide_toolbar_summary">הסתר מקשי סרגל כלים, פעולות וכפתור הרחבה בעת הקלדה באפליקציה זו</string>
     <string name="app_quirks_badge_no_suggestions">אין הצעות</string>
     <string name="app_quirks_badge_no_toolbar">ללא סרגל</string>
-    <string name="text_expander_tag_desc_date_format">תאריך מעוצב (למשל%date:yyyy/MM/dd% או%date:format(pattern)%)</string>
     <string name="app_quirks_always_show_suggestions">הצג תמיד הצעות</string>
     <string name="app_quirks_always_show_suggestions_summary">התעלם מהבקשות של אפליקציה זו להשבית הצעות</string>
     <string name="app_quirks_badge_always_suggestions">תמיד הצעות</string>
@@ -1674,32 +1402,24 @@
     <string name="gif_error_timeout">תם הזמן הקצוב</string>
     <string name="gif_error_busy">תוסף GIF תפוס, נסה שוב</string>
     <string name="gif_error_generic">לא ניתן היה לטעון קובצי GIF</string>
-    <string name="gif_insertion_unsupported">האפליקציה אינה תומכת בהכנסת GIF</string>
-    <string name="gif_install_plugin">התקן תוסף GIF</string>
     <string name="gif_settings_title">חיפוש GIF</string>
     <string name="gif_plugin_status_title">סטטוס הפלאגין</string>
     <string name="gif_plugin_not_installed_desc">תוסף GIF מספק חיפוש והוספה עבור GIPHY, Klipy וספקים אחרים מבלי להעניק גישה לרשת למקלדת.</string>
     <string name="gif_plugin_untrusted_desc">חתימת הפלאגין GIF המותקן אינה תואמת לאישור המהימן.</string>
     <string name="gif_plugin_unavailable_desc">שירות הפלאגין GIF אינו מגיב. אנא הפעל את הפלאגין פעם אחת או אמת את ההרשאות שלו.</string>
-    <string name="gif_download_plugin">הורד תוסף</string>
     <string name="gif_providers_title">ספקים זמינים</string>
     <string name="gif_dialog_title">הגדר מפתח API</string>
     <string name="gif_provider_configured">מוגדר</string>
     <string name="gif_provider_not_configured">נדרש מפתח API</string>
     <string name="gif_enter_api_key">הזן מפתח API</string>
-    <string name="gif_clear_key">בָּרוּר</string>
-    <string name="gif_save">לְהַצִיל</string>
     <string name="gif_connecting">מְקַשֵׁר…</string>
     <string name="gif_api_key_saved">מפתח API נשמר</string>
     <string name="gif_api_key_cleared">מפתח API נוקה</string>
     <string name="gif_provider_active">פָּעִיל</string>
-    <string name="gif_set_as_active">הגדר כפעיל</string>
-    <string name="gif_search_hint_provider">חפש%s…</string>
     <string name="gif_search_clear">נקה חיפוש</string>
     <string name="gif_retry">נסה שוב</string>
     <string name="gif_open_settings">פתח את ההגדרות</string>
     <string name="gif_no_results_query">לא נמצאו קובצי GIF עבור \"%s\"</string>
-    <string name="gif_inserting">שולח GIF...</string>
     <string name="gif_category_gifs">קובצי GIF</string>
     <string name="gif_category_stickers">מדבקות</string>
     <string name="gif_category_memes">ממים</string>
@@ -1737,25 +1457,19 @@
     <string name="cjk_candidate_prev_page">מועמדים קודמים</string>
     <string name="cjk_candidate_next_page">המועמדים הבאים</string>
     <string name="cjk_settings_title">קלט CJK</string>
-    <string name="cjk_settings_summary">מנוע הרכב סיני, יפני וקוריאני</string>
     <string name="cjk_plugin_management">ניהול תוספים</string>
     <string name="load_cjk_plugin">טען תוסף CJK companion</string>
-    <string name="load_cjk_plugin_summary">מספק המרת פיניין סינית ו-Romaji-Kana-Kanji יפנית</string>
-    <string name="load_cjk_plugin_button_delete">מחק תוסף</string>
     <string name="load_cjk_plugin_success">תוסף CJK יובא בהצלחה</string>
     <string name="load_cjk_plugin_failed">טעינת ה-APK של הפלאגין CJK נכשלה</string>
     <string name="cjk_plugin_active_status">תוסף פעיל</string>
     <string name="cjk_plugin_active_version_status">תוסף פעיל (v%s)</string>
-    <string name="cjk_plugin_not_installed">תוסף לא מותקן</string>
     <string name="cjk_plugin_downloading">מוריד את הפלאגין CJK...</string>
     <string name="cjk_plugin_update_available_dialog">עדכון זמין עבור הפלאגין CJK!\nגרסה מקומית:%1$s\nגרסה אחרונה:%2$s\n\nהאם ברצונך להוריד ולעדכן?</string>
     <string name="cjk_plugin_active_warning">הפלאגין CJK companion פעיל (גרסה%s).\n\nאזהרה: טעינת קוד חיצוני עלולה להיות סיכון אבטחה. השתמש רק בתוסף ממקור שאתה סומך עליו.</string>
     <string name="cjk_plugin_download_dialog_msg">הורד או טען את הפלאגין הרשמי של LeanType CJK (APK) כדי לאפשר כניסת Pinyin סינית ו-Romaji-Kana-Kanji יפנית.\n\nאזהרה: טעינת קוד חיצוני עלולה להיות סיכון אבטחה. השתמש רק בתוסף ממקור שאתה סומך עליו.</string>
     <string name="cjk_plugin_download_dialog_version_msg">הורד או טען את הפלאגין LeanType CJK (%s) כדי לאפשר כניסת Pinyin סינית ו-Romaji-Kana-Kanji יפנית.\n\nאזהרה: טעינת קוד חיצוני עלולה להיות סיכון אבטחה. השתמש רק בתוסף ממקור שאתה סומך עליו.</string>
-    <string name="cjk_plugin_button_download">הורד והתקן</string>
     <string name="cjk_plugin_button_download_version">הורד והתקן (%s)</string>
     <string name="cjk_plugin_button_update_version">עדכן ל-%s</string>
-    <string name="cjk_plugin_button_load_storage">טעינה מאחסון (APK)</string>
     <string name="cjk_plugin_loaded_restarting">תוסף CJK נטען. מופעל מחדש...</string>
     <string name="cjk_plugin_removed_restarting">תוסף CJK הוסר. מופעל מחדש...</string>
     <string name="cjk_plugin_open_browser_toast">פתיחת מהדורות GitHub בדפדפן... הורד את ה-APK והשתמש ב\'טען מאחסון\'</string>
@@ -1789,33 +1503,227 @@
     <string name="message_keycodes_reference">הפניה לקודי מפתח ופעולות:%s</string>
     <string name="updates_plugins_title">תוספים נלווים</string>
     <string name="updates_plugin_update_available">גרסה חדשה%sזמינה</string>
-    <string name="updates_plugin_updates_found">עדכוני פלאגין זמינים</string>
-    <string name="fine_tune_theme_summary">התאם את רדיוס הפינות, צבע סרגל הניווט, טשטוש הרקע וסמלים מותאמים אישית</string>
-    <string name="fine_tune_key_previews_summary">הגדר את גודל התצוגה המקדימה של קופצים, רדיוס, היסט אנכי ומהירות הנפשה</string>
-    <string name="fine_tune_keyboard_layout_summary">התאם את ריפוד הצד והתחתון, צמצם את מרווחי המקשים, המרווחים המפוצלים וקנה המידה של הגופן</string>
-    <string name="fine_tune_haptics_summary">הגדר את בחירת המנוע ההפטי, משרעת הרטט ועקוף \'נא לא להפריע\'</string>
-    <string name="fine_tune_additional_keys_summary">הגדר ספרות מקומיות, שורות מספרי סמלים, מקשי בורר והתנהגות קופצת</string>
-    <string name="fine_tune_clipboard_summary">התאם את סדר הפריטים המוצמדים, הקיפול וגודל הגופן של הלוח</string>
-    <string name="fine_tune_toolbar_summary">הגדר הרחבה אוטומטית, הקלדת הסתרה אוטומטית, יישור מקשים ומצבי מקלדת חומרה</string>
-    <string name="fine_tune_gesture_summary">הגדר מיקום תצוגה מקדימה צפה, מהירות דהיית שובל והקלדת תנועות מודעות למרחב</string>
-    <string name="fine_tune_swipes_summary">הגדר פעולות החלקה אנכית, מרחקי החלקה, רגישות והגדרות משטח מגע</string>
-    <string name="fine_tune_advanced_summary">הגדר פריסות מקלדת חומרה, זיהוי כתובות אתרים ודגלים ניסיוניים</string>
     <string name="fine_tune_foldable_title">תצוגה מתקפלת וגדולה</string>
-    <string name="fine_tune_foldable_summary">הגדר את גובה המקלדת, פריסה מפוצלת וריפוד כשהיא פתוחה</string>
     <string name="unfolded_keyboard_height_scale">גובה מקלדת פתוחה</string>
     <string name="unfolded_bottom_padding_scale">ריפוד תחתון פרוש</string>
     <string name="unfolded_split_keyboard">מקלדת מפוצלת כשהיא פתוחה</string>
     <string name="unfolded_split_spacer_scale">סולם מרווח מפוצל פרוש</string>
-    <string name="fine_tune_autocorrect_title">תיקון אוטומטי</string>
-    <string name="fine_tune_prediction_title">פרטי חיזוי</string>
-    <string name="fine_tune_theme_title">נושא וגבולות</string>
     <string name="fine_tune_key_previews_title">חלונות קופצים ותצוגות מקדימות מפתח</string>
-    <string name="fine_tune_keyboard_layout_title">גודל מקלדת ופונטים</string>
-    <string name="fine_tune_haptics_title">הפטיקה ורטט</string>
-    <string name="fine_tune_additional_keys_title">מפתחות משניים ופריסה</string>
-    <string name="fine_tune_clipboard_title">התנהגות הלוח</string>
     <string name="fine_tune_toolbar_title">התנהגות סרגל הכלים</string>
     <string name="fine_tune_gesture_title">הקלדת תנועות</string>
     <string name="fine_tune_swipes_title">תנועות החלקה ומשטח מגע</string>
     <string name="fine_tune_advanced_title">מקלדות פיזיות וניסיוניות</string>
+    <string name="layout_symbols_cjk">סמלים (סינית / CJK)</string>
+    <string name="import_blocked_words">ייבא מילים חסומות</string>
+    <string name="export_blocked_words">ייצא מילים חסומות</string>
+    <string name="blocked_words_imported_count">%1$dמילים חסומות יובאו (%2$dכפילויות דילגו)</string>
+    <string name="blocked_words_exported_count">ייצאו%1$dמילים חסומות</string>
+    <string name="blocked_words_no_words_to_export">אין מילים חסומות לייצוא</string>
+    <string name="blocked_words_import_failed">ייבוא ​​מילים חסומות נכשל:%1$s</string>
+    <string name="blocked_words_export_failed">ייצוא מילים חסומות נכשל:%1$s</string>
+    <string name="select_import_language">בחר שפת ברירת מחדל עבור מילים מיובאות ללא תגי שפה:</string>
+    <string name="clear_learned_words_title">מילים נלמדות ברורות</string>
+    <string name="clear_learned_words_success">מילים נלמדות נוקו</string>
+    <string name="space_swipe_delete_word_entry">מחק מילה</string>
+    <string name="personal_dict_export">ייצוא מילון</string>
+    <string name="personal_dict_exported_count">ייצאו%1$dמילים</string>
+    <string name="personal_dict_export_failed">הייצוא נכשל:%1$s</string>
+    <string name="auto_pair_symbols_title">התאמה אוטומטית של סמלים</string>
+    <string name="auto_pair_symbols_summary">הוסף אוטומטית סוגריים סוגרים, מרכאות וסימני כותרת</string>
+    <string name="font_style">סגנון גופן</string>
+    <string name="style_active_indicator">סגנון פעיל:%s</string>
+    <string name="style_active_none">אין (טקסט רגיל)</string>
+    <string name="style_plain">נוֹרמָלִי</string>
+    <string name="setup_skip_action">דלג להגדרות</string>
+    <string name="setup_wizard_title">אשף ההגדרה</string>
+    <string name="setup_not_active_title">אפשר %s</string>
+    <string name="setup_not_active_summary">הקש כדי להשלים את הגדרת המקלדת</string>
+    <string name="setup_welcome_summary">הפעל את אשף ההגדרה והתצורה הראשוניים</string>
+    <string name="localized_numbers_in_popups">מספרים מקומיים בחלונות קופצים</string>
+    <string name="localized_numbers_in_popups_summary">הצג ספרות מקומיות בחלונות קופצים של שורת מספרים כאשר שורת המספרים משתמשת בספרות לטיניות</string>
+    <string name="text_expander_suggestions_title">הצג בהצעות</string>
+    <string name="text_expander_suggestions_summary">הצג קטעי טקסט הניתנים להרחבה ברצועת ההצעות בזמן ההקלדה.</string>
+    <string name="text_expander_suggestions_only_title">הצעה בלבד (ללא הרחבה אוטומטית)</string>
+    <string name="text_expander_suggestions_only_summary">הרחב טקסט רק כאשר הוא נבחר מתוך הצעות, מניעת הכנסה אוטומטית.</string>
+    <string name="portrait">דְיוֹקָן</string>
+    <string name="proofread_error">הגהה נכשלה:%s</string>
+    <string name="proofread_no_text">אין טקסט להגהה</string>
+    <string name="proofread_no_api_key">מפתח API של Gemini לא מוגדר. עבור אל הגדרות ← שילוב AI.</string>
+    <string name="restart_ime_title">הפעל מחדש את המקלדת</string>
+    <string name="restart_ime_summary">טען מחדש את כל הדגמים, התוספים ושירותי הרקע</string>
+    <string name="restart_ime_dialog_title">תהליך טעינה מחדש</string>
+    <string name="restart_ime_dialog_message">פעולה זו תסיים את תהליך המקלדת ותפעיל מחדש את ההגדרות. כל הדגמים, התוספים ושירותי הרקע ייטענו מחדש בצורה נקייה.</string>
+    <string name="restart_ime_confirm">הפעל מחדש עכשיו</string>
+    <string name="text_expander_all_as_text">עורך קבוצתי</string>
+    <string name="text_expander_all_title">עורך קבוצתי</string>
+    <string name="text_expander_shortcuts_count">%d קיצורי דרך</string>
+    <string name="text_expander_all_hint">פורמט: === קיצור דרך === ולאחריו טקסט ההרחבה</string>
+    <string name="text_expander_save_file">שמור כקובץ</string>
+    <string name="text_expander_file_name">text_shortcuts.txt</string>
+    <string name="text_expander_file_error">לא ניתן היה לקרוא או לכתוב את הקובץ</string>
+    <string name="text_expander_restore_previous">שחזר את הקודם</string>
+    <string name="text_expander_restore_previous_confirm">לשחזר את קיצורי הדרך כפי שהיו לפני השמירה האחרונה? המצב הנוכחי נשמר, כך שתוכל לחזור אחורה.</string>
+    <string name="text_expander_no_changes">אין שינויים</string>
+    <string name="text_expander_saved">נשמר</string>
+    <string name="text_expander_save_question">לשמור שינויים?</string>
+    <string name="text_expander_changes">%1$dחדש,%2$dהשתנה,%3$dנמחק</string>
+    <string name="text_expander_changes_deleted">נמחק:%s</string>
+    <string name="text_expander_errors_title">נא לתקן</string>
+    <string name="text_expander_error_text_before">שורה%d: טקסט לפני === קיצור הדרך === השורה הראשונה</string>
+    <string name="text_expander_error_empty_shortcut">שורה%d: קיצור דרך חסר</string>
+    <string name="text_expander_error_space">שורה%1$d: אין רווחים ב- \"%2$s\"</string>
+    <string name="text_expander_error_empty_text">שורה%1$d: אין טקסט עבור \"%2$s\"</string>
+    <string name="text_expander_error_duplicate">שורה%1$d: \"%2$s\" מופיעה פעמיים</string>
+    <string name="text_expander_error_regex">שורה%1$d: ביטוי רגולרי לא חוקי \"%2$s\"</string>
+    <string name="text_expander_discard_title">למחוק את השינויים שלך?</string>
+    <string name="text_expander_discard">לְהַשְׁלִיך</string>
+    <string name="text_expander_options_category">תְצוּרָה</string>
+    <string name="text_expander_tools_category">ניהול וכלים</string>
+    <string name="text_expander_guide_title">מדריך מקוון והתייחסות תחביר</string>
+    <string name="text_expander_guide_summary">מדריך שלם למצייני מיקום דינמיים, דפוסי ביטויים רגילים ומשתנים</string>
+    <string name="text_expander_all_as_text_summary">עריכה, ייצוא וייבוא קיצורי דרך בטקסט רגיל</string>
+    <string name="text_expander_attach_image">צרף תמונה או תמונה</string>
+    <string name="text_expander_attach_image_desc">בחר תמונה, דיאגרמה או תמונה מהאחסון</string>
+    <string name="text_expander_remove_image">הסר תמונה</string>
+    <string name="text_expander_image_shortcut_badge">תַצלוּם</string>
+    <string name="text_expander_image_optional_label">כיתוב או תווית אופציונליים</string>
+    <string name="text_expander_delete_confirm_title">מחק קיצור דרך</string>
+    <string name="text_expander_delete_confirm_message">האם אתה בטוח שברצונך למחוק את \"%s\"?</string>
+    <string name="text_expander_create_first_button">צור קיצור דרך</string>
+    <string name="text_expander_file_too_large">התמונה שנבחרה חורגת ממגבלת הגודל המקסימלית (20 MB)</string>
+    <string name="text_expander_image_attached">תמונה מצורפת</string>
+    <string name="active_keyboards_title">מקלדות פעילות</string>
+    <string name="add_language_title">הוסף שפה</string>
+    <string name="add_language_summary">נהל ואפשר שפות הקלדה</string>
+    <string name="auto_correct_indicator_underline_title">קו תחתון של מחוון תיקון אוטומטי</string>
+    <string name="auto_correct_indicator_underline_summary">הצג קו תחתון מתחת למילים שיתוקנו אוטומטית בזמן ההקלדה</string>
+    <string name="after_keyboard_reopen">פותחים מחדש את המקלדת</string>
+    <string name="text_expander_image_missing">קובץ התמונה לא נמצא. ערוך את קיצור הדרך כדי לצרף אותו מחדש.</string>
+    <string name="text_expander_image_missing_short">תמונה חסרה - הקש כדי לצרף מחדש</string>
+    <string name="text_expander_image_load_failed">לא ניתן לטעון או לעבד את התמונה שנבחרה</string>
+    <string name="text_expander_image_processing">מכין תמונה...</string>
+    <string name="voice_max_duration_10m">10 דקות</string>
+    <string name="text_expander_prefix_autocomplete_title">קיצורי השלמה אוטומטית</string>
+    <string name="text_expander_prefix_autocomplete_summary">הצע התאמות חלקיות לקיצורי טקסט ותמונה ללא קידומת לאחר הקלדת 2+ תווים (קיצורי קיצור גם השלמה אוטומטית).</string>
+    <string name="unfolded_side_padding_scale">ריפוד צד פרוש</string>
+    <string name="voice_futo_models_title">מודלים קוליים של FUTO (ACFT)</string>
+    <string name="button_browse">לְדַפדֵף</string>
+    <string name="voice_transcribe_while_speaking_title">תמלל תוך כדי דיבור</string>
+    <string name="voice_piecewise_field_changed">ההכתבה הופסקה: שדה הטקסט השתנה, השאר לא הוכנס</string>
+    <string name="settings_search_show_in_screen">הצג במסך שלו</string>
+    <string name="custom_text_styles_title">סגנונות טקסט מותאמים אישית</string>
+    <string name="custom_text_styles_summary">סגנון אחד בכל שורה. פורמט: שם: בסגנון A-Z a-z 0-9 (52 או 62 תווים).</string>
+    <string name="voice_transcribe_while_speaking_summary">המתנה קצרה יותר לתכתיבים ארוכים</string>
+    <string name="backup_category_personal_dictionary">מילון אישי</string>
+    <string name="backup_category_text_expander">מרחיב טקסט</string>
+    <string name="gif_pack_close">סגור חבילה</string>
+    <string name="settings_screen_gestures_swipes">מחוות והחלקות</string>
+    <string name="settings_category_input_sound_vibration">קלט, צליל ורטט</string>
+    <string name="settings_category_size_layout_fonts">גודל, פריסה וגופנים</string>
+    <string name="settings_group_keyboard">מקלדת</string>
+    <string name="settings_group_typing">הקלדה</string>
+    <string name="settings_group_extras">תוספות</string>
+    <string name="settings_group_system">מערכת</string>
+    <string-array name="translate_language_names">
+        <item>אנגלית</item>
+        <item>ספרדית</item>
+        <item>צרפתית</item>
+        <item>גרמנית</item>
+        <item>איטלקית</item>
+        <item>פורטוגזית</item>
+        <item>סינית (פשוט)</item>
+        <item>סינית (מסורתי)</item>
+        <item>יפנית</item>
+        <item>קוריאנית</item>
+        <item>ערבית</item>
+        <item>רוסית</item>
+        <item>הינדי</item>
+        <item>בנגלית</item>
+        <item>אינדונזית</item>
+        <item>הולנדית</item>
+        <item>טורקית</item>
+        <item>פולנית</item>
+        <item>אוקראינית</item>
+        <item>שוודית</item>
+        <item>דנית</item>
+        <item>נורווגית</item>
+        <item>פינית</item>
+        <item>יוונית</item>
+        <item>עברית</item>
+        <item>תאית</item>
+        <item>וייטנאמית</item>
+        <item>טמילית</item>
+        <item>טלוגו</item>
+        <item>מראטהית</item>
+        <item>גוג׳ארטי</item>
+        <item>קנאדה</item>
+        <item>מליאלאם</item>
+        <item>אורדו</item>
+        <item>פרסית</item>
+        <item>סווהילי</item>
+        <item>רומנית</item>
+        <item>צ׳כית</item>
+        <item>הונגרית</item>
+        <item>פיליפינית (טאגאלוג)</item>
+        <item>מלאית</item>
+        <item>סרבית</item>
+        <item>קרואטית</item>
+        <item>בולגרית</item>
+        <item>סלובקית</item>
+        <item>סלובנית</item>
+        <item>ליטאית</item>
+        <item>לטבית</item>
+        <item>אסטונית</item>
+        <item>קטלאנית</item>
+        <item>בסקית</item>
+    </string-array>
+    <string name="language_pack_title">תרגום היישום</string>
+    <string name="language_pack_installed">%s: מותקן</string>
+    <string name="language_pack_missing">%s: לא מותקן, היישום מוצג באנגלית</string>
+    <string name="language_pack_dialog_title">תרגום עבור %s</string>
+    <string name="language_pack_dialog_message">כדי לשמור על גודל היישום קטן, התרגומים שלו מורדים בנפרד. הורד את התרגום עבור %s או ייבא אותו מקובץ.</string>
+    <string name="language_pack_download_failed">ההורדה נכשלה. אין עדיין תרגום זמין לגרסת יישום זו.</string>
+    <string name="language_pack_wrong_build">קובץ תרגום זה נוצר עבור גרסת יישום אחרת.</string>
+    <string name="language_pack_invalid">קובץ זה אינו קובץ תרגום.</string>
+    <string name="storage_language_packs">תרגומי אפליקציה (%d)</string>
+    <string name="storage_item_language_pack_desc">תרגום אפליקציה שהורד (מחרוזות ממשק)</string>
+    <string name="storage_type_language_pack">תרגום אפליקציה</string>
+    <string name="ocr_camera_failed">המצלמה לא הצליחה להתחיל. הקש כדי לנסות שוב.</string>
+    <string name="handwriting_not_recognized">לא ניתן לזהות את כתב היד. נסה שוב.</string>
+    <string name="cursor_swipe_step">מרחק החלקת הסמן</string>
+    <string name="cursor_swipe_step_summary">מרחק האצבע עבור כל תו בעת החלקה על מקש הרווח או מקש המחיקה. ככל שהערך גבוה יותר, התנועה איטית יותר</string>
+    <string name="ai_cancelled">בקשת ה-AI בוטלה</string>
+    <string name="learned_words">מילים שנלמדו</string>
+    <string name="learned_words_summary">הצג ומחק מילים בודדות שנלמדו מההקלדה</string>
+    <string name="learned_words_empty">עדיין אין מילים שנלמדו עבור השפות הנוכחיות של המקלדת</string>
+    <string name="clear_learned_words_details">פעולה זו מוחקת כל מילה והצעת מילה הבאה שנלמדו מההקלדה שלך, בכל השפות. המילון האישי והמילים החסומות יישמרו. לא ניתן לבטל פעולה זו.</string>
+    <string name="auto_add_learned_words">הוספה אוטומטית של מילים נלמדות</string>
+    <string name="auto_add_learned_words_summary">שמירת מילים שהמקלדת לומדת מההקלדה שלך במילון האישי של המכשיר</string>
+    <string name="prefs_physical_key_long_press_popup">החזק מקשים פיזיים כדי להציג תווים קופצים</string>
+    <string name="prefs_physical_key_long_press_popup_summary">החזקת מקש פיזי מציגה את התווים של התפריט הקופץ שלו בשורת ההצעות. בחר תו כדי להחליף את האות שהקלדת</string>
+    <string name="clipboard_history_retention">שמירת היסטוריה</string>
+    <string name="abbreviation_unit_hours">%s ש׳</string>
+    <string name="abbreviation_unit_days">%s ימ׳</string>
+    <string name="abbreviation_unit_months">%s ח׳</string>
+    <string name="abbreviation_unit_years">%s שנ׳</string>
+    <string name="theme_name_dynamic_vivid">צבעים דינמיים (עזים)</string>
+    <string name="theme_name_warm_night">לילה חם</string>
+    <string name="theme_name_high_contrast_light">ניגודיות גבוהה בהיר</string>
+    <string name="theme_name_high_contrast_dark">ניגודיות גבוהה כהה</string>
+    <string name="theme_name_arctic">ארקטי</string>
+    <string name="theme_name_solar_light">שמש בהיר</string>
+    <string name="theme_name_solar_dark">שמש כהה</string>
+    <string name="theme_name_ocean">אוקיינוס</string>
+    <string name="theme_name_dynamic_subtle">צבעים דינמיים (עדינים)</string>
+    <string name="theme_name_clean_light">נקי בהיר</string>
+    <string name="theme_name_clean_dark">נקי כהה</string>
+    <string name="theme_name_graphite">גרפיט</string>
+    <string name="theme_name_pure_black">שחור מוחלט (מעומעם)</string>
+    <string name="theme_name_deep_sea">ים עמוק</string>
+    <string name="theme_name_pastel">פastel</string>
+    <string name="auto">אוטומטי</string>
+    <string name="layout_handwriting_bottom_row">שורה תחתונה של כתיבת יד</string>
+    <string name="layout_handwriting_bottom_row_with_action">שורה תחתונה של כתיבת יד עם מקש פעולה</string>
+    <string name="fade_unavailable_toolbar_keys">הסתר מקשים לא זמינים</string>
+    <string name="sponsor_dialog_monthly_message">LeanType חינמי, ללא פרסומות או מעקב. 25 אנשים שתורמים 5$ בחודש יאפשרו לפתח אותו באופן פעיל. האם תהיו חלק מהם?</string>
 </resources>

@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import kotlin.test.assertNotEquals
+import org.robolectric.annotation.GraphicsMode
+import helium314.keyboard.keyboard.MainKeyboardView
+import helium314.keyboard.keyboard.KeyboardTheme
+import android.view.ContextThemeWrapper
+import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import androidx.core.content.edit
 import com.android.inputmethod.keyboard.ProximityInfo
+import helium314.keyboard.accessibility.KeyboardAccessibilityDelegate
+import helium314.keyboard.keyboard.KeyboardView
+import helium314.keyboard.keyboard.FlickDirection
 import helium314.keyboard.keyboard.Key
+import helium314.keyboard.keyboard.KeyFlick
 import helium314.keyboard.keyboard.Key.KeyParams
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.internal.KeySpecParser.KeySpecParserError
+import helium314.keyboard.keyboard.internal.KeyboardBottomRowGeometry
 import helium314.keyboard.keyboard.internal.KeyboardBuilder
 import helium314.keyboard.keyboard.internal.KeyboardParams
 import helium314.keyboard.keyboard.internal.TouchPositionCorrection
@@ -20,17 +32,21 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.POPUP_KEYS_NORMAL
 import helium314.keyboard.keyboard.internal.keyboard_parser.addLocaleKeyTextsToParams
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.PhysicalKeyChoices
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.LayoutType.Companion.toExtraValue
+import helium314.keyboard.latin.utils.LayoutUtils
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.clearCustomToolbarKeyCodes
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.withMoreSymbols
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -45,6 +61,9 @@ import java.util.Locale
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import helium314.keyboard.latin.utils.POPUP_KEYS_ORDER_DEFAULT
+import helium314.keyboard.latin.common.Constants.Separators
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
@@ -385,6 +404,36 @@ f""", // no newline at the end
     }]]""", Expected('\''.code, "'", popups = listOf("!", "\"").map { it to it.first().code }))
     }
 
+    @Test fun keyboardStateSelectorSplit() {
+        val json = """[[
+      { "label": "c" },
+      { "$": "keyboard_state_selector", "split": { "label": "v" } },
+      { "$": "keyboard_state_selector", "split": { "label": "delete", "width": 0.1 }, "default": { "label": "delete", "width": 0.2 } }
+    ]]"""
+        fun parse() = LayoutParser.parseJsonString(json).flatten().mapNotNull { it.compute(params) }
+
+        val notSplit = parse()
+        assertEquals(listOf("c", "delete"), notSplit.map { it.label })
+        assertEquals(0.2f, notSplit[1].width)
+
+        params.mId = KeyboardId(KeyboardId.ELEMENT_ALPHABET, KeyboardLayoutSet.Params().apply {
+            mEditorInfo = EditorInfo()
+            mSubtype = RichInputMethodSubtype.emojiSubtype
+            mIsSplitLayoutEnabled = true
+        })
+        val split = parse()
+        assertEquals(listOf("c", "v", "delete"), split.map { it.label })
+        assertEquals(0.1f, split[2].width)
+
+        // number layouts are never split, also not in split mode
+        params.mId = KeyboardId(KeyboardId.ELEMENT_NUMPAD, KeyboardLayoutSet.Params().apply {
+            mEditorInfo = EditorInfo()
+            mSubtype = RichInputMethodSubtype.emojiSubtype
+            mIsSplitLayoutEnabled = true
+        })
+        assertEquals(listOf("c", "delete"), parse().map { it.label })
+    }
+
     @Test fun layoutDirectionSelector() {
         assertIsExpected("""[[{ "$": "layout_direction_selector",
       "ltr": { "code":   40, "label": "(", "popup": {
@@ -519,6 +568,83 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun `flicks in a layout are parsed, and never become popups or hints`() {
+        val labels = listOf("!swipe_n!\u00e4", "x", "!swipe_NE!undo", "!swipe_w!", "!swipe_q!z", "!swipe_s!a|!code/-10017")
+        val flicks = KeyFlick.parse(labels, params, true, Locale.GERMAN)!!
+        assertEquals(KeyFlick("\u00c4", null, 0xc4, "\u00c4"), flicks[FlickDirection.N.ordinal]!!.copy(outputText = "\u00c4"))
+        assertEquals("undo", flicks[FlickDirection.NE.ordinal]!!.icon)
+        assertEquals(KeyCode.UNDO, flicks[FlickDirection.NE.ordinal]!!.code)
+        assertEquals(KeyCode.NOT_SPECIFIED, flicks[FlickDirection.W.ordinal]!!.code)
+        assertEquals(KeyCode.ESCAPE, flicks[FlickDirection.S.ordinal]!!.code)
+        assertEquals(4, flicks.count { it != null })
+        assertEquals(null, KeyFlick.parse(listOf("x"), params, false, Locale.GERMAN))
+
+        params.mPopupKeyLabelSources.add(POPUP_KEYS_LAYOUT)
+        val key = LayoutParser.parseJsonString("""[[{ "label": "a", "popup": { "relevant": [
+            { "label": "!swipe_n!b" }, { "label": "x" } ] } }]]""")[0][0].compute(params)!!.toKeyParams(params)
+        assertEquals(listOf("x"), key.mPopupKeys?.map { it.mLabel })
+        assertEquals("x", key.mHintLabel)
+        assertEquals(null, key.flicks) // only used with flick typing
+        val onlyFlicks = LayoutParser.parseJsonString("""[[{ "label": "a", "popup": { "main": { "label": "!swipe_n!b" } } }]]""")
+        assertEquals(null, onlyFlicks[0][0].compute(params)!!.toKeyParams(params).mPopupKeys)
+    }
+
+    @Test fun `all flick actions exist and have an icon or label`() {
+        val actions = listOf(KeyFlick.actionsFor(",", true, false), KeyFlick.actionsFor(".", false, true),
+            KeyFlick.actionsFor("action", false, false), KeyFlick.actionsFor("delete", false, false), KeyFlick.actionsFor("emoji", false, false))
+        for (action in actions) {
+            val flicks = KeyFlick.parse(action!!, params, false, Locale.ENGLISH)!!.filterNotNull()
+            assertEquals(action.size, flicks.size)
+            flicks.forEach { assertTrue(it.code < 0 && it.code != KeyCode.MULTIPLE_CODE_POINTS && it.code != KeyCode.NOT_SPECIFIED, "$it") }
+        }
+        assertEquals(null, KeyFlick.actionsFor("a", false, false))
+    }
+
+    @Test fun accessibilityDispatchesOnlyAvailableFlicks() {
+        val name = LayoutUtilsCustom.getLayoutName("accessible", LayoutType.MAIN, Locale.ENGLISH)
+        val file = LayoutUtilsCustom.getLayoutFile(name, LayoutType.MAIN, latinIME)
+        val board = try {
+            file.writeText("q\nw\ne\n\na\nh !swipe_e!p !swipe_w!\nd\n\nz\nx\nc")
+            LayoutUtilsCustom.onLayoutFileChanged()
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, name, true)
+            buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET, flickTyping = true).first
+        } finally {
+            file.delete()
+            LayoutUtilsCustom.onLayoutFileChanged()
+        }
+        val events = mutableListOf<Int>()
+        val view = object : KeyboardView(ContextThemeWrapper(latinIME, KeyboardTheme.getKeyboardTheme(latinIME).mStyleId)) {
+            override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+                events.add(event.action)
+                return true
+            }
+        }
+        view.setKeyboard(board)
+        val provider = KeyboardAccessibilityDelegate(view, helium314.keyboard.keyboard.KeyDetector()).getAccessibilityNodeProvider(view)
+        val index = board.sortedKeys.indexOfFirst { it.code == 'h'.code }
+        val key = board.sortedKeys[index]
+        fun actions() = checkNotNull(provider.createAccessibilityNodeInfo(index)).actionList
+        val east = 0x01000000 + FlickDirection.E.ordinal
+        val blank = 0x01000000 + FlickDirection.W.ordinal
+        assertEquals("p", actions().single { it.id == east }.label.toString())
+        assertFalse(actions().any { it.id == blank })
+        assertFalse(provider.performAction(index, blank, null))
+        assertTrue(provider.performAction(index, east, null))
+        key.isEnabled = false
+        val disabledActions = actions().map { it.id }
+        for (action in listOf(east, android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
+            assertFalse(action in disabledActions)
+            assertFalse(provider.performAction(index, action, null))
+        }
+        assertTrue(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS in disabledActions)
+        key.isEnabled = true
+        board.mId.mEditorInfo.inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_PASSWORD
+        assertFalse(actions().any { it.id == east })
+        assertFalse(provider.performAction(index, east, null))
+        assertEquals(listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP), events)
+    }
+
     @Test fun popupSymbolAlpha() {
         val key = LayoutParser.parseJsonString("""[[{ "label": "c", "popup": {
           "main": { "code":   -10001, "label": "x" }
@@ -532,6 +658,36 @@ f""", // no newline at the end
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
         val (kb, keys) = buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_ALPHABET)
         assertEquals(kb.sortedKeys.size, keys.sumOf { it.size })
+    }
+
+    @Test fun `held physical key offers what the popup of the on-screen key inserts`() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.GERMAN, "qwerty", true)
+        for (element in listOf(KeyboardId.ELEMENT_ALPHABET, KeyboardId.ELEMENT_ALPHABET_AUTOMATIC_SHIFTED)) {
+            val (kb, _) = buildKeyboard(EditorInfo(), subtype, element)
+            fun choices(typed: Char) = PhysicalKeyChoices.find(kb.sortedKeys, typed.code, Locale.GERMAN)
+            val a = choices('a')
+            assertTrue(a.containsAll(listOf("@", "ä")), a.toString()) // symbols too
+            assertTrue(a.first() == "ä", a.toString()) // in popup order: the main language comes first
+            assertTrue("a" !in a && "A" !in a, a.toString())
+            assertTrue("ß" in choices('s'))
+            assertTrue("Ä" in choices('A') && "ä" !in choices('A'), choices('A').toString())
+            assertTrue("ẞ" in choices('S'))
+            assertTrue("1" in choices('q'), choices('q').toString())
+            assertEquals(emptyList(), choices(' '))
+        }
+    }
+
+    @Test fun `alt typing a digit picks a held key choice on keyboards without number keys`() {
+        fun pos(mode: String, alt: Boolean, ctrl: Boolean, char: Char) =
+            PhysicalKeyChoices.altDigitPosition(mode, alt, ctrl, char.code)
+        assertEquals(0, pos("alt", true, false, '1'))
+        assertEquals(8, pos("number", true, false, '9'))
+        assertEquals(null, pos("alt", true, false, '0'))
+        assertEquals(null, pos("alt", true, false, '@'))
+        assertEquals(null, pos("alt", false, false, '1'))
+        assertEquals(null, pos("alt", true, true, '1'))
+        assertEquals(null, pos("ctrl", true, false, '1'))
+        assertEquals(null, pos("disabled", true, false, '1'))
     }
 
     @Test fun `dvorak has 4 rows`() {
@@ -686,6 +842,19 @@ f""", // no newline at the end
         assertTrue(qPopupLabels.contains("~"))
     }
 
+    @Test fun bengaliUnijoyPopupKeysPrioritizeLayoutOverSymbols() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale("bn"), "bengali_unijoy", true)
+        val (_, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+        val allKeys = keys.flatten()
+
+        val kKey = allKeys.first { it.mLabel == "ক" }
+        assertEquals("খ", kKey.mHintLabel)
+        val kPopupLabels = kKey.mPopupKeys?.mapNotNull { it.mLabel } ?: emptyList()
+        assertEquals("খ", kPopupLabels.firstOrNull(), "Layout popup key 'খ' must precede symbols in popup keys")
+        // a key with popups of its own gets no symbols by position (#801)
+        assertTrue("+" !in kPopupLabels, "No positional symbols expected: $kPopupLabels")
+    }
+
     @Test fun turkishLayoutCustomMoreSymbolsAffectsButtons() {
         val customName = LayoutUtilsCustom.getLayoutName("custom_more_tr", LayoutType.MORE_SYMBOLS)
         // 12 keys in row 0 (with '[' on 11th and ']' on 12th), 11 keys in row 1, 9 keys in row 2 (with '<' on 8th and '>' on 9th)
@@ -722,6 +891,53 @@ f""", // no newline at the end
         assertTrue(cKey.mPopupKeys?.any { it.mLabel == ">" } == true)
     }
 
+    @Test fun `popups added for one keyboard do not stay in the cached layout`() {
+        for (layout in listOf("qwerty", "bengali_unijoy")) { // simple and json
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, layout, true)
+            val (kb, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+            assertTrue(keys.flatten().any { key -> key.mPopupKeys?.any { it.mLabel == "1" } == true }) // it was added
+            params.mId = kb.mId
+            val cached = LayoutParser.parseLayout(LayoutType.MAIN, params, latinIME).flatten()
+            assertTrue(cached.isNotEmpty())
+            assertTrue(cached.all { it.popup.numberLabel == null && it.popup.symbols == null }, layout)
+        }
+    }
+
+    @Test fun `the popup order of a symbols key is not used for letters`() {
+        val customName = LayoutUtilsCustom.getLayoutName("custom_more_order", LayoutType.MORE_SYMBOLS)
+        LayoutUtilsCustom.getLayoutFile(customName + "txt", LayoutType.MORE_SYMBOLS, latinIME).writeText("< !fixedOrder!3 ‹ ≤ «\n> !\n")
+        LayoutUtilsCustom.onLayoutFileChanged()
+        val layouts = LayoutType.getLayoutMap(null).apply {
+            put(LayoutType.MAIN, "turkish")
+            put(LayoutType.MORE_SYMBOLS, customName)
+        }
+        val subtype = SubtypeUtilsAdditional.createAdditionalSubtype(
+            Locale("tr"), "${Constants.Subtype.ExtraValue.KEYBOARD_LAYOUT_SET}=${layouts.toExtraValue()}", true, true
+        )
+        val (kb, _) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+        val q = kb.sortedKeys.first { it.label == "q" }
+        assertTrue(q.popupKeys!!.map { it.mLabel }.containsAll(listOf("<", "‹", "≤", "«")))
+        assertEquals(kb.sortedKeys.first { it.label == "e" }.mPopupKeysColumnAndFlags, q.mPopupKeysColumnAndFlags)
+        assertTrue(kb.sortedKeys.first { it.label == "w" }.popupKeys!!.any { it.mLabel == "!" }) // not a directive
+    }
+
+    @Test fun `the content of a layout with extra keys is the one of the layout`() {
+        val content = LayoutUtils.getContentWithPlus("qwertz+", Locale.GERMANY, latinIME)
+        assertTrue(content.startsWith("q\nw\ne\nr\nt\nz\n"), content.take(30))
+        assertTrue("ü" in content)
+    }
+
+    @Test fun `broken json is not accepted as a simple layout`() {
+        for (json in listOf(
+            """[[{ "label": "a", "bad": 1 }]]""",
+            """[ [ { "label": "a" } , { "label": "b" """,
+            "// comment\n[[\n{\n\"label\": \"a\"\n}",
+            "[[{ label: a, bad: 1 }]]",
+        )) assertFalse(LayoutUtilsCustom.checkLayout(json, latinIME), json)
+        for (layout in listOf("[\n]\n{\n}\n:", "[ { \" :\n]", "// a\nb", """[[{ "label": "a" }]]"""))
+            assertTrue(LayoutUtilsCustom.checkLayout(layout, latinIME), layout)
+    }
+
     @Test fun customLayoutBuildsSuccessfully() {
         val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
         val (kb, keys) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_CUSTOM1)
@@ -729,10 +945,240 @@ f""", // no newline at the end
         assertTrue(keys.isNotEmpty())
     }
 
-    private fun buildKeyboard(editorInfo: EditorInfo, subtype: InputMethodSubtype, elementId: Int): Pair<Keyboard, List<List<KeyParams>>> {
+    @Test fun japanese12KeyGrid() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+        val keys = rows.map { row -> row.filter { !it.isSpacer } }
+
+        // four rows of five keys: the grid brings its own side keys, nothing is added by the functional layout
+        assertEquals(listOf(5, 5, 5, 5), keys.map { it.size })
+        assertEquals(listOf("あ", "か", "さ"), keys[0].subList(1, 4).map { it.mLabel })
+        assertEquals(listOf("た", "な", "は"), keys[1].subList(1, 4).map { it.mLabel })
+        assertEquals(listOf("ま", "や", "ら"), keys[2].subList(1, 4).map { it.mLabel })
+        assertEquals(listOf("、", "わ", "。"), keys[3].subList(1, 4).map { it.mLabel })
+        assertEquals(KeyCode.DELETE, keys[0][4].mCode)
+        assertEquals(KeyCode.ARROW_LEFT, keys[1][0].mCode)
+        assertEquals(KeyCode.ARROW_RIGHT, keys[1][4].mCode)
+        assertEquals(KeyCode.LANGUAGE_SWITCH, keys[2][0].mCode)
+        assertEquals(Constants.CODE_SPACE, keys[2][4].mCode)
+        assertEquals(KeyCode.SYMBOL_ALPHA, keys[3][0].mCode)
+
+        // popups keep the order of the kana table and hold nothing else (no number or symbol hints added)
+        val popups = keys.flatten().associate { it.mLabel to it.mPopupKeys?.map { p -> p.mLabel }.orEmpty() }
+        assertEquals("あいうえおぁぃぅぇぉ", popups.getValue("あ").joinToString(""))
+        assertEquals("はひふへほばびぶべぼぱぴぷぺぽ", popups.getValue("は").joinToString(""))
+        assertEquals("たちつてとだぢづでどっ", popups.getValue("た").joinToString(""))
+        assertEquals("やゆよゃゅょ", popups.getValue("や").joinToString(""))
+
+        // every popup is typed as exactly its own kana
+        keys.flatten().filter { it.mLabel != null && popups.getValue(it.mLabel).isNotEmpty() }.forEach { key ->
+            key.mPopupKeys!!.forEach { assertEquals(it.mLabel!!.single().code, it.mCode, "popup ${it.mLabel}") }
+        }
+    }
+
+    @Test fun japanese12KeyFlicksAreTheStandardOnes() {
+        val content = latinIME.assets.open("layouts/main/${LayoutUtils.JAPANESE_12KEY}.json").reader().use { it.readText() }
+        val directions = listOf(FlickDirection.W, FlickDirection.N, FlickDirection.E, FlickDirection.S)
+        val flicks = LayoutParser.parseJsonString(content).flatten().map { it.compute(params)!! }.mapNotNull { key ->
+            val parsed = KeyFlick.parse(key.popup.getPopupKeyLabels(params)?.toList() ?: return@mapNotNull null, params, false, Locale.JAPANESE)
+                ?: return@mapNotNull null
+            parsed.filterNotNull().forEach { assertEquals(it.label!!.single().code, it.code) }
+            key.label to directions.joinToString("") { parsed[it.ordinal]?.label ?: "_" }
+        }.toMap()
+        assertEquals(mapOf(
+            "あ" to "いうえお", "か" to "きくけこ", "さ" to "しすせそ", "た" to "ちつてと", "な" to "にぬねの", "は" to "ひふへほ",
+            "ま" to "みむめも", "や" to "「ゆ」よ", "ら" to "りるれろ", "、" to "。？！…", "わ" to "をんー〜", "。" to "「_」_"
+        ), flicks)
+    }
+
+    @Test fun swipesOnLettersAreGesturesFlicksOrNothing() {
+        val latin = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        val kana = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        fun flickCount(subtype: InputMethodSubtype, flickTyping: Boolean, fullSwipe: Boolean = false) =
+            buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET, false, flickTyping, fullSwipe).first
+                .let { kb -> kb.sortedKeys.count { KeyFlick.allOf(it, kb) != null } }
+        assertEquals(0, flickCount(latin, false))
+        assertTrue(flickCount(latin, true) > 26)
+        assertTrue(flickCount(kana, false) >= 12) // no words to swipe there, so always flicks
+        assertEquals(0, flickCount(kana, false, fullSwipe = true))
+
+        val hadGestureLib = JniUtils.sHaveGestureLib
+        JniUtils.sHaveGestureLib = true
+        fun gestureAndFlick(gesture: Boolean, flick: Boolean, fullSwipe: String = "none"): Pair<Boolean, Boolean> {
+            latinIME.prefs().edit {
+                putBoolean(Settings.PREF_GESTURE_INPUT, gesture)
+                putBoolean(Settings.PREF_FLICK_TYPING, flick)
+                putString(Settings.PREF_FULL_KEYBOARD_SWIPE, fullSwipe)
+            }
+            Settings.getInstance().loadSettings(latinIME, Locale.ENGLISH, Settings.getValues().mInputAttributes, "Latn")
+            return Settings.getValues().mGestureInputEnabled to Settings.getValues().mFlickTyping
+        }
+        try {
+            assertEquals(true to false, gestureAndFlick(true, false))
+            assertEquals(false to true, gestureAndFlick(false, true))
+            assertEquals(false to false, gestureAndFlick(false, false))
+            assertEquals(false to true, gestureAndFlick(true, true)) // never both
+            assertEquals(false to false, gestureAndFlick(true, true, "switch_language"))
+        } finally {
+            JniUtils.sHaveGestureLib = hadGestureLib
+            latinIME.prefs().edit {
+                remove(Settings.PREF_GESTURE_INPUT)
+                remove(Settings.PREF_FLICK_TYPING)
+                remove(Settings.PREF_FULL_KEYBOARD_SWIPE)
+            }
+        }
+    }
+
+    @Test fun japanese12KeyBottomRowIsNotTheSpaceRow() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        val (kb, _) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+        val bottom = KeyboardBottomRowGeometry.findBottomRowKey(kb.sortedKeys)!!
+        // the emoji and clipboard bottom rows line up with the symbols / enter row, not with the space bar above it
+        assertEquals(kb.sortedKeys.first { it.code == KeyCode.SYMBOL_ALPHA }.y, bottom.y)
+        assertTrue(kb.sortedKeys.first { it.code == Constants.CODE_SPACE }.y < bottom.y)
+    }
+
+    @Test fun qwertyBottomRowIsTheSpaceRow() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        val (kb, _) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+        val space = kb.sortedKeys.first { it.code == Constants.CODE_SPACE }
+        val bottom = KeyboardBottomRowGeometry.findBottomRowKey(kb.sortedKeys)!!
+        assertEquals(space.y, bottom.y)
+        assertEquals(space.height, bottom.height)
+    }
+
+    // #1124
+    @Test fun moreSymbolsCanBeTurnedOffInPopups() {
+        val prefs = latinIME.prefs()
+        val original = prefs.getString(Settings.PREF_POPUP_KEYS_ORDER, null)
+        fun popupsOfA(order: String): List<String> {
+            prefs.edit { putString(Settings.PREF_POPUP_KEYS_ORDER, order) }
+            Settings.getInstance().loadSettings(latinIME)
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+            val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+            return rows.flatten().first { it.mLabel == "a" }.mPopupKeys.orEmpty().map { it.mLabel!! }
+        }
+        try {
+            // an order saved before "more_symbols" existed keeps the symbols of both layouts
+            val both = popupsOfA("symbols:true")
+            val symbols = popupsOfA("symbols:true|more_symbols:false")
+            val more = popupsOfA("symbols:false|more_symbols:true")
+            assertTrue(symbols.isNotEmpty())
+            assertTrue(more.isNotEmpty())
+            assertEquals((symbols + more).distinct(), both)
+            assertTrue(symbols.size < both.size)
+            assertEquals((more + symbols).distinct(), popupsOfA("more_symbols:true|symbols:true"))
+            assertEquals(emptyList(), popupsOfA("symbols:false"))
+        } finally {
+            prefs.edit { if (original == null) remove(Settings.PREF_POPUP_KEYS_ORDER) else putString(Settings.PREF_POPUP_KEYS_ORDER, original) }
+            Settings.getInstance().loadSettings(latinIME)
+        }
+    }
+
+    @Test fun ordersWithoutMoreSymbolsGetItNextToSymbols() {
+        assertEquals("number:true|symbols:false|more_symbols:false|layout:true", withMoreSymbols("number:true|symbols:false|layout:true"))
+        val complete = "more_symbols:false|number:true|symbols:true"
+        assertEquals(complete, withMoreSymbols(complete))
+        assertEquals("", withMoreSymbols(""))
+    }
+
+    @Test fun japanese12KeyPopupsStayWhenLayoutPopupsAreTurnedOff() {
+        val prefs = latinIME.prefs()
+        val original = prefs.getString(Settings.PREF_POPUP_KEYS_ORDER, null)
+        try {
+            prefs.edit { putString(Settings.PREF_POPUP_KEYS_ORDER,
+                POPUP_KEYS_ORDER_DEFAULT.replace(POPUP_KEYS_LAYOUT + Separators.KV + true, POPUP_KEYS_LAYOUT + Separators.KV + false)) }
+            Settings.getInstance().loadSettings(latinIME)
+            assertTrue(POPUP_KEYS_LAYOUT !in Settings.getValues().mPopupKeyTypes)
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+            val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET)
+            val na = rows.flatten().first { it.mLabel == "な" }
+            assertEquals("なにぬねの", na.mPopupKeys.orEmpty().joinToString("") { it.mLabel!! })
+        } finally {
+            prefs.edit { if (original == null) remove(Settings.PREF_POPUP_KEYS_ORDER) else putString(Settings.PREF_POPUP_KEYS_ORDER, original) }
+            Settings.getInstance().loadSettings(latinIME)
+        }
+    }
+
+    @Test fun japanese12KeyIsNotSplit() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        val (kb, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET, split = true)
+        assertTrue(kb.mId.mIsSplitLayout && kb.mId.isKanaGrid)
+        assertEquals(listOf(5, 5, 5, 5), rows.map { it.size }) // no spacers either
+    }
+
+    @Test fun copyOfJapanese12KeyIsStillAKanaGrid() {
+        val content = latinIME.assets.open("layouts/main/${LayoutUtils.JAPANESE_12KEY}.json").reader().use { it.readText() }
+        assertTrue(LayoutUtilsCustom.checkLayout(content, latinIME))
+        val name = LayoutUtilsCustom.getLayoutName("my kana", LayoutType.MAIN, Locale.JAPANESE)
+        val file = LayoutUtilsCustom.getLayoutFile(name, LayoutType.MAIN, latinIME)
+        try {
+            file.writeText(content)
+            LayoutUtilsCustom.onLayoutFileChanged()
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, name, true)
+            val (kb, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET, split = true)
+            assertTrue(kb.mId.isKanaGrid)
+            assertEquals(listOf(5, 5, 5, 5), rows.map { it.size })
+        } finally {
+            file.delete()
+            LayoutUtilsCustom.onLayoutFileChanged()
+        }
+    }
+
+    @Test fun otherLayoutsAndTheSymbolsKeyboardAreNotKanaGrids() {
+        val japanese = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        assertFalse(buildKeyboard(EditorInfo(), japanese, KeyboardId.ELEMENT_SYMBOLS).first.mId.isKanaGrid)
+        val qwerty = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        assertFalse(buildKeyboard(EditorInfo(), qwerty, KeyboardId.ELEMENT_ALPHABET).first.mId.isKanaGrid)
+    }
+
+    @Test fun japanese12KeyKeepsNormalSymbolsKeyboard() {
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.JAPANESE, LayoutUtils.JAPANESE_12KEY, true)
+        val (_, rows) = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_SYMBOLS)
+        val codes = rows.flatten().map { it.mCode }
+        // symbols still get their functional keys, including the way back to the kana grid
+        assertTrue(codes.containsAll(listOf(KeyCode.DELETE, KeyCode.SYMBOL_ALPHA, Constants.CODE_SPACE)), "$codes")
+    }
+
+    /** Follows Kommynct's test in pull request #1188. */
+    @Test @Config(sdk = [35], qualifiers = "night") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun pressedFunctionalKeysChangeTheirBackgroundInDarkMode() {
+        latinIME.prefs().edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, true) }
+        for (theme in listOf(KeyboardTheme.THEME_DYNAMIC, KeyboardTheme.THEME_DYNAMIC_VIVID, KeyboardTheme.THEME_DYNAMIC_SUBTLE)) {
+            latinIME.prefs().edit { putString(Settings.PREF_THEME_COLORS_NIGHT, theme); putString(Settings.PREF_THEME_COLORS, theme) }
+            Settings.getInstance().loadSettings(latinIME)
+            val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+            val keyboard = buildKeyboard(EditorInfo(), subtype, KeyboardId.ELEMENT_ALPHABET).first
+            val view = MainKeyboardView(ContextThemeWrapper(latinIME, KeyboardTheme.getKeyboardTheme(latinIME).mStyleId))
+            view.setKeyboard(keyboard)
+            val bitmap = Bitmap.createBitmap(keyboard.mOccupiedWidth, keyboard.mOccupiedHeight, Bitmap.Config.ARGB_8888)
+            view.layout(0, 0, bitmap.width, bitmap.height)
+            for (code in listOf(KeyCode.SHIFT, KeyCode.DELETE)) {
+                val key = checkNotNull(keyboard.getKey(code))
+                fun background(): Int {
+                    view.draw(Canvas(bitmap))
+                    // inside the key, above its icon
+                    return bitmap.getPixel(key.drawX + key.drawWidth / 2 + view.paddingLeft, key.y + key.height / 6 + view.paddingTop)
+                }
+                val normal = background()
+                view.onKeyPressed(key, false)
+                assertNotEquals(normal, background(), "$theme, pressed key $code")
+                view.onKeyReleased(key, false)
+                assertEquals(normal, background(), "$theme, released key $code")
+            }
+        }
+    }
+
+    private fun buildKeyboard(editorInfo: EditorInfo, subtype: InputMethodSubtype, elementId: Int, split: Boolean = false,
+                              flickTyping: Boolean = false, fullSwipe: Boolean = false): Pair<Keyboard, List<List<KeyParams>>> {
         val layoutParams = KeyboardLayoutSet.Params()
+        layoutParams.mIsSplitLayoutEnabled = split
+        layoutParams.mFlickTyping = flickTyping
+        layoutParams.mFullKeyboardSwipe = fullSwipe
         val editorInfoField = KeyboardLayoutSet.Params::class.java.getDeclaredField("mEditorInfo").apply { isAccessible = true }
         editorInfoField.set(layoutParams, editorInfo)
+        val modeField = KeyboardLayoutSet.Params::class.java.getDeclaredField("mMode").apply { isAccessible = true }
+        modeField.setInt(layoutParams, KeyboardLayoutSet.Builder.getKeyboardMode(editorInfo))
         val subtypeField = KeyboardLayoutSet.Params::class.java.getDeclaredField("mSubtype").apply { isAccessible = true }
         subtypeField.set(layoutParams, RichInputMethodSubtype.get(subtype))
         val widthField = KeyboardLayoutSet.Params::class.java.getDeclaredField("mKeyboardWidth").apply { isAccessible = true }
@@ -747,6 +1193,36 @@ f""", // no newline at the end
         builder.load(id)
         @Suppress("UNCHECKED_CAST")
         return builder.build() to keysInRowsField.get(builder) as ArrayList<ArrayList<KeyParams>>
+    }
+
+    @Test fun `arabic layout period key has diacritics hint only in text mode`() {
+        val editorInfo = EditorInfo()
+        val subtype = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale("ar"), "arabic", true)
+        val (kb, _) = buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_ALPHABET)
+        val periodKey = kb.sortedKeys.first { it.label == "." || it.code == Constants.CODE_PERIOD }
+        assertEquals("◌ً", periodKey.hintLabel)
+
+        // URL mode should not have a hint
+        val editorInfoUrl = EditorInfo().apply { inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI }
+        val (kbUrl, _) = buildKeyboard(editorInfoUrl, subtype, KeyboardId.ELEMENT_ALPHABET)
+        val periodKeyUrl = kbUrl.sortedKeys.first { it.label == "." || it.code == Constants.CODE_PERIOD }
+        assertEquals(null, periodKeyUrl.hintLabel)
+
+        // Symbols layout should not have a hint
+        val (kbSymbols, _) = buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_SYMBOLS)
+        val periodKeySymbols = kbSymbols.sortedKeys.firstOrNull { it.label == "." || it.code == Constants.CODE_PERIOD }
+        assertEquals(null, periodKeySymbols?.hintLabel)
+
+        // Numpad layout should not have a hint
+        val (kbNumpad, _) = buildKeyboard(editorInfo, subtype, KeyboardId.ELEMENT_NUMPAD)
+        val periodKeyNumpad = kbNumpad.sortedKeys.firstOrNull { it.label == "." || it.code == Constants.CODE_PERIOD }
+        assertEquals(null, periodKeyNumpad?.hintLabel)
+
+        // English layout period key should not have a hint
+        val subtypeEn = SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.ENGLISH, "qwerty", true)
+        val (kbEn, _) = buildKeyboard(editorInfo, subtypeEn, KeyboardId.ELEMENT_ALPHABET)
+        val periodKeyEn = kbEn.sortedKeys.first { it.label == "." || it.code == Constants.CODE_PERIOD }
+        assertEquals(null, periodKeyEn.hintLabel)
     }
 }
 

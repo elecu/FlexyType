@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import androidx.compose.runtime.remember
+import helium314.keyboard.settings.ImportingDialog
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -33,6 +35,7 @@ import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.InfoDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
@@ -50,14 +53,23 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
         if (!dayNightPref) isNight = false
     }
     val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    if (importing) ImportingDialog()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         showSelectionDialog = false
         showDayNightDialog = false
+        importing = true
         scope.launch(Dispatchers.IO) {
-            if (!setBackgroundImage(ctx, uri, isNight, isLandscape))
-                showErrorDialog = true
+            val success = setBackgroundImage(ctx, uri, isNight, isLandscape)
+            withContext(Dispatchers.Main) {
+                importing = false
+                Settings.adjustNavBarColorForWallpaper(ctx, success)
+                // rebuilds the keyboard views, so main thread only
+                KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                if (!success) showErrorDialog = true
+            }
         }
     }
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -100,12 +112,13 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
         ConfirmationDialog(
             onDismissRequest = { showSelectionDialog = false },
             title = { Text(stringResource(R.string.customize_background_image)) },
-            confirmButtonText = stringResource(R.string.button_load_custom),
+            confirmButtonText = stringResource(R.string.button_import),
             onConfirmed = { launcher.launch(intent) },
             neutralButtonText = stringResource(R.string.delete),
             onNeutral = {
                 getFile().delete()
                 Settings.clearCachedBackgroundImages(ctx)
+                Settings.adjustNavBarColorForWallpaper(ctx, false)
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
                 showSelectionDialog = false
             }
@@ -119,13 +132,10 @@ fun BackgroundImagePref(setting: Setting, isLandscape: Boolean) {
 private fun setBackgroundImage(ctx: Context, uri: Uri, isNight: Boolean, isLandscape: Boolean): Boolean {
     val imageFile = Settings.getCustomBackgroundFile(ctx, isNight, isLandscape)
     FileUtils.copyContentUriToNewFile(uri, ctx, imageFile)
-    KeyboardSwitcher.getInstance().setThemeNeedsReload()
     val bm = BitmapUtils.decodeSampledBitmap(imageFile, maxDim = 2048, preferLowConfig = true)
-    if (bm == null) {
-        imageFile.delete()
-        return false
-    }
-    bm.recycle()
+    if (bm == null) imageFile.delete()
+    bm?.recycle()
+    // also after a failure, as the previous image file is already gone
     Settings.clearCachedBackgroundImages(ctx)
-    return true
+    return bm != null
 }

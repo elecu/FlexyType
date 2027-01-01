@@ -2,7 +2,9 @@
 package helium314.keyboard.latin.database
 
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteOpenHelper
 import helium314.keyboard.latin.utils.Log
 import java.io.File
@@ -24,7 +26,17 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
         const val NAME = "leantype.db"
         private var instance: Database? = null
         fun getInstance(context: Context): Database {
-            return instance ?: Database(context).also { instance = it }
+            return instance ?: Database(context.applicationContext).also { instance = it }
+        }
+
+        /** Throws if [file] is not a clipboard database that this version can read. */
+        fun checkReadable(file: File) {
+            // the default error handler deletes a damaged file, an empty database is opened then
+            val onDamaged = DatabaseErrorHandler { throw SQLiteDatabaseCorruptException("damaged clipboard database") }
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE, onDamaged).use { db ->
+                require(db.version <= VERSION) { "clipboard database of a newer version" }
+                db.rawQuery("SELECT TIMESTAMP, PINNED, TEXT FROM CLIPBOARD", null).use { while (it.moveToNext()) { /* reads all */ } }
+            }
         }
 
         // needs to be in sync with db version
@@ -49,12 +61,20 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
                 .use {
                     clipDao.clear()
                     while (it.moveToNext()) {
-                        val imageUri = if (hasImageUri && !it.isNull(3)) it.getString(3) else null
-                        clipDao.addClip(it.getLong(0), it.getInt(1) != 0, it.getString(2) ?: "", imageUri)
+                        val imageUri = if (hasImageUri && !it.isNull(3)) localImagePath(it.getString(3), context) else null
+                        // the settings that limit the history may not be loaded yet
+                        clipDao.addClip(it.getLong(0), it.getInt(1) != 0, it.getString(2) ?: "", imageUri, cleanUp = false)
                     }
                 }
             otherDb.close()
             file.delete()
+        }
+
+        /** The images are restored with the database, but the files directory of another app flavor or user has another path. */
+        private fun localImagePath(path: String, context: Context): String {
+            val image = File(path)
+            if (image.exists() || image.parentFile?.name != "clipboard_images" || !image.name.startsWith("img_")) return path
+            return File(File(context.filesDir, "clipboard_images"), image.name).absolutePath
         }
 
         @Synchronized

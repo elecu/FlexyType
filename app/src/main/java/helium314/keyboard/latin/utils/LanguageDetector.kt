@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.view.textclassifier.TextClassificationManager
 import android.view.textclassifier.TextLanguage
+import helium314.keyboard.latin.common.loopOverCodePoints
 import helium314.keyboard.latin.RichInputMethodManager
 
 /**
@@ -73,7 +74,7 @@ object LanguageDetector {
         var japaneseKana = 0
         var cjkHan = 0
 
-        for (cp in text.codePoints()) {
+        loopOverCodePoints(text) { cp, _ ->
             when {
                 ScriptUtils.isLetterPartOfScript(cp, ScriptUtils.SCRIPT_TAMIL) -> tamil++
                 ScriptUtils.isLetterPartOfScript(cp, ScriptUtils.SCRIPT_MALAYALAM) -> malayalam++
@@ -97,12 +98,15 @@ object LanguageDetector {
                 (cp in 0x3040..0x309F) || (cp in 0x30A0..0x30FF) -> japaneseKana++
                 (cp in 0x4E00..0x9FFF) || (cp in 0x3400..0x4DBF) -> cjkHan++
             }
+            false
         }
 
         // Japanese takes precedence if kana is present with Han ideographs
         if (japaneseKana > 0) return "ja"
+        // same for Korean, which can contain Hanja
+        if (hangul > 0) return "ko"
         if (cjkHan > 0) return "zh"
-        if (cyrillic > 0) return "ru"
+        if (cyrillic > 0) return detectCyrillic(text)
         if (devanagari > 0) return "hi"
         if (arabic > 0) return "ar"
         if (bengali > 0) return "bn"
@@ -111,7 +115,6 @@ object LanguageDetector {
         if (kannada > 0) return "kn"
         if (malayalam > 0) return "ml"
         if (gujarati > 0) return "gu"
-        if (hangul > 0) return "ko"
         if (greek > 0) return "el"
         if (hebrew > 0) return "he"
         if (thai > 0) return "th"
@@ -123,6 +126,21 @@ object LanguageDetector {
         if (lao > 0) return "lo"
 
         return null
+    }
+
+    /** Looks for letters that Russian does not have. Bulgarian has none, so it counts as Russian. */
+    private fun detectCyrillic(text: String): String {
+        val letters = text.lowercase().toSet()
+        fun has(any: String) = any.any { it in letters }
+        return when {
+            has("їєґ") -> "uk"
+            has("ѓќѕ") -> "mk"
+            has("јљњџђћ") -> "sr"
+            has("әғқңөұүҳ") -> if (has("і")) "kk" else "ru"
+            has("ў") -> "be"
+            has("і") -> "uk"
+            else -> "ru"
+        }
     }
 
     private fun detectBySystemClassifier(context: Context, text: String): String? {

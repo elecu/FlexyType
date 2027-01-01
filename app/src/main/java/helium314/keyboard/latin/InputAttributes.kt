@@ -11,6 +11,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.compat.AppQuirksManager
 import helium314.keyboard.latin.common.Constants.ImeOption.NO_FLOATING_GESTURE_PREVIEW
+import helium314.keyboard.latin.common.Constants.ImeOption.NO_LEARNING
 import helium314.keyboard.latin.common.containsValueWhenSplit
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.utils.InputTypeUtils
@@ -67,7 +68,6 @@ class InputAttributes(
         } else {
             val variation = mInputType and InputType.TYPE_MASK_VARIATION
             val flagNoSuggestions = 0 != (mInputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-            val flagMultiLine = 0 != (mInputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE)
             val flagAutoCorrect = 0 != (mInputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
             val flagAutoComplete = 0 != (mInputType and InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE)
 
@@ -83,14 +83,6 @@ class InputAttributes(
 
             mDisableGestureFloatingPreviewText = inPrivateImeOptions(mPackageNameForPrivateImeOptions, NO_FLOATING_GESTURE_PREVIEW, editorInfo)
 
-            mInputTypeShouldAutoCorrect = flagAutoCorrect || (flagMultiLine &&
-                    variation != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT &&
-                    variation != InputType.TYPE_TEXT_VARIATION_URI &&
-                    !InputTypeUtils.isEmailVariation(variation) &&
-                    !flagNoSuggestions)
-
-            mApplicationSpecifiedCompletionOn = flagAutoComplete && isFullscreenMode
-
             mIsGeneralTextInput = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS != variation &&
                     InputType.TYPE_TEXT_VARIATION_PASSWORD != variation &&
                     InputType.TYPE_TEXT_VARIATION_PHONETIC != variation &&
@@ -99,6 +91,13 @@ class InputAttributes(
                     InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS != variation &&
                     InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD != variation
 
+            mInputTypeShouldAutoCorrect = flagAutoCorrect || (
+                    mIsGeneralTextInput &&
+                    variation != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT &&
+                    !flagNoSuggestions)
+
+            mApplicationSpecifiedCompletionOn = flagAutoComplete && isFullscreenMode
+
             mNoLearning = if (AppQuirksManager.isNonIncognitoApp(mTargetApplicationPackageName)) {
                 false
             } else {
@@ -106,7 +105,8 @@ class InputAttributes(
                     (editorInfo?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) ?: 0) != 0
                 } else {
                     false
-                }) || AppQuirksManager.isIncognitoApp(mTargetApplicationPackageName)
+                }) || AppQuirksManager.isIncognitoApp(mTargetApplicationPackageName) ||
+                    inPrivateImeOptions(mPackageNameForPrivateImeOptions, NO_LEARNING, editorInfo)
             }
         }
     }
@@ -115,7 +115,7 @@ class InputAttributes(
         get() = InputType.TYPE_NULL == mInputType
 
     fun isSameInputType(editorInfo: EditorInfo): Boolean {
-        return editorInfo.inputType == mInputType && mEditorInfo != null &&
+        return AppQuirksManager.adjustInputType(editorInfo.inputType, editorInfo.packageName) == mInputType && mEditorInfo != null &&
                 (mEditorInfo.imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII) == (editorInfo.imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII)
     }
 

@@ -18,6 +18,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.LayoutParser
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.keyboard.internal.keyboard_parser.clearCache
 import helium314.keyboard.keyboard.internal.keyboard_parser.getOrCreate
+import helium314.keyboard.latin.FloatingKeyboardManager
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.settings.Settings
@@ -66,6 +67,8 @@ class KeyboardLayoutSet internal constructor(
         var mNumberRowEnabled: Boolean = false
         var mNumberRowInSymbols: Boolean = false
         var mCompactNumberRowInSymbols: Boolean = false
+        var mFlickTyping: Boolean = false
+        var mFullKeyboardSwipe: Boolean = false
         var mLanguageSwitchKeyEnabled: Boolean = false
         var mEmojiKeyEnabled: Boolean = false
         var mOneHandedModeEnabled: Boolean = false
@@ -76,6 +79,7 @@ class KeyboardLayoutSet internal constructor(
         var mScript: String = ScriptUtils.SCRIPT_LATIN
         var mIsSplitLayoutEnabled: Boolean = false
         var mInternalAction: InternalAction? = null
+        var mContext: Context? = null
     }
 
     fun getKeyboard(baseKeyboardLayoutSetElementId: Int): Keyboard {
@@ -150,6 +154,7 @@ class KeyboardLayoutSet internal constructor(
             mParams.mMode = getKeyboardMode(editorInfo)
             mParams.mEditorInfo = editorInfo
             mParams.mDeviceLocked = isDeviceLocked(context)
+            mParams.mContext = context
         }
 
         fun setKeyboardGeometry(keyboardWidth: Int, keyboardHeight: Int): Builder {
@@ -195,6 +200,16 @@ class KeyboardLayoutSet internal constructor(
             return this
         }
 
+        fun setFlickTyping(enabled: Boolean): Builder {
+            mParams.mFlickTyping = enabled
+            return this
+        }
+
+        fun setFullKeyboardSwipe(enabled: Boolean): Builder {
+            mParams.mFullKeyboardSwipe = enabled
+            return this
+        }
+
         fun setLanguageSwitchKeyEnabled(enabled: Boolean): Builder {
             mParams.mLanguageSwitchKeyEnabled = enabled
             return this
@@ -230,9 +245,11 @@ class KeyboardLayoutSet internal constructor(
                 .setNumberRowEnabled(settingsValues.mShowsNumberRow)
                 .setNumberRowInSymbolsEnabled(settingsValues.mShowsNumberRowInSymbols)
                 .setCompactNumberRowInSymbolsEnabled(settingsValues.mCompactNumberRowInSymbols)
+                .setFlickTyping(settingsValues.mFlickTyping)
+                .setFullKeyboardSwipe(settingsValues.mFullKeyboardSwipe != KeyboardActionListener.SWIPE_NO_ACTION)
                 .setLanguageSwitchKeyEnabled(settingsValues.isLanguageSwitchKeyEnabled())
                 .setEmojiKeyEnabled(settingsValues.mShowsEmojiKey)
-                .setSplitLayoutEnabled(settingsValues.mIsSplitKeyboardEnabled)
+                .setSplitLayoutEnabled(settingsValues.mIsSplitKeyboardEnabled && !FloatingKeyboardManager.isFloatingMode(mContext))
                 .setOneHandedModeEnabled(settingsValues.mOneHandedModeEnabled)
 
         fun build(): KeyboardLayoutSet {
@@ -305,6 +322,7 @@ class KeyboardLayoutSet internal constructor(
 
         fun clearKeyboardCache() {
             sKeyboardCache.clear()
+            sForcibleKeyboardCache.fill(null)
             sUniqueKeysCache.clear()
             LayoutParser.clearCache()
             KeyboardIconsSet.needsReload = true

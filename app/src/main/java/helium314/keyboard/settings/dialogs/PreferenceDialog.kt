@@ -30,11 +30,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import helium314.keyboard.latin.R
 
@@ -60,6 +60,9 @@ fun PreferenceDialogContent(
         }
     }
 
+    // in landscape the full spacing leaves little room for the content
+    val short = LocalConfiguration.current.screenHeightDp < 500
+
     Box(
         modifier = modifier.widthIn(min = 280.dp, max = 560.dp),
         propagateMinConstraints = true
@@ -71,12 +74,12 @@ fun PreferenceDialogContent(
             contentColor = contentColorFor(MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = if (short) 12.dp else 20.dp, bottom = if (short) 4.dp else 20.dp)) {
                 if (title != null || titleComposable != null || showCloseButton || icon != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 16.dp),
+                            .padding(bottom = if (short) 8.dp else 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -107,17 +110,17 @@ fun PreferenceDialogContent(
                             }
                         }
                         if (showCloseButton) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(16.dp))
                             IconButton(
                                 onClick = onDismissRequest,
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_close_rounded),
                                     contentDescription = "Close",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -132,7 +135,7 @@ fun PreferenceDialogContent(
                             Box(
                                 Modifier
                                     .weight(weight = 1f, fill = false)
-                                    .padding(bottom = if (buttons != null) 16.dp else 0.dp)
+                                    .padding(bottom = if (buttons == null) 0.dp else if (short) 4.dp else 16.dp)
                                     .verticalScroll(scrollState)
                             ) {
                                 it()
@@ -141,7 +144,7 @@ fun PreferenceDialogContent(
                             Box(
                                 Modifier
                                     .weight(weight = 1f, fill = false)
-                                    .padding(bottom = if (buttons != null) 16.dp else 0.dp)
+                                    .padding(bottom = if (buttons == null) 0.dp else if (short) 4.dp else 16.dp)
                             ) {
                                 it()
                             }
@@ -170,7 +173,7 @@ fun PreferenceDialog(
     buttons: @Composable (() -> Unit)? = null,
     content: @Composable (() -> Unit)? = null,
 ) {
-    Dialog(
+    DialogWindow(
         onDismissRequest = onDismissRequest,
         properties = properties
     ) {

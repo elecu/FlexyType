@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.handwriting
 
+import helium314.keyboard.latin.utils.keyboardCornerRadiusPx
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
@@ -19,7 +20,6 @@ import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputConnection
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
-import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
@@ -138,11 +138,11 @@ class HandwritingView @JvmOverloads constructor(
             if (button != null) {
                 val btnBackground = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 8f * context.resources.displayMetrics.density
+                    cornerRadius = keyboardCornerRadiusPx(context.resources)
                     setColor(colors.get(ColorType.ACTION_KEY_BACKGROUND))
                 }
                 button.background = btnBackground
-                button.setTextColor(colors.get(ColorType.KEY_TEXT))
+                button.setTextColor(colors.get(ColorType.ACTION_KEY_ICON))
 
                 // ponytail: download plugin directly on standard/standardfull flavor, otherwise go to Settings
                 if ("standard" == helium314.keyboard.latin.BuildConfig.FLAVOR || "standardfull" == helium314.keyboard.latin.BuildConfig.FLAVOR) {
@@ -175,7 +175,10 @@ class HandwritingView @JvmOverloads constructor(
         if (recognizer != null) {
             recognizer.setLanguage(language)
             recognitionExecutor.execute {
-                val isReady = recognizer.isLanguageReady(language)
+                // The plugin reports false when ML Kit's model manager times out during cold-start init,
+                // so retry before claiming the model is missing
+                val isReady = HandwritingModelImporter.hasModelDirectly(context, language) ||
+                    (1..LANGUAGE_READY_ATTEMPTS).any { recognizer.isLanguageReady(language) }
                 mainHandler.post {
                     if (!isReady) {
                         toolbar?.visibility = View.VISIBLE
@@ -192,6 +195,7 @@ class HandwritingView @JvmOverloads constructor(
                                     recognizer.downloadModel(language, object : ModelDownloadListener {
                                         override fun onProgress(progress: Float) {
                                             mainHandler.post {
+                                                if (language != currentLanguage) return@post
                                                 val percent = (progress * 100).toInt()
                                                 languageLabel.text = "$displayName (Downloading $percent%)"
                                                 downloadProgress.progress = percent
@@ -199,16 +203,23 @@ class HandwritingView @JvmOverloads constructor(
                                         }
                                         override fun onComplete(success: Boolean) {
                                             mainHandler.post {
-                                                downloadProgress.visibility = View.GONE
+                                                // the label and its tap action belong to the language that is shown now
+                                                val isShownLanguage = language == currentLanguage
+                                                if (isShownLanguage) downloadProgress.visibility = View.GONE
                                                 if (success) {
-                                                    toolbar?.visibility = View.GONE
-                                                    languageLabel.text = displayName
+                                                    if (isShownLanguage) {
+                                                        toolbar?.visibility = View.GONE
+                                                        languageLabel.text = displayName
+                                                        languageLabel.setOnClickListener(null)
+                                                    }
                                                     android.widget.Toast.makeText(context, "Handwriting model downloaded", android.widget.Toast.LENGTH_SHORT).show()
                                                 } else {
-                                                    toolbar?.visibility = View.VISIBLE
-                                                    languageLabel.text = "$displayName (Download failed - tap to retry)"
+                                                    if (isShownLanguage) {
+                                                        toolbar?.visibility = View.VISIBLE
+                                                        languageLabel.text = "$displayName (Download failed - tap to retry)"
+                                                        setupDownloadClickListener()
+                                                    }
                                                     android.widget.Toast.makeText(context, "Failed to download handwriting model", android.widget.Toast.LENGTH_LONG).show()
-                                                    setupDownloadClickListener()
                                                 }
                                             }
                                         }
@@ -246,9 +257,17 @@ class HandwritingView @JvmOverloads constructor(
     }
 
     fun stopHandwriting() {
+        recognitionGeneration++
         commitCurrentComposition()
         canvas.clear()
         bottomRowKeyboard.closing()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        // a new view may have taken over, for example after a theme change
+        recognitionGeneration++
+        canvas.clear()
     }
 
     fun setHardwareAcceleratedDrawingEnabled(enabled: Boolean) {
@@ -268,6 +287,7 @@ class HandwritingView @JvmOverloads constructor(
     }
 
     fun clearCanvasAndComposition() {
+        recognitionGeneration++
         canvas.clear()
         currentComposingText = ""
         val latinIME = KeyboardSwitcher.getInstance().latinIME
@@ -280,27 +300,41 @@ class HandwritingView @JvmOverloads constructor(
         }
     }
 
-    private val recognitionExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Main thread only. Raised when the writing is cleared or left, so a result that is still on its way is dropped. */
+    private var recognitionGeneration = 0
 
     private fun performRecognition(strokes: List<FloatArray>) {
         if (strokes.isEmpty()) return
         val recognizer = HandwritingLoader.getRecognizer(context) ?: return
 
         // setLanguage is fast (no blocking I/O), safe on main thread
-        recognizer.setLanguage(currentLanguage)
+        val generation = recognitionGeneration
+        if (!recognizer.setLanguage(currentLanguage)) { // it would read the writing in the previous language
+            showRecognitionFailed(generation)
+            return
+        }
 
         // recognize() uses Tasks.await() which must not run on main thread
         recognitionExecutor.execute {
             try {
                 val results = recognizer.recognize(strokes)
-                if (results.isNullOrEmpty()) return@execute
+                if (results.isNullOrEmpty()) {
+                    showRecognitionFailed(generation)
+                    return@execute
+                }
 
                 mainHandler.post {
+                    if (generation != recognitionGeneration) return@post
                     val mainCandidate = results[0]
 
                     val latinIME = KeyboardSwitcher.getInstance().latinIME ?: return@post
                     val ic = latinIME.currentInputConnection ?: return@post
+
+                    // a word reopened for correction (after a backspace or a cursor move) would be replaced by the written one
+                    latinIME.mHandler.cancelResumeSuggestions()
+                    latinIME.inputLogic.finishInput()
 
                     if (currentComposingText.isNotEmpty()) {
                         ic.finishComposingText()
@@ -355,15 +389,32 @@ class HandwritingView @JvmOverloads constructor(
                 }
             } catch (e: Exception) {
                 Log.e("HandwritingView", "Error during recognition", e)
+                showRecognitionFailed(generation)
             }
         }
+    }
+
+    // the strokes are already cleared, so say why nothing was typed
+    private fun showRecognitionFailed(generation: Int) {
+        mainHandler.post {
+            if (!isShown || generation != recognitionGeneration) return@post
+            KeyboardSwitcher.getInstance().showToast(context.getString(R.string.handwriting_not_recognized), true)
+        }
+    }
+
+    private fun exitToAlphabet() {
+        val switcher = KeyboardSwitcher.getInstance()
+        switcher.setAlphabetKeyboard()
+        // Shift updates are skipped while handwriting is showing, so apply the current auto-caps state now
+        val latinIME = switcher.latinIME ?: return
+        switcher.requestUpdatingShiftState(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
     }
 
     // Intercept KeyboardActionListener events for the bottom row
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         if (primaryCode == KeyCode.ALPHA) {
             // Close handwriting mode
-            KeyboardSwitcher.getInstance().setAlphabetKeyboard()
+            exitToAlphabet()
             return
         }
         if (primaryCode == KeyCode.CLEAR_HANDWRITING) {
@@ -371,10 +422,9 @@ class HandwritingView @JvmOverloads constructor(
             return
         }
         
-        // For other keys, commit the composition first when relevant
-        if (primaryCode == Constants.CODE_SPACE || primaryCode == Constants.CODE_ENTER) {
-            commitCurrentComposition()
-        }
+        // Commit first: the written word is composing text the input logic does not know about,
+        // so backspace would delete the text before it
+        commitCurrentComposition()
         
         keyboardActionListener?.onCodeInput(primaryCode, x, y, isKeyRepeat)
     }
@@ -399,7 +449,7 @@ class HandwritingView @JvmOverloads constructor(
     override fun onLongPressKey(primaryCode: Int) {
         if (primaryCode == KeyCode.CLEAR_HANDWRITING) {
             PointerTracker.cancelAllPointerTrackers()
-            KeyboardSwitcher.getInstance().setAlphabetKeyboard()
+            exitToAlphabet()
             return
         }
         keyboardActionListener?.onLongPressKey(primaryCode)
@@ -447,6 +497,7 @@ class HandwritingView @JvmOverloads constructor(
 
                 mainHandler.post {
                     button.isEnabled = true
+                    if (success && !isAttachedToWindow) return@post // a new view replaced this one
                     if (success) {
                         button.text = "Success"
                         android.widget.Toast.makeText(context, "Handwriting plugin installed!", android.widget.Toast.LENGTH_SHORT).show()
@@ -471,5 +522,13 @@ class HandwritingView @JvmOverloads constructor(
                 }
             }
         }
+    }
+
+    companion object {
+        // shared, because a new view is created on every rotation or theme change
+        private val recognitionExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+        // Each check waits about 1s inside the plugin; ML Kit's model manager can take a few seconds on cold start
+        private const val LANGUAGE_READY_ATTEMPTS = 3
     }
 }

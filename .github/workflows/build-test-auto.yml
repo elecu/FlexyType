@@ -2,7 +2,7 @@ name: Test build
 # builds only for a single abi and does not produce an APK
 
 on:
-# disabled on push: when I push to non-main, I do a PR anyway
+# disabled on push to other branches: when I push to non-main, I do a PR anyway
 #  push:
     # don't run on main. I noticed I often don't push commits to avoid unnecessary workflow runs
 #    branches-ignore: [ main ]
@@ -11,6 +11,19 @@ on:
   pull_request:
     paths:
       - 'app/src/main/java**'
+      - 'app/src/standard/**'
+      - 'app/src/offline/**'
+  # setup-gradle only saves its cache in runs on main, and PR runs can only read a cache saved there. Without one,
+  # every PR downloads all dependencies again and Maven Central answers "429 Too Many Requests".
+  push:
+    branches: [ main ]
+    paths:
+      - '**.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '.github/workflows/build-test-auto.yml'
+  schedule:
+    - cron: '23 3 * * 1,4' # GitHub deletes a cache that was not used for 7 days
   workflow_dispatch:
 
 jobs:
@@ -20,20 +33,82 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR merge commit plus its parents, to list the files the PR changes
+          fetch-depth: 2
+
+      # docs/FEATURES.md holds a settings map generated from the settings code; fail fast when a
+      # settings change leaves it (or a "Settings → ..." path in the docs) out of date
+      - name: Check settings map in docs
+        run: python3 tools/generate_settings_map.py --check
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Robolectric downloads its Android jars itself, outside the Gradle cache. Without this, every run downloads them
+      # again and all tests fail when Maven Central refuses. Only main saves: a copy per PR would evict the other caches.
+      - name: Restore Robolectric jars
+        id: robolectric
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # Each flavor compiles the main sources again, so build only the flavors the PR touches:
+      # offline sources -> offline, anything else (main, standard) -> standard. Manual runs build both.
       - name: Build with Gradle
-        run: ./gradlew compileOfflineRunTestsKotlin
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            TASKS="compileStandardRunTestsKotlin compileOfflineRunTestsKotlin"
+          else
+            CHANGED=$(git diff --name-only HEAD^1 HEAD | grep '^app/src/' || true)
+            TASKS=""
+            if echo "$CHANGED" | grep -qv '^app/src/offline/'; then TASKS="compileStandardRunTestsKotlin"; fi
+            if echo "$CHANGED" | grep -q '^app/src/offline/'; then TASKS="$TASKS compileOfflineRunTestsKotlin"; fi
+            [ -n "$TASKS" ] || TASKS="compileStandardRunTestsKotlin"
+          fi
+          echo "Building: $TASKS"
+          ./gradlew $TASKS
+
+      # not the whole suite: the tests of typing, correction, backup and imports
+      - name: Run unit tests
+        run: >
+          ./gradlew testStandardRunTestsUnitTest
+          --tests helium314.keyboard.latin.InputLogicTest
+          --tests helium314.keyboard.latin.SuggestTest
+          --tests helium314.keyboard.latin.ShortWordGuardTest
+          --tests helium314.keyboard.latin.ImportSafetyTest
+          --tests helium314.keyboard.settings.BackupContentsTest
+          --tests helium314.keyboard.settings.BackupPreferencesTest
+          --tests helium314.keyboard.settings.screens.SponsorDialogTimingTest
+          --tests helium314.keyboard.latin.dictionary.DictPackInstallerTest
+          --tests helium314.keyboard.latin.gesture.SwipePluginLoaderTest
+          --tests helium314.keyboard.latin.handwriting.HandwritingLoaderTest
+          --tests helium314.keyboard.latin.ClipboardHistoryLimitTest
+          --tests helium314.keyboard.latin.ClipboardDeleteTest
+          --tests helium314.keyboard.latin.AudioEndpointTest
+          --tests helium314.keyboard.latin.voice.VoicePluginManagerTest
+          --tests helium314.keyboard.latin.LocalHostTest
+          --tests helium314.keyboard.latin.voice.VoiceModelChecksumTest
+          --tests helium314.keyboard.AnimatorAndScrollLifecycleTest
+          --tests helium314.keyboard.latin.inputlogic.InputLogicHandlerTest
+          --tests helium314.keyboard.latin.AppUpgradeTest
+
+      - name: Save Robolectric jars
+        if: ${{ github.ref == 'refs/heads/main' && steps.robolectric.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric.outputs.cache-primary-key }}
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4

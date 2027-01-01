@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.translation
 
+import helium314.keyboard.latin.common.Links
 import android.content.Context
 import android.net.Uri
 import dalvik.system.DexClassLoader
+import helium314.keyboard.compat.contentLengthLongCompat
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.NetworkUtils
+import helium314.keyboard.latin.utils.replaceFile
 import helium314.keyboard.latin.utils.prefs
 import java.io.File
 import java.lang.ref.WeakReference
@@ -21,7 +25,7 @@ object TranslationLoader {
     private var cachedApkModified: Long = 0L
 
     fun getTargetAbi(): String {
-        for (abi in android.os.Build.SUPPORTED_ABIS) {
+        for (abi in helium314.keyboard.latin.utils.processAbis()) {
             when (abi) {
                 "arm64-v8a" -> return "arm64-v8a"
                 "armeabi-v7a" -> return "armeabi-v7a"
@@ -55,9 +59,9 @@ object TranslationLoader {
         for (urlStr in urlsToTry) {
             try {
                 val url = java.net.URL(urlStr)
-                val conn = url.openConnection() as java.net.HttpURLConnection
+                val conn = NetworkUtils.openDownload(url)
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "HeliboardL")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connect()
 
                 var redirectConn = conn
@@ -66,16 +70,18 @@ object TranslationLoader {
                 while ((status == java.net.HttpURLConnection.HTTP_MOVED_TEMP || status == java.net.HttpURLConnection.HTTP_MOVED_PERM || status == java.net.HttpURLConnection.HTTP_SEE_OTHER) && redirectCount < 5) {
                     val newUrl = redirectConn.getHeaderField("Location")
                     redirectConn.disconnect()
-                    val nextUrl = java.net.URL(newUrl)
-                    redirectConn = nextUrl.openConnection() as java.net.HttpURLConnection
-                    redirectConn.setRequestProperty("User-Agent", "HeliboardL")
+                    val nextUrl = java.net.URL(redirectConn.url, newUrl)
+                    // the downloaded code runs inside the keyboard, never fetch it unencrypted
+                    if (nextUrl.protocol != "https") throw java.io.IOException("Insecure redirect")
+                    redirectConn = NetworkUtils.openDownload(nextUrl)
+                    redirectConn.setRequestProperty("User-Agent", Links.USER_AGENT)
                     redirectConn.connect()
                     status = redirectConn.responseCode
                     redirectCount++
                 }
 
                 if (status == java.net.HttpURLConnection.HTTP_OK) {
-                    val totalBytes = redirectConn.contentLengthLong
+                    val totalBytes = redirectConn.contentLengthLongCompat()
                     redirectConn.inputStream.use { input ->
                         java.io.FileOutputStream(tempFile).use { output ->
                             helium314.keyboard.latin.common.FileUtils.copyStreamWithProgress(input, output, totalBytes, onProgress = onProgress)
@@ -118,12 +124,17 @@ object TranslationLoader {
             return null
         }
         apkFile.setReadOnly()
+        return loadProviderInternal(context, apkFile)
+    }
 
+    private fun loadProviderInternal(context: Context, apkFile: File): ITranslationProvider? {
         return try {
             TranslationModelImporter.migrateLegacyModels(context)
             ensureWorkManagerInitialized(context)
+            // first, as getNativeLibDir deletes the libraries of the installed plugin
+            helium314.keyboard.latin.utils.PluginTrust.require(context, apkFile)
             val nativeLibDir = getNativeLibDir(context, apkFile)
-            extractNativeLibs(apkFile, nativeLibDir)
+            helium314.keyboard.latin.utils.extractPluginLibs(context, apkFile, nativeLibDir)
             val cachedLoader = cachedClassLoader
             val classLoader = if (cachedLoader != null && cachedApkModified == apkFile.lastModified()) {
                 cachedLoader
@@ -162,43 +173,6 @@ object TranslationLoader {
         }
     }
 
-    private fun extractNativeLibs(apkFile: File, outputDir: File) {
-        if (!outputDir.exists()) outputDir.mkdirs()
-        try {
-            java.util.zip.ZipFile(apkFile).use { zip ->
-                val abis = android.os.Build.SUPPORTED_ABIS
-                var targetAbi: String? = null
-                for (abi in abis) {
-                    if (zip.entries().asSequence().any { it.name.startsWith("lib/$abi/") && it.name.endsWith(".so") }) {
-                        targetAbi = abi
-                        break
-                    }
-                }
-                if (targetAbi != null) {
-                    val prefix = "lib/$targetAbi/"
-                    for (entry in zip.entries().asSequence()) {
-                        if (entry.name.startsWith(prefix) && entry.name.endsWith(".so")) {
-                            val fileName = entry.name.substring(prefix.length)
-                            val outFile = File(outputDir, fileName)
-                            if (!outFile.exists() || outFile.length() != entry.size) {
-                                zip.getInputStream(entry).use { input ->
-                                    outFile.outputStream().use { output ->
-                                        input.copyTo(output)
-                                    }
-                                }
-                                outFile.setReadable(true, false)
-                                outFile.setExecutable(true, false)
-                                outFile.setReadOnly()
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Failed to extract native libraries", e)
-        }
-    }
-
     fun hasPlugin(context: Context): Boolean {
         return context.prefs().getBoolean(PREF_HAS_PLUGIN, false)
     }
@@ -215,71 +189,34 @@ object TranslationLoader {
     }
 
     fun importPlugin(context: Context, uri: Uri): Boolean {
-        try {
+        return try {
             try {
                 context.codeCacheDir.deleteRecursively()
             } catch (_: Exception) {}
 
-            val apkFile = File(context.filesDir, PLUGIN_FILENAME)
-            if (apkFile.exists()) {
-                apkFile.delete()
+            val targetFile = File(context.filesDir, PLUGIN_FILENAME)
+            val success = replaceFile(targetFile, write = {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    it.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("the file can't be opened")
+            }) {
+                targetFile.setReadOnly()
+                activeProvider = null
+                cachedClassLoader = null
+                ensureWorkManagerInitialized(context)
+                loadProviderInternal(context, targetFile) != null
             }
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                apkFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
+            if (!success) {
+                // of the rejected file
+                activeProvider = null
+                cachedClassLoader = null
             }
-            apkFile.setReadOnly()
-
-            // Verify the plugin loads successfully
-            ensureWorkManagerInitialized(context)
-            val nativeLibDir = getNativeLibDir(context, apkFile)
-            extractNativeLibs(apkFile, nativeLibDir)
-            val classLoader = PluginClassLoader(
-                apkFile.absolutePath,
-                context.codeCacheDir.absolutePath,
-                nativeLibDir.absolutePath,
-                context.classLoader
-            )
-            val clazz = classLoader.loadClass(PLUGIN_CLASS_NAME)
-            val provider = clazz.getDeclaredConstructor().newInstance() as ITranslationProvider
-            
-            if (provider.getInterfaceVersion() > CURRENT_INTERFACE_VERSION) {
-                Log.w(TAG, "Incompatible plugin interface version")
-                return false
-            }
-
-            val mergedContext = createMergedContext(context.applicationContext, apkFile)
-            val pluginRuntime = helium314.keyboard.latin.work.PluginRuntime(
-                classLoader = classLoader,
-                workerContext = mergedContext
-            )
-            helium314.keyboard.latin.App.pluginWorkerFactory.pluginRuntime = pluginRuntime
-
-            provider.init(mergedContext)
-            context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, true).apply()
-            activeProvider = provider
-            return true
+            context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, targetFile.exists()).apply()
+            success
         } catch (e: Throwable) {
-            Log.e(TAG, "Failed to import translation plugin APK", e)
-            try {
-                File(context.filesDir, PLUGIN_FILENAME).delete()
-            } catch (_: Exception) {}
-            try {
-                context.codeCacheDir.deleteRecursively()
-            } catch (_: Exception) {}
-            try {
-                val baseDir = File(context.filesDir, "plugin_libs")
-                baseDir.listFiles()?.forEach { f ->
-                    if (f.isDirectory && (f.name.startsWith("translation_") || f.name == "translation")) {
-                        f.deleteRecursively()
-                    }
-                }
-            } catch (_: Exception) {}
-            context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, false).apply()
-            activeProvider = null
+            Log.e("TranslationLoader", "Failed to import plugin APK", e)
+            false
         }
-        return false
     }
 
     private fun ensureWorkManagerInitialized(context: Context) {

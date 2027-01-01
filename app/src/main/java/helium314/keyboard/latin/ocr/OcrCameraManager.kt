@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
 
 class OcrCameraManager(private val context: Context) {
     private var cameraProvider: ProcessCameraProvider? = null
+    /** increased by every start and stop, so a start that was stopped before the provider was ready does not bind */
+    private var startRequest = 0
     private var imageCapture: ImageCapture? = null
     private var camera: Camera? = null
     private var isTorchOn: Boolean = false
@@ -63,9 +65,12 @@ class OcrCameraManager(private val context: Context) {
     @SuppressLint("RestrictedApi")
     fun startCamera(previewView: PreviewView, onReady: () -> Unit = {}, onError: (Exception) -> Unit = {}) {
         val future = ProcessCameraProvider.getInstance(context)
+        val request = ++startRequest
         future.addListener({
             try {
                 cameraProvider = future.get()
+                // stopped (keyboard hidden, OCR closed) while waiting: binding now would run the camera unseen
+                if (request != startRequest) return@addListener
                 bindCamera(previewView)
                 onReady()
             } catch (e: Exception) {
@@ -92,17 +97,13 @@ class OcrCameraManager(private val context: Context) {
 
         val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
-        try {
-            camera = provider.bindToLifecycle(
-                lifecycleOwner,
-                cameraSelector,
-                preview,
-                imageCapture
-            )
-            isTorchOn = false
-        } catch (e: Exception) {
-            Log.e(TAG, "Binding camera use cases failed", e)
-        }
+        camera = provider.bindToLifecycle(
+            lifecycleOwner,
+            cameraSelector,
+            preview,
+            imageCapture
+        )
+        isTorchOn = false
     }
 
     fun toggleTorch(): Boolean {
@@ -143,6 +144,8 @@ class OcrCameraManager(private val context: Context) {
             return
         }
 
+        // the callbacks run on the camera thread, but errors are shown in the view
+        val mainExecutor = ContextCompat.getMainExecutor(context)
         capture.takePicture(
             cameraExecutor,
             object : ImageCapture.OnImageCapturedCallback() {
@@ -159,13 +162,13 @@ class OcrCameraManager(private val context: Context) {
                     } catch (e: Exception) {
                         image.close()
                         Log.e(TAG, "Error processing captured frame", e)
-                        onError(e)
+                        mainExecutor.execute { onError(e) }
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
                     Log.e(TAG, "Image capture error", exception)
-                    onError(exception)
+                    mainExecutor.execute { onError(exception) }
                 }
             }
         )
@@ -198,6 +201,7 @@ class OcrCameraManager(private val context: Context) {
     }
 
     fun stopCamera() {
+        startRequest++
         try {
             if (isTorchOn) {
                 camera?.cameraControl?.enableTorch(false)

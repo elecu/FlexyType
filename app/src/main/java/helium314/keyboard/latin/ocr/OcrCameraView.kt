@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.ocr
 
+import helium314.keyboard.latin.utils.keyboardSearchBarBackground
+import androidx.core.graphics.ColorUtils
+import helium314.keyboard.latin.utils.keyboardCornerRadiusPx
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -14,6 +17,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -22,7 +26,6 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
-import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.settings.SettingsActivity
@@ -53,6 +56,7 @@ class OcrCameraView @JvmOverloads constructor(
     private var pipeline: OcrPipeline? = null
     private var listener: OcrViewListener? = null
     private var isCameraStarted = false
+    private var cameraRequest = 0
     private var isLoadingAnimationActive = false
     private var loadingAnimator: ValueAnimator? = null
     private val loadingBorderDrawable = GradientDrawable().apply {
@@ -76,6 +80,7 @@ class OcrCameraView @JvmOverloads constructor(
         return true
     }
 
+    @SuppressLint("ClickableViewAccessibility") // tap to focus, already calls performClick
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_UP) {
             performClick()
@@ -146,32 +151,41 @@ class OcrCameraView @JvmOverloads constructor(
             flashBtn?.setImageResource(if (isNowOn) R.drawable.ic_flash_on else R.drawable.ic_flash_off)
         }
 
-        closeBtn?.setOnClickListener {
-            stopCamera()
-            listener?.onCloseOcr()
+        for (button in listOfNotNull(closeBtn, findViewById(R.id.ocr_plugin_close))) {
+            button.setOnClickListener {
+                stopCamera()
+                listener?.onCloseOcr()
+            }
         }
+    }
+
+    /** Covers the viewfinder with what is missing and a button to the OCR settings */
+    private fun showRequiredPanel(titleRes: Int) {
+        applyPluginPanelColors()
+        findViewById<TextView>(R.id.ocr_plugin_title)?.setText(titleRes)
+        pluginPanel?.visibility = View.VISIBLE
+        findViewById<View>(R.id.ocr_plugin_close)?.visibility = View.VISIBLE
+        controlsBar?.visibility = View.GONE
+        previewView?.visibility = View.GONE
     }
 
     fun startCamera() {
         if (!OcrPluginLoader.hasPlugin(context)) {
-            pluginPanel?.visibility = View.VISIBLE
-            controlsBar?.visibility = View.GONE
-            previewView?.visibility = View.GONE
+            showRequiredPanel(R.string.ocr_plugin_required_title)
+            return
+        }
+        // stay in the keyboard and say why: leaving for the settings right away looked like a crash
+        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            showRequiredPanel(R.string.ocr_camera_permission_required)
             return
         }
 
         pluginPanel?.visibility = View.GONE
+        findViewById<View>(R.id.ocr_plugin_close)?.visibility = View.GONE
         controlsBar?.visibility = View.VISIBLE
         previewView?.visibility = View.VISIBLE
-
-        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA)
-            != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            Toast.makeText(context, R.string.ocr_camera_permission_required, Toast.LENGTH_LONG).show()
-            openOcrSettings()
-            listener?.onCloseOcr()
-            return
-        }
 
         if (cameraManager == null) {
             cameraManager = OcrCameraManager(context)
@@ -180,24 +194,82 @@ class OcrCameraView @JvmOverloads constructor(
             pipeline = OcrPipeline(context)
         }
 
+        hideStatus()
+        setShutterReady(false)
+        // ignore results of a start that was since stopped or superseded
+        val request = ++cameraRequest
         previewView?.let { pv ->
             cameraManager?.startCamera(
                 previewView = pv,
-                onReady = {
+                onReady = onReady@{
+                    if (request != cameraRequest) return@onReady
                     isCameraStarted = true
+                    setShutterReady(true)
                 },
-                onError = { e ->
+                onError = onError@{ e ->
                     Log.e(TAG, "Failed to start camera viewfinder", e)
+                    if (request != cameraRequest) return@onError
+                    showCameraError()
                 }
             )
         }
     }
 
+    private fun setShutterReady(ready: Boolean) {
+        shutterBtn?.isEnabled = ready
+        shutterBtn?.alpha = if (ready) 1f else 0.4f
+    }
+
+    private fun showCameraError() {
+        statusIndicator?.apply {
+            hideStatus()
+            text = context.getString(R.string.ocr_camera_failed)
+            visibility = View.VISIBLE
+            setOnClickListener { startCamera() }
+        }
+    }
+
+    // cancels a pending fade-out and the retry tap of an earlier status
+    private fun hideStatus() {
+        statusIndicator?.apply {
+            animate().cancel()
+            removeCallbacks(fadeOutStatus)
+            setOnClickListener(null)
+            isClickable = false
+            alpha = 1f
+            visibility = View.GONE
+        }
+    }
+
+    private val fadeOutStatus = Runnable {
+        statusIndicator?.let { status ->
+            status.animate()
+                .alpha(0f)
+                .setDuration(300)
+                .withEndAction { status.visibility = View.GONE }
+                .start()
+        }
+    }
+
     fun stopCamera() {
+        cameraRequest++
         showLoading(false)
         cameraManager?.stopCamera()
         isCameraStarted = false
+        hideStatus()
         flashBtn?.setImageResource(R.drawable.ic_flash_off)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) {
+            showLoading(false)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stopCamera()
     }
 
     fun release() {
@@ -211,11 +283,19 @@ class OcrCameraView @JvmOverloads constructor(
         if (!isCameraStarted || isLoadingAnimationActive) return
         showLoading(true)
 
+        // ignore results after the camera was closed
+        val request = cameraRequest
         cameraManager?.capturePhoto(
-            onCaptured = { bitmap ->
-                pipeline?.processImage(
+            onCaptured = onCaptured@{ bitmap ->
+                val pipeline = pipeline
+                if (request != cameraRequest || pipeline == null) {
+                    bitmap.recycle()
+                    return@onCaptured
+                }
+                pipeline.processImage(
                     bitmap = bitmap,
-                    onSuccess = { lines ->
+                    onSuccess = onSuccess@{ lines ->
+                        if (request != cameraRequest) return@onSuccess
                         showLoading(false)
                         if (lines.isEmpty()) {
                             showNoTextDetected()
@@ -223,13 +303,15 @@ class OcrCameraView @JvmOverloads constructor(
                             listener?.onOcrTextExtracted(lines)
                         }
                     },
-                    onError = { errorMsg ->
+                    onError = onError@{ errorMsg ->
+                        if (request != cameraRequest) return@onError
                         showLoading(false)
                         Toast.makeText(context, errorMsg, Toast.LENGTH_SHORT).show()
                     }
                 )
             },
-            onError = { e ->
+            onError = onError@{ e ->
+                if (request != cameraRequest) return@onError
                 showLoading(false)
                 Toast.makeText(context, "Capture failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
@@ -239,6 +321,7 @@ class OcrCameraView @JvmOverloads constructor(
     private fun showLoading(show: Boolean) {
         if (show) {
             if (isLoadingAnimationActive) return
+            if (!isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE) return
             isLoadingAnimationActive = true
             shutterBtn?.isEnabled = false
 
@@ -305,23 +388,15 @@ class OcrCameraView @JvmOverloads constructor(
     }
 
     private fun showNoTextDetected() {
+        hideStatus()
         statusIndicator?.apply {
             text = context.getString(R.string.ocr_no_text_detected)
-            animate().cancel()
             alpha = 0f
             visibility = View.VISIBLE
             animate()
                 .alpha(1f)
                 .setDuration(200)
-                .withEndAction {
-                    postDelayed({
-                        animate()
-                            .alpha(0f)
-                            .setDuration(300)
-                            .withEndAction { visibility = View.GONE }
-                            .start()
-                    }, 1800)
-                }
+                .withEndAction { postDelayed(fadeOutStatus, 1800) }
                 .start()
         }
     }
@@ -340,9 +415,25 @@ class OcrCameraView @JvmOverloads constructor(
         }
     }
 
-    fun applyColors(colors: Colors) {
-        statusIndicator?.let {
-            it.setTextColor(Color.WHITE)
+    private fun applyPluginPanelColors() {
+        val colors = Settings.getValues().mColors
+        // opaque: the black camera view behind must not show through
+        pluginPanel?.setBackgroundColor(ColorUtils.setAlphaComponent(colors.get(ColorType.MAIN_BACKGROUND), 0xFF))
+        findViewById<TextView>(R.id.ocr_plugin_title)?.setTextColor(colors.get(ColorType.KEY_TEXT))
+        findViewById<TextView>(R.id.ocr_plugin_summary)?.setTextColor(colors.get(ColorType.KEY_HINT_TEXT))
+        findViewById<ImageView>(R.id.ocr_plugin_icon)?.let { colors.setColor(it, ColorType.KEY_ICON) }
+        findViewById<ImageView>(R.id.ocr_plugin_close)?.let {
+            it.background = keyboardSearchBarBackground(resources)
+            colors.setColor(it, ColorType.KEY_ICON)
+        }
+        findViewById<Button>(R.id.ocr_btn_load_plugin)?.let { button ->
+            button.background = GradientDrawable().apply {
+                cornerRadius = keyboardCornerRadiusPx(resources)
+                setColor(colors.get(ColorType.ACTION_KEY_BACKGROUND))
+            }
+            button.setTextColor(colors.get(ColorType.ACTION_KEY_ICON))
+            val padding = (16 * resources.displayMetrics.density).toInt()
+            button.setPadding(padding, 0, padding, 0)
         }
     }
 }

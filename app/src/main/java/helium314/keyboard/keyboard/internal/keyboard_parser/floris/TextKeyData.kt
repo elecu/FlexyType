@@ -5,6 +5,7 @@
  */
 package helium314.keyboard.keyboard.internal.keyboard_parser.floris
 
+import helium314.keyboard.keyboard.KeyFlick
 import android.view.inputmethod.EditorInfo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -405,6 +406,10 @@ sealed interface KeyData : AbstractKeyData {
             params.isHexagonal && (newLabel == KeyLabel.DELETE || keyParams.mCode == KeyCode.DELETE) && newWidth < 0.1f -> helium314.keyboard.keyboard.HexVariant.HALF_RIGHT
             else -> helium314.keyboard.keyboard.HexVariant.FULL
         }
+        if (params.mId.isFlick && params.mId.isAlphaOrSymbolKeyboard && !params.mId.isKanaGrid) {
+            KeyFlick.actionsFor(label, label == KeyLabel.COMMA || groupId == GROUP_COMMA, label == KeyLabel.PERIOD || groupId == GROUP_PERIOD)
+                ?.let { keyParams.addFlicks(it) }
+        }
         return keyParams
     }
 
@@ -440,8 +445,7 @@ sealed interface KeyData : AbstractKeyData {
             KeyLabel.PERIOD -> (Key.LABEL_FLAGS_HAS_POPUP_HINT and
                     if (params.mId.isAlphabetKeyboard) params.mLocaleKeyboardInfos.labelFlags else 0) or
                     Key.LABEL_FLAGS_PRESERVE_CASE or
-                    // in functional_keys.json the label flag is already defined, let's not override it in case it's removed by the user
-                    if (!params.mId.isAlphaOrSymbolKeyboard && shouldShowTldPopups(params)) Key.LABEL_FLAGS_DISABLE_HINT_LABEL else 0
+                    if (!params.mId.isAlphabetKeyboard || params.mId.mMode in setOf(KeyboardId.MODE_URL, KeyboardId.MODE_EMAIL) || shouldShowTldPopups(params)) Key.LABEL_FLAGS_DISABLE_HINT_LABEL else 0
             KeyLabel.ACTION -> {
                 Key.LABEL_FLAGS_PRESERVE_CASE or Key.LABEL_FLAGS_AUTO_X_SCALE or Key.LABEL_FLAGS_FOLLOW_KEY_LABEL_RATIO or
                         Key.LABEL_FLAGS_HAS_POPUP_HINT or KeyboardTheme.getThemeActionAndEmojiKeyLabelFlags(params.mThemeId)

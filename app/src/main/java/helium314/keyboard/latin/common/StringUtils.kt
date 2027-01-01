@@ -4,11 +4,14 @@ package helium314.keyboard.latin.common
 
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.settings.SpacingAndPunctuations
+import helium314.keyboard.latin.style.UnicodeStyleEngine
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SpannableStringUtils
 import helium314.keyboard.latin.utils.TextRange
 import java.math.BigInteger
+import java.text.BreakIterator
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 
 fun CharSequence.codePointAt(offset: Int) = Character.codePointAt(this, offset)
@@ -111,7 +114,45 @@ fun getFullEmojiAtEnd(text: CharSequence): String {
     }
     val result = s.substring(offset)
     if (isEmoji(result)) return result
-    return if (offset == 0) result else s.substring(s.length - Character.charCount(lastCodepoint))
+    // Reaching the start of the text only means that everything before the cursor consists of codepoints that
+    // might be emoji. That is also true for circled letters, arrows or math symbols, and deleting all of those
+    // at once is wrong, so keep the whole text only if it has emoji sequence parts.
+    return if (offset == 0 && hasEmojiSequenceParts(result)) result else s.substring(s.length - Character.charCount(lastCodepoint))
+}
+
+/** Where backspace at [pos] deletes from: a whole emoji, but only one codepoint of a syllable or an accented letter. */
+fun startOfLastCharacter(text: CharSequence, pos: Int): Int {
+    if (pos <= 0) return 0
+    val emojiLength = getFullEmojiAtEnd(text.subSequence(0, pos)).length
+    return pos - if (emojiLength > 0) emojiLength else Character.charCount(Character.codePointBefore(text, pos))
+}
+
+/** The position [steps] visible characters after [pos], or before it if negative. Never inside an emoji or a syllable. */
+fun moveByCharacters(text: CharSequence, pos: Int, steps: Int): Int {
+    val s = text.toString()
+    val characters = BreakIterator.getCharacterInstance().apply { setText(s) }
+    var p = pos.coerceIn(0, s.length)
+    repeat(abs(steps)) {
+        p = when {
+            steps > 0 -> if (p == s.length) return p else characters.following(p)
+            p == 0 -> return p
+            // older Android versions don't know newer joined emoji
+            else -> minOf(characters.preceding(p), startOfLastCharacter(s, p))
+        }
+    }
+    return p
+}
+
+/** Whether [s] contains something that joins or modifies emoji: ZWJ, variation selector, keycap, skin tone, flag letter, tag. */
+private fun hasEmojiSequenceParts(s: String): Boolean {
+    var i = 0
+    while (i < s.length) {
+        val cp = s.codePointAt(i)
+        if (cp == 0x200D || cp == 0xFE0F || cp == 0xFE0E || cp == 0x20E3
+            || cp in 0x1F3FB..0x1F3FF || cp in 0x1F1E6..0x1F1FF || cp in 0xE0020..0xE007F) return true
+        i += Character.charCount(cp)
+    }
+    return false
 }
 
 /**
@@ -135,8 +176,11 @@ fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: Strin
     // Going backward, find the first breaking point (separator)
     var startIndexInBefore = before.length
     var endIndexInAfter = -1 // todo: clarify why might we want to set it when checking before
+    val text = before.toString() + after
     loopOverCodePointsBackwards(before) { codePoint, cpLength ->
-        if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)) {
+        if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)
+            && !isSingleDigitInWord(text, startIndexInBefore - cpLength, spacingAndPunctuations, script)
+        ) {
             if (Character.isWhitespace(codePoint) || !spacingAndPunctuations.mCurrentLanguageHasSpaces)
                 return@loopOverCodePointsBackwards true
             // continue to the next whitespace and see whether this contains a sometimesWordConnector
@@ -163,7 +207,9 @@ fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: Strin
     if (endIndexInAfter == -1) {
         endIndexInAfter = 0
         loopOverCodePoints(after) { codePoint, cpLength ->
-            if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)) {
+            if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, script)
+                && !isSingleDigitInWord(text, before.length + endIndexInAfter, spacingAndPunctuations, script)
+            ) {
                 if (Character.isWhitespace(codePoint) || !spacingAndPunctuations.mCurrentLanguageHasSpaces)
                     return@loopOverCodePoints true
                 // continue to the next whitespace and see whether this contains a sometimesWordConnector
@@ -216,8 +262,15 @@ fun getTouchedWordRange(before: CharSequence, after: CharSequence, script: Strin
 // actually this should not be in STRING Utils, but only used for getTouchedWordRange
 private fun isPartOfCompositionForScript(codePoint: Int, spacingAndPunctuations: SpacingAndPunctuations, script: String) =
     spacingAndPunctuations.isWordConnector(codePoint) // We always consider word connectors part of compositions.
-        // Otherwise, it's part of composition if it's part of script and not a separator.
-        || (!spacingAndPunctuations.isWordSeparator(codePoint) && ScriptUtils.isLetterPartOfScript(codePoint, script))
+        // Otherwise, it's part of composition if it's part of script (or styled letter) and not a separator.
+        || (!spacingAndPunctuations.isWordSeparator(codePoint) && (ScriptUtils.isLetterPartOfScript(codePoint, script) || UnicodeStyleEngine.isStyledCharacter(codePoint)))
+
+// a digit typed between two letters belongs to the word ("defa8ot"), like while typing
+private fun isSingleDigitInWord(text: String, index: Int, spacingAndPunctuations: SpacingAndPunctuations, script: String): Boolean {
+    if (!spacingAndPunctuations.mCurrentLanguageHasSpaces || index <= 0 || index >= text.lastIndex || text[index] !in '0'..'9') return false
+    return listOf(text.codePointBefore(index), text.codePointAt(index + 1))
+        .all { Character.isLetter(it) && ScriptUtils.isLetterPartOfScript(it, script) }
+}
 
 /** split the string on the first of consecutive space only, further consecutive spaces are added to the next split */
 fun String.splitOnFirstSpacesOnly(): List<String> {
@@ -275,6 +328,11 @@ fun getSecondInSymbolPair(pairs: List<IntArray>, codePoint: Int): Int {
     val i = pairs.binarySearch { it[0].compareTo(codePoint) }
     if (i >= 0) return pairs[i][1]
     return Constants.NOT_A_CODE
+}
+
+/** returns whether the codepoint is a closing symbol in any pair */
+fun isClosingSymbolInPair(pairs: List<IntArray>, codePoint: Int): Boolean {
+    return pairs.any { it[1] == codePoint }
 }
 
 /** returns whether the text contains a codepoint that might be an emoji */

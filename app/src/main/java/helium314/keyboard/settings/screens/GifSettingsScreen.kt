@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import helium314.keyboard.settings.keyCornerShape
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -45,10 +47,12 @@ import com.leanbitlab.leantype.gif.ProviderInfo
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.gif.GifPluginManager
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.preferences.SwitchPreference
 import helium314.keyboard.settings.dialogs.PreferenceDialog
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.PreferenceCategory
@@ -76,6 +80,10 @@ fun GifSettingsScreen(
     }
 
     val connectionState by manager.state.collectAsState()
+    // The plugin is unbound while no client uses it, so opening this screen reconnects: show a trusted installed
+    // plugin as active meanwhile instead of flashing Disconnected / Connecting (same as the plugins hub)
+    val statusState = if (connectionState == GifPluginManager.State.DISCONNECTED || connectionState == GifPluginManager.State.CONNECTING)
+        GifPluginManager.State.CONNECTED else connectionState
 
     var providers by remember { mutableStateOf<List<ProviderInfo>>(manager.cachedProviders) }
     var isLoadingProviders by remember { mutableStateOf(false) }
@@ -132,7 +140,7 @@ fun GifSettingsScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(stringResource(R.string.gif_download_plugin))
+                            Text(stringResource(R.string.download))
                         }
                     } else {
                         if (connectionState != GifPluginManager.State.CONNECTED && connectionState != GifPluginManager.State.CONNECTING) {
@@ -166,15 +174,15 @@ fun GifSettingsScreen(
                 }
             }
         ) {
-            val message = when (connectionState) {
+            val message = when (statusState) {
                 GifPluginManager.State.NOT_INSTALLED -> stringResource(R.string.gif_plugin_not_installed_desc)
                 GifPluginManager.State.UNTRUSTED_PLUGIN -> stringResource(R.string.gif_plugin_untrusted_desc)
                 GifPluginManager.State.CONNECTED -> stringResource(R.string.libraries_status_active)
-                GifPluginManager.State.CONNECTING -> stringResource(R.string.gif_connecting)
+                GifPluginManager.State.CONNECTING, GifPluginManager.State.DISCONNECTED -> stringResource(R.string.gif_connecting)
                 GifPluginManager.State.UNAVAILABLE -> stringResource(R.string.gif_plugin_unavailable_desc)
                 GifPluginManager.State.PLUGIN_TOO_OLD -> stringResource(R.string.gif_error_plugin_too_old)
                 GifPluginManager.State.HOST_TOO_OLD -> stringResource(R.string.gif_error_host_too_old)
-                else -> connectionState.name
+                else -> statusState.name
             }
             Text(message)
         }
@@ -201,15 +209,15 @@ fun GifSettingsScreen(
                 Column {
                     PreferenceCategory(stringResource(R.string.gif_plugin_status_title))
 
-                    val gifPluginSummary = when (connectionState) {
+                    val gifPluginSummary = when (statusState) {
                         GifPluginManager.State.CONNECTED -> stringResource(R.string.libraries_status_active)
-                        GifPluginManager.State.CONNECTING -> stringResource(R.string.gif_connecting)
+                        GifPluginManager.State.CONNECTING, GifPluginManager.State.DISCONNECTED -> stringResource(R.string.gif_connecting)
                         GifPluginManager.State.NOT_INSTALLED -> stringResource(R.string.libraries_status_not_installed)
                         GifPluginManager.State.UNTRUSTED_PLUGIN -> stringResource(R.string.gif_error_untrusted)
                         GifPluginManager.State.PLUGIN_TOO_OLD -> stringResource(R.string.gif_error_plugin_too_old)
                         GifPluginManager.State.HOST_TOO_OLD -> stringResource(R.string.gif_error_host_too_old)
                         GifPluginManager.State.UNAVAILABLE -> stringResource(R.string.gif_error_unavailable)
-                        else -> connectionState.name
+                        else -> statusState.name
                     }
 
                     Preference(
@@ -217,6 +225,13 @@ fun GifSettingsScreen(
                         description = gifPluginSummary,
                         icon = R.drawable.ic_gif,
                         onClick = { showGifPluginDialog = true }
+                    )
+                    // plays visible GIFs without holding them; needs AnimatedImageDrawable (Android 9+)
+                    SwitchPreference(
+                        name = stringResource(R.string.sound_pack_preview),
+                        key = Settings.PREF_GIF_AUTOPLAY,
+                        default = Defaults.PREF_GIF_AUTOPLAY,
+                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     )
                 }
             }
@@ -359,7 +374,7 @@ fun GifSettingsScreen(
                                 contentColor = MaterialTheme.colorScheme.error
                             )
                         ) {
-                            Text(stringResource(R.string.gif_clear_key))
+                            Text(stringResource(R.string.storage_button_clear))
                         }
                     }
                     if (provider.configured) {
@@ -411,7 +426,7 @@ fun GifSettingsScreen(
                             },
                             enabled = credentialInput.isNotBlank()
                         ) {
-                            Text(stringResource(R.string.gif_save))
+                            Text(stringResource(R.string.save))
                         }
                     }
                 }
@@ -463,6 +478,7 @@ fun GifSettingsScreen(
                 } else if (provider.credentialFields.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
+                        shape = keyCornerShape(),
                         value = credentialInput,
                         onValueChange = { credentialInput = it },
                         label = { Text(stringResource(R.string.gif_enter_api_key)) },

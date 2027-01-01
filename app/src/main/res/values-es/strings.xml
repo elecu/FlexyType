@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">Buscar nombres de contactos</string>
     <string name="vibrate_on_keypress">Vibración al pulsar teclas</string>
     <string name="sound_on_keypress">Sonido al pulsar teclas</string>
     <string name="popup_on_keypress">Mostrar tecla ampliada al pulsar</string>
     <string name="settings_screen_preferences">"Preferencias"</string>
-    <string name="settings_screen_gesture">"Escritura gestual"</string>
     <string name="settings_screen_correction">Corrección de texto</string>
     <string name="settings_screen_advanced">Avanzado</string>
     <string name="settings_screen_theme">"Tema"</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">Tecla de cambio de idioma</string>
     <string name="abbreviation_unit_milliseconds">"%s ms"</string>
     <string name="settings_system_default">Predeterminado del sistema</string>
-    <string name="use_contacts_dict_summary">Utiliza nombres de contactos para sugerencias y correcciones</string>
     <string name="use_personalized_dicts">"Sugerencias personalizadas"</string>
     <string name="use_double_space_period">Punto con doble espacio</string>
     <string name="use_double_space_period_summary">Inserta un punto seguido de un espacio al pulsar dos veces la barra espaciadora</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Muy agresiva"</string>
     <string name="bigram_prediction">Sugerencias de la siguiente palabra</string>
     <string name="bigram_prediction_summary">Utiliza la palabra anterior para generar sugerencias</string>
-    <string name="gesture_input">"Habilitar escritura gestual"</string>
-    <string name="gesture_input_summary">Escribe una palabra deslizando el dedo sobre las letras</string>
     <string name="gesture_preview_trail">"Mostrar recorrido del gesto"</string>
     <string name="gesture_floating_preview_text">"Vista previa dinámica flotante"</string>
     <string name="gesture_space_aware">Gestos para frases</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">"Ningún idioma"</string>
     <string name="subtype_emoji">"Emoji"</string>
     <string name="add">"Añadir"</string>
-    <string name="remove">"Quitar"</string>
     <string name="save">"Guardar"</string>
     <string name="subtype_locale">"Idioma"</string>
     <string name="keyboard_layout_set">"Tipo"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">"La tecla Alt física muestra la lista de emojis"</string>
     <string name="button_default">"Predeterminado"</string>
     <string name="setup_welcome_title">Bienvenido a %s</string>
-    <string name="setup_welcome_additional_description">"con escritura gestual"</string>
     <string name="setup_start_action">"Empezar"</string>
     <string name="setup_steps_title">Configurando %s</string>
     <string name="setup_step1_title">Activar %s</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"¡Enhorabuena, has terminado!"</string>
     <string name="setup_step3_instruction">Ahora puedes escribir en todas tus aplicaciones favoritas con %s.</string>
     <string name="setup_finish_action">"Listo"</string>
-    <string name="show_setup_wizard_icon">"Mostrar icono de aplicación"</string>
-    <string name="show_setup_wizard_icon_summary">"Mostrar icono de aplicación en menú de aplicaciones"</string>
     <string name="dictionary_category_title">"Diccionarios complementarios"</string>
     <string name="dictionary_available">"Diccionario disponible"</string>
     <string name="settings">"Ajustes"</string>
@@ -89,14 +80,13 @@
     <string name="user_dict_settings_add_shortcut_hint">"Introducir"</string>
     <string name="user_dict_settings_edit_dialog_title">"Editar palabra"</string>
     <string name="user_dict_settings_all_languages">"Todos los idiomas"</string>
-    <string name="user_dict_settings_more_languages">"Más idiomas…"</string>
     <string name="day_night_mode_summary">La apariencia seguirá los ajustes del sistema</string>
     <string name="number_row_summary">Mostrar siempre la fila de números</string>
     <string name="settings_category_additional_keys">Teclas adicionales</string>
     <string name="prefs_long_press_keyboard_to_change_lang">Cambiar método de entrada con la barra espaciadora</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Al presionar por mucho tiempo la barra espaciadora, aparecerá el menú de selección del método de entrada</string>
-    <string name="spell_checker_service_name">Corrector ortográfico de LeanType</string>
-    <string name="android_spell_checker_settings">Ajustes del corrector ortográfico de LeanType</string>
+    <string name="spell_checker_service_name">Corrector ortográfico de FlexyType</string>
+    <string name="android_spell_checker_settings">Ajustes del corrector ortográfico de FlexyType</string>
     <string name="prefs_keyboard_height_scale">Escala de altura del teclado</string>
     <string name="delete_swipe">Borrar deslizando</string>
     <string name="delete_swipe_summary">Deslice el dedo por la tecla Borrar para seleccionar y eliminar porciones más grandes de texto de una vez</string>
@@ -106,10 +96,8 @@
     <string name="show_emoji_key">Tecla de emoji</string>
     <string name="settings_category_correction">Correcciones</string>
     <string name="settings_category_experimental">Experimental</string>
-    <string name="settings_category_input">Entrada</string>
-    <string name="ime_settings">Ajustes de LeanType</string>
+    <string name="ime_settings">FlexyType</string>
     <string name="settings_category_suggestions">Sugerencias</string>
-    <string name="settings_category_miscellaneous">Otros</string>
     <string name="number_row">Fila de números</string>
     <string name="show_hints">Mostrar símbolos en las teclas</string>
     <string name="show_hints_summary">Símbolos disponibles al mantener pulsada una tecla</string>
@@ -118,7 +106,6 @@
     <string name="settings_category_clipboard_history">Historial del portapapeles</string>
     <string name="settings_no_limit">Sin límite</string>
     <string name="enable_clipboard_history">Habilitar el historial del portapapeles</string>
-    <string name="clipboard_history_retention_time">Tiempo de retención del historial</string>
     <string name="abbreviation_unit_minutes">%s min</string>
     <string name="subtype_akkhor_bn_BD">%s (Akkhor)</string>
     <string name="enable_clipboard_history_summary">Si se desactiva, la tecla del portapapeles pegará el contenido disponible si lo hay</string>
@@ -137,8 +124,6 @@
     <string name="label_search_key">"Buscar"</string>
     <string name="label_pause_key">"Pausar"</string>
     <string name="label_wait_key">"Espera"</string>
-    <string name="add_to_personal_dictionary">Añadir palabras al diccionario personal</string>
-    <string name="add_to_personal_dictionary_summary">Utiliza el diccionario personal del dispositivo para guardar las palabras aprendidas</string>
     <string name="prefs_always_show_suggestions">Mostrar siempre sugerencias</string>
     <string name="more_autocorrect_summary">Activa la autocorrección incluso en los campos de texto que no la solicitan explícitamente</string>
     <string name="backup_restore_title">Copia de seguridad y restauración</string>
@@ -148,10 +133,7 @@
     <string name="button_restore">Restaurar</string>
     <string name="secondary_locale">Escritura multilingüe</string>
     <string name="load_gesture_library">Cargar la biblioteca de escritura gestual</string>
-    <string name="load_gesture_library_summary">Permite cargar una biblioteca nativa para habilitar la escritura gestual</string>
     <string name="checksum_mismatch_message">Archivo de biblioteca desconocido. ¿Seguro que proviene de una fuente confiable y es para «%s»?</string>
-    <string name="load_gesture_library_button_load">Cargar biblioteca</string>
-    <string name="load_gesture_library_button_delete">Borrar biblioteca</string>
     <string name="show_popup_keys_title">Mostrar más letras con diacríticos en la ventana emergente</string>
     <string name="show_popup_keys_more">Añadir variantes comunes</string>
     <string name="show_popup_keys_all">Añadir todas las variantes disponibles</string>
@@ -176,9 +158,6 @@
     <string name="add_new_dictionary_title">Añadir diccionario desde archivo</string>
     <string name="button_select_language">Seleccionar idioma</string>
     <string name="replace_dictionary">Reemplazar diccionario</string>
-    <string name="remove_dictionary_message">¿Realmente quieres eliminar el diccionario de usuario «%s»?</string>
-    <string name="no_dictionary_dont_show_again_button">No ver de nuevo</string>
-    <string name="button_load_custom">Cargar archivo</string>
     <string name="file_read_error">Error al leer archivo</string>
     <string name="delete_layout">¿Desea borrar el diseño personalizado %s?</string>
     <string name="dictionary_link_text">aquí</string>
@@ -188,7 +167,6 @@
     <string name="dictionary_load_error">Error al cargar diccionario</string>
     <string name="user_dict_settings_add_weight_value">Ancho:</string>
     <string name="user_dict_word_already_present">Esta palabra ya está presente en el diccionario del usuario %s. Por favor, escriba otra.</string>
-    <string name="user_dict_add_word_button">Añadir una palabra</string>
     <string name="theme_style">Estilo</string>
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">Redondeado</string>
     <string name="theme_colors">Colores</string>
@@ -200,8 +178,6 @@
     <string name="theme_name_dynamic" tools:keep="@string/theme_name_dynamic">Color dinámico</string>
     <string name="theme_name_brown" tools:keep="@string/theme_name_brown">Marrón</string>
     <string name="auto_user_color">Elegir color automáticamente</string>
-    <string name="main_colors">Ver solo colores principales</string>
-    <string name="all_colors">Ver todos los colores</string>
     <string name="select_color_background">Fondo de teclado</string>
     <string name="settings_screen_about">Acerca de</string>
     <string name="version">Versión</string>
@@ -223,12 +199,10 @@
     <string name="replace_dictionary_message">¿Realmente quieres reemplazar el diccionario de usuario «%1$s»?\n \nDiccionario actual: \n%2$s \n \nDiccionario nuevo: \n%3$s</string>
     <string name="theme_navbar">Color de la barra de navegación</string>
     <string name="theme_name_darker" tools:keep="@string/theme_name_darker">Modo ultra oscuro</string>
-    <string name="setup_step3_action">Configurar el teclado</string>
     <string name="dictionary_settings_category">Diccionarios</string>
     <string name="internal_dictionary_summary">Diccionario interno principal</string>
     <string name="license">Licencia de código abierto</string>
     <string name="add_dictionary">Seleccione un diccionario para añadir. Los diccionarios con formato .dict pueden ser descargados %s.</string>
-    <string name="disable_personalized_dicts_message">Advertencia: Al desactivar esta opción, se borrarán los datos aprendidos</string>
     <string name="language_and_layouts_title">Idiomas y diseños</string>
     <string name="layout_symbols" tools:keep="@string/layout_symbols">Símbolos</string>
     <string name="layout_symbols_shifted" tools:keep="@string/layout_symbols_shifted">Más símbolos</string>
@@ -240,7 +214,6 @@
     <string name="settings_screen_appearance">Apariencia</string>
     <string name="action_none">Ninguna</string>
     <string name="toast_msg_clipboard_copy">Contenido copiado</string>
-    <string name="auto_show_toolbar">Mostrar barra de herramientas automaticamente</string>
     <string name="language_switch_key_behavior">Comportamiento de la tecla de cambio de idioma</string>
     <string name="show_popup_keys_normal">Mostrar variantes definidas en los idiomas del teclado</string>
     <string name="toolbar_keys">Seleccionar teclas de la barra de herramientas</string>
@@ -302,12 +275,10 @@
     <string name="theme_name_indigo" tools:keep="@string/theme_name_indigo">Índigo</string>
     <string name="auto_show_toolbar_summary">Mostrar la barra de herramientas si se ingresa o selecciona texto</string>
     <string name="subtype_mns">Mansi</string>
-    <string name="all_colors_warning">Esta configuración muestra todos los colores que se usan internamente. La lista de colores puede cambiar en cualquier momento. El valor predeterminado se deriva de los colores normales y los nombres no se traducirán.</string>
     <string name="select_color_key_hint">Texto del indicio de tecla</string>
     <string name="select_color_key_background">Fondo de tecla</string>
     <string name="select_color_functional_key_background">Fondo de tecla funcional</string>
     <string name="select_color_spacebar_background">Fondo de la barra espaciadora</string>
-    <string name="more_colors">Mostrar más colores</string>
     <string name="no_dictionary_message">"Sin un diccionario, solo obtendrás sugerencias para el texto que hayas introducido anteriormente.&lt;br&gt;\n        Puedes descargar diccionarios %1$s, o comprobar si un diccionario para «%2$s» se puede descargar directamente %3$s."</string>
     <string name="gesture_floating_preview_static">Vista previa flotante</string>
     <string name="gesture_floating_preview_static_summary">Muestra la palabra sugerida mientras escribes con gestos</string>
@@ -374,7 +345,6 @@
     <string name="prefs_font_scale">Tamaño de la fuente del teclado</string>
     <string name="prefs_emoji_font_scale">Tamaño de fuente de la vista Emoji</string>
     <string name="prefs_side_padding_scale">Escala de relleno lateral</string>
-    <string name="custom_subtype">Subtipo personalizado</string>
     <string name="prefs_always_show_suggestions_except_web_text_summary">Los campos de edición web (presentes sobre todo en los navegadores) suelen causar problemas con la opción de mostrar siempre sugerencias</string>
     <string name="prefs_always_show_suggestions_except_web_text">No mostrar siempre sugerencias en campos de edición web</string>
     <string name="layout_number_row_basic" tools:keep="@string/layout_number_row_basic">Fila de números (básica)</string>
@@ -420,10 +390,9 @@
     <string name="subtype_khipro_bn">%s (Khipro)</string>
     <string name="layout_emoji_bottom_row_with_action" tools:keep="@string/layout_emoji_bottom_row_with_action">Sección inferior de emoticonos con tecla de acción</string>
     <string name="layout_clip_bottom_row_with_action" tools:keep="@string/layout_clip_bottom_row_with_action">Sección inferior de portapapeles con tecla de acción</string>
-    <string name="about_wiki_link">Ir a la Wiki</string>
-    <string name="about_wiki_link_description">¡La Wiki puede ser mejorada por cualquier usuario de GitHub!</string>
     <string name="space_swipe_hide_keyboard_entry">Ocultar el teclado</string>
     <string name="landscape">Horizontal</string>
+    <string name="portrait">Vertical</string>
     <string name="toolbar_mode_suggestion_strip" tools:keep="@string/toolbar_mode_suggestion_strip">Solo sugerencias</string>
     <string name="toolbar_mode_hidden" tools:keep="@string/toolbar_mode_hidden">Oculto</string>
     <string name="toolbar_hiding_global">Oculta también las barras del portapapeles y los emojis</string>
@@ -439,50 +408,8 @@
     <string name="toolbar_mode_toolbar_keys" tools:keep="@string/toolbar_mode_toolbar_keys">Solo teclas de la barra de herramientas</string>
     <string name="number_row_in_symbols">Mostrar la fila de números en la vista de símbolos</string>
     <string name="custom_emoji_font">Aplica una fuente de emoticonos personalizada desde un fichero</string>
-    <string name="gesture_data_description_privacy">Privacidad\n\n Los datos que envíes consisten en la palabra objetivo, el diseño y las dimensiones del teclado, el gesto realizado (tiempos y coordenadas), las sugerencias generadas por la biblioteca actual, el hash de los diccionarios utilizados, la versión de la aplicación, el modo de recopilación de datos, si la biblioteca de escritura gestual es la predeterminada de Google y un identificador asociado a cada gesto.\n Los datos enviados se descargarán y se eliminarán del buzón de ProtonMail donde se almacenan tan pronto como nos sea posible. Una vez finalizada la fase de recopilación de datos de gestos, el conjunto de datos acumulado de todos los usuarios se publicará bajo la licencia Creative Commons BY‑SA 4.0.\n\n Como parte de nuestros esfuerzos por proteger tu privacidad, no aparecerás mencionado explícitamente como autor. Tu contribución se acreditará como «Colaboradores del proyecto de datos de gestos de LeanType». No debería ser posible vincular los datos que generes en esta pantalla con tu identidad. Sin embargo, podría ser posible determinar qué gestos fueron realizados por la misma persona, por ejemplo, a partir de un diseño de teclado personalizado, las dimensiones del teclado, el idioma o el estilo individual de gesticulación.</string>
-    <string name="gesture_data_active_start">Iniciar recopilación activa</string>
-    <string name="gesture_data_active_description">Toca «Iniciar recopilación activa», cambia el diccionario si lo deseas y empieza a escribir por gestos la palabra que aparece.&lt;br/&gt; Si tu gesto coincide con la palabra, los datos se guardarán y aparecerá la siguiente. De lo contrario, puedes volver a intentarlo, omitir la palabra o confirmar que el gesto es correcto.&lt;br/&gt; Solo puedes usar diccionarios integrados en la aplicación o disponibles en el &lt;a href=%s&gt;repositorio de diccionarios&lt;/a&gt;; no se utilizarán otras palabras.</string>
-    <string name="timestamp_description">Se puede añadir la tecla de marca de tiempo mediante un diseño personalizado con la tecla «timestamp» o con el código -10043</string>
-    <string name="prefs_bottom_row_scale">Escala de la fila inferior</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Teclas de función (Khipro)</string>
     <string name="hidden_features_message">► Al mantener pulsadas las teclas fijadas en la barra de herramientas se obtiene funcionalidad adicional: &lt;br&gt; \n\t• portapapeles &amp;#65515; pegar &lt;br&gt; \n\t• mover izquierda/derecha &amp;#65515; palabra anterior/siguiente &lt;br&gt; \n\t• mover arriba/abajo &amp;#65515; página anterior/siguiente &lt;br&gt; \n\t• palabra izquierda/derecha &amp;#65515; inicio/fin de línea &lt;br&gt; \n\t• página arriba/abajo &amp;#65515; inicio/fin de página &lt;br&gt; \n\t• copiar &amp;#65515; cortar &lt;br&gt; \n\t• seleccionar palabra &amp;#8596; seleccionar todo &lt;br&gt; \n\t• deshacer &amp;#8596; rehacer &lt;br&gt; &lt;br&gt; \n► Al mantener pulsadas las teclas de la barra de sugerencias, estas se fijan en dicha barra. &lt;br&gt; &lt;br&gt; \n► Mantén pulsada la tecla de coma para acceder a la vista del portapapeles, la vista de emojis, el modo a una mano, los ajustes o cambiar de idioma: &lt;br&gt; \n\t• Las vistas de emojis y de cambio de idioma desaparecerán si tienes habilitada su tecla correspondiente; &lt;br&gt; \n\t• En algunos diseños no es la tecla de coma, sino la tecla en esa misma posición (p. ej., la «q» en el diseño Dvorak). &lt;br&gt; &lt;br&gt; \n► Cuando el modo incógnito está habilitado, no se aprenderán palabras ni se añadirán emojis a los recientes. &lt;br&gt; &lt;br&gt; \n► Toca el icono de incógnito para acceder a la barra de herramientas. &lt;br&gt; &lt;br&gt; \n► Escritura mediante deslizamiento: desliza desde la tecla de mayúsculas hacia otra tecla para escribir una única letra en mayúscula: &lt;br&gt; \n\t• Esto también funciona con la tecla «?123» para escribir un solo símbolo del teclado de símbolos, y con teclas relacionadas. &lt;br&gt; &lt;br&gt; \n► Mantén pulsada la tecla de mayúsculas o de símbolos, pulsa una o más teclas y luego suéltala para volver al teclado anterior. &lt;br&gt; &lt;br&gt; \n► Mantén pulsada una sugerencia en la barra de sugerencias para mostrar más opciones y un botón de borrado para eliminarla. &lt;br&gt; &lt;br&gt; \n► Desliza hacia arriba desde una sugerencia para ver más opciones y suelta sobre una para seleccionarla. &lt;br&gt; &lt;br&gt; \n► Mantén pulsada una entrada en el historial del portapapeles para fijarla (se mantendrá ahí hasta que la desfijes). &lt;br&gt; &lt;br&gt; \n► Desliza a la izquierda en la vista del portapapeles para eliminar una entrada (excepto si está fijada) &lt;br&gt; &lt;br&gt; \n► Selecciona texto y pulsa la tecla de mayúsculas para alternar entre mayúsculas, minúsculas y mayúsculas iniciales. &lt;br&gt; &lt;br&gt; \n► Puedes añadir diccionarios abriéndolos desde un explorador de archivos: &lt;br&gt; \n\t• Esto solo funciona con &lt;i&gt;content-uris&lt;/i&gt; y no con &lt;i&gt;file-uris&lt;/i&gt;, lo que significa que podría no funcionar con algunos exploradores. &lt;br&gt; &lt;br&gt; \n► Para usuarios que realizan copias de seguridad manuales con acceso root: &lt;br&gt; \n\t• A partir de Android 7, el archivo de preferencias compartidas no está en la ubicación predeterminada porque la aplicación utiliza %s. Esto es necesario para que los ajustes se lean antes de desbloquear el dispositivo (p. ej., al arrancar); &lt;br&gt; \n\t• El archivo se encuentra en /data/user_de/0/package_id/shared_prefs/, aunque esto puede depender del dispositivo y la versión de Android. &lt;br&gt; &lt;br&gt; \n&lt;i&gt;&lt;b&gt;Modo de depuración / APK de depuración&lt;/b&gt;&lt;/i&gt; &lt;br&gt; &lt;br&gt; \n► Mantén pulsada una sugerencia para mostrar el diccionario de origen. &lt;br&gt; &lt;br&gt; \n► Al usar la APK de depuración, encontrarás los Ajustes de depuración en Preferencias avanzadas, aunque su utilidad es limitada salvo para volcar diccionarios al registro &lt;br&gt; \n\t• En una APK de versión final, debes tocar varias veces la versión en &lt;i&gt;Información&lt;/i&gt; para activar los ajustes de depuración en &lt;i&gt;Preferencias avanzadas&lt;/i&gt;. &lt;br&gt; \n\t• Al habilitar &lt;i&gt;Mostrar información de sugerencias&lt;/i&gt;, estas mostrarán números pequeños en la parte superior con la puntuación interna y el diccionario de origen. &lt;br&gt; &lt;br&gt; \n► En caso de que la aplicación se cierre inesperadamente, se te preguntará si quieres ver los registros de error al abrir los Ajustes. &lt;br&gt; &lt;br&gt; \n► Al usar la escritura multilingüe, la barra espaciadora mostrará un valor de confianza utilizado para determinar el idioma actual. &lt;br&gt; &lt;br&gt; \n► Las sugerencias mostrarán números pequeños en la parte superior con la puntuación interna y el diccionario de origen (puede desactivarse).</string>
-    <string name="emoji_search_title">Buscar emoji</string>
-    <string name="search_field_placeholder">Buscar</string>
-    <string name="ask_later">Pregúntame más tarde</string>
-    <string name="gesture_data_screen">Recopilación de datos de gestos</string>
-    <string name="gesture_data_description">¡Te damos la bienvenida a la pantalla de recopilación de datos de gestos!&lt;br/&gt;&lt;br/&gt;Esto forma parte de un &lt;a href=https://nlnet.nl/project/GestureTyping&gt;proyecto financiado por NLnet&lt;/a&gt; que busca crear una biblioteca de escritura por gestos completamente de código abierto, capaz de sustituir a la biblioteca de Google, que es de código cerrado.&lt;br/&gt;El resultado está pensado como un reemplazo sencillo para teclados basados en AOSP, pero también será compatible con otros teclados, como FlorisBoard.&lt;br/&gt;&lt;br/&gt;Para desarrollar la biblioteca, es de enorme ayuda disponer de datos detallados de gestos en diferentes idiomas y realizados por distintos usuarios.&lt;br/&gt;Al recopilar y enviar datos de escritura por gestos, contribuyes a un conjunto de datos abierto que se utilizará para el desarrollo de la biblioteca. El conjunto de datos se publicará bajo la licencia CC BY-SA 4.0 algún tiempo después de que finalice la fase de recopilación de datos, el %s.&lt;br/&gt;Una vez que hayas recopilado datos, puedes enviarlos usando el icono de compartir situado en la parte inferior de esta pantalla.</string>
-    <string name="gesture_data_info">¿Qué es esto?</string>
-    <string name="gesture_data_description_modes">Actualmente solo está disponible el modo de recopilación activa, en el que se te muestra una palabra concreta y la introduces mediante escritura por gestos.\n Más adelante se añadirá un modo de recopilación pasiva, en el que podrás aportar muestras de tu escritura gestual habitual procedentes de otras aplicaciones. Debido a la sensibilidad de este enfoque, será una función voluntaria, configurable y contará con una pantalla de revisión para que puedas comprobar los datos antes de enviarlos.</string>
-    <string name="gesture_data_privacy">Privacidad</string>
-    <string name="gesture_data_get_data">Compartir archivo de datos de gestos</string>
-    <string name="gesture_data_delete_data">Borrar datos de gestos</string>
-    <string name="gesture_data_send_mail">Enviar datos por correo electrónico</string>
-    <string name="gesture_data_copy_mail">Copiar dirección de correo electrónico</string>
-    <string name="gesture_data_mail_use">Ten en cuenta que esta dirección de correo está destinada al envío de datos, es posible que no recibas respuestas rápidas ni consistentes.</string>
-    <string name="gesture_data_please_type">Escribe con gestos:</string>
-    <string name="gesture_data_next_save">Se obtuvo %s. Toca aquí si estás seguro de que el gesto es correcto</string>
-    <string name="gesture_data_next">Saltar palabra</string>
-    <string name="gesture_data_active_count">%1$s palabras en esta sesión, %2$s palabras en total (%3$s ya enviadas o eliminadas)</string>
-    <string name="gesture_data_review_screen_title">Revisar y compartir datos de gestos</string>
-    <string name="gesture_data_words_selected">%s palabras</string>
-    <string name="gesture_data_date_range">Rango de fechas</string>
-    <string name="gesture_data_much_data">Tienes muchos datos sin enviar. Envíalos y elimina los datos antiguos.</string>
-    <string name="gesture_data_how_to_use">Cómo usar</string>
-    <string name="gesture_data_active_stop">Detener recopilación activa</string>
-    <string name="gesture_data_ends_at">La fase de recopilación de datos de gestos finalizará el %s. Envía tus datos antes de esa fecha.</string>
-    <string name="gesture_data_ended">La fase de recopilación de datos de gestos finalizó el %s. Puedes compartir los datos que ya tienes, pero no añadir nuevos.</string>
-    <string name="gesture_data_share_all">Compartir las %s palabras</string>
-    <string name="gesture_data_share_new">Compartir %s palabras no enviadas anteriormente</string>
-    <string name="gesture_data_delete_dialog">Tienes datos de %1$s palabras nuevas y %2$s palabras ya compartidas.</string>
-    <string name="gesture_data_delete_dialog_all">Borrar las %s palabras</string>
-    <string name="gesture_data_delete_dialog_confirm">¿Seguro que quieres continuar? Esto borrará %s palabras. Asegúrate de haber enviado tus datos compartidos.</string>
-    <string name="gesture_data_delete_dialog_submitted">Borrar %s palabras enviadas</string>
-    <string name="gesture_data_many_not_shared_words">Tienes más de %s palabras pendientes de envío</string>
-    <string name="gesture_data_email_body">IMPORTANTE:\n\n Hola,\n Te recordamos que estos datos se compartirán públicamente bajo la licencia CC BY‑SA 4.0 y que, para proteger tu privacidad, no figurarás como autor.\n\n Gracias por cedernos los derechos de uso de tus datos. Les daremos un buen uso.\n\n Ten en cuenta que modificar el texto de este aviso no cambia lo que haremos con tus datos. Esto no es un contrato que se pueda cambiar, sino solo un recordatorio amistoso.\n Si quieres enviarnos un mensaje junto con tus datos, escríbelo debajo de esta línea.\n ---------------------------------------------</string>
-    <string name="gesture_data_promotion_message">¡Hola!\n Como has instalado la biblioteca de escritura por gestos, quizá te interese el proyecto de LeanType para crear una biblioteca de escritura por gestos completamente abierta. Puedes colaborar enviando datos de gestos. Para más información, visita la pantalla de recopilación de datos de gestos.</string>
-    <string name="gesture_data_reminder_message">¡Hola!\n Usaste la recopilación de datos de gestos anteriormente, pero hace bastante que no añades nuevos datos. ¿Te gustaría colaborar de nuevo?</string>
-    <string name="gesture_data_take_me_there">Ir allí</string>
-    <string name="gesture_data_links">Información sobre la recopilación de datos de gestos en:</string>
 <string name="settings_screen_suggestions">Sugerencias</string>
     <string name="settings_category_prediction">Predicción y aprendizaje</string>
     <string name="settings_category_smart_suggestions">Sugerencias inteligentes y herramientas</string>
@@ -490,69 +417,38 @@
     <string name="add_to_personal_dict_threshold_times_1">Agregar tras escribir 1 vez</string>
     <string name="add_to_personal_dict_threshold_times_many">Agregar tras escribir %d veces</string>
     <string name="auto_correct_aggressiveness_title">Agresividad de autocorrección</string>
-    <string name="auto_correct_aggressiveness_1">Modesta</string>
-    <string name="auto_correct_aggressiveness_2">Equilibrada (Predeterminada)</string>
-    <string name="auto_correct_aggressiveness_3">Agresiva</string>
-    <string name="auto_correct_aggressiveness_4">Muy agresiva</string>
     <string name="auto_correct_aggressiveness_desc_1">Modesta\nCorrige solo palabras con ortografía muy cercana en campos estándar.</string>
     <string name="auto_correct_aggressiveness_desc_2">Equilibrada (Predeterminada)\nConfianza de corrección estándar en campos compatibles.</string>
     <string name="auto_correct_aggressiveness_desc_3">Agresiva\nExtiende la autocorrección a más aplicaciones y campos no asistidos.</string>
     <string name="auto_correct_aggressiveness_desc_4">Muy agresiva\nCorrección incondicional para cualquier coincidencia cercana en todos los campos.</string>
-    <string name="fine_tune_autocorrect_summary">Configurar activadores, situaciones adicionales y expansión de atajos</string>
-    <string name="fine_tune_prediction_summary">Ajustar manualmente prioridad de palabras personales, contexto e inicio de frases</string>
     <string name="suggestion_balance_title">Balance de sugerencias</string>
     <string name="suggestion_balance_summary">Ajustar el balance entre la precisión del diccionario y el historial personal</string>
-    <string name="suggestion_balance_1">Enfocado en diccionario</string>
-    <string name="suggestion_balance_2">Conservador</string>
-    <string name="suggestion_balance_3">Equilibrado (Predeterminado)</string>
-    <string name="suggestion_balance_4">Personalizado</string>
-    <string name="suggestion_balance_5">Altamente personalizado</string>
     <string name="suggestion_balance_desc_1">Enfocado en diccionario\nPrioriza diccionarios de idiomas estándar; minimiza palabras aprendidas no verificadas.</string>
     <string name="suggestion_balance_desc_2">Conservador\nPreferencia leve por diccionarios estándar con impulso bajo a palabras personales.</string>
     <string name="suggestion_balance_desc_3">Equilibrado (Predeterminado)\nBalance estándar entre vocabulario de diccionario y hábitos personales.</string>
     <string name="suggestion_balance_desc_4">Personalizado\nPrioriza palabras y frases escritas con frecuencia.</string>
     <string name="suggestion_balance_desc_5">Altamente personalizado\nFavorece fuertemente el historial aprendido y palabras personales sobre el diccionario.</string>
-    <string name="pref_foldable_mode_title">Perfil para pantalla plegable</string>
-    <string name="pref_foldable_mode_summary">Habilitar detección automática de perfil y escalado de teclado dividido para plegables</string>
     <string name="load_handwriting_plugin">Cargar plugin de escritura a mano</string>
-    <string name="load_handwriting_plugin_summary">Proporcionar un plugin APK para habilitar reconocimiento de escritura en el dispositivo</string>
-    <string name="load_handwriting_plugin_button_delete">Eliminar plugin</string>
-    <string name="load_handwriting_plugin_success">Plugin de escritura a mano importado con éxito</string>
     <string name="load_handwriting_plugin_failed">Error al cargar el APK del plugin de escritura a mano</string>
     <string name="load_translation_plugin">Cargar plugin de traducción</string>
-    <string name="load_translation_plugin_summary">Proporcionar un plugin APK para habilitar traducción en el dispositivo</string>
-    <string name="load_translation_plugin_button_delete">Eliminar plugin</string>
-    <string name="load_translation_plugin_success">Plugin de traducción importado con éxito</string>
     <string name="load_translation_plugin_failed">Error al cargar el APK del plugin de traducción</string>
     <string name="load_offline_ai_plugin">Plugin de AI sin conexión</string>
     <string name="load_offline_ai_plugin_summary">Proporcionar un plugin APK para habilitar modelos GGUF en el dispositivo</string>
-    <string name="load_offline_ai_plugin_button_delete">Eliminar plugin</string>
-    <string name="load_offline_ai_plugin_success">Plugin de AI sin conexión importado con éxito</string>
     <string name="load_offline_ai_plugin_failed">Error al cargar el APK del plugin de AI sin conexión</string>
     <string name="ocr">Reconocimiento de texto (OCR)</string>
     <string name="ocr_title">Reconocimiento de texto (OCR)</string>
     <string name="ocr_settings_title">Ajustes de reconocimiento de texto</string>
-    <string name="ocr_settings_summary">Extraer texto de la cámara y capturas de pantalla sin conexión</string>
     <string name="load_ocr_plugin">Cargar plugin OCR</string>
-    <string name="load_ocr_plugin_summary">Proporcionar un plugin APK para habilitar reconocimiento de texto en el dispositivo</string>
-    <string name="load_ocr_plugin_button_delete">Eliminar plugin</string>
     <string name="load_ocr_plugin_success">Plugin OCR importado con éxito</string>
     <string name="load_ocr_plugin_failed">Error al cargar el APK del plugin OCR</string>
     <string name="ocr_plugin_required_title">Se requiere plugin OCR</string>
     <string name="ocr_plugin_required_summary">Instale el APK del plugin de reconocimiento de texto para habilitar OCR de cámara y capturas.</string>
     <string name="ocr_plugin_open_settings">Abrir ajustes de OCR</string>
-    <string name="ocr_result_title">Texto extraído</string>
-    <string name="ocr_insert_button">Insertar texto</string>
-    <string name="ocr_retake_button">Repetir</string>
-    <string name="ocr_screenshot_button_desc">Extraer texto de la captura de pantalla más reciente</string>
     <string name="ocr_flash_button_desc">Alternar flash de cámara</string>
     <string name="ocr_shutter_button_desc">Capturar texto con la cámara</string>
     <string name="ocr_camera_permission_required">Se requiere permiso de cámara para el visor de OCR</string>
-    <string name="ocr_camera_start_error">No se pudo iniciar el visor de la cámara</string>
-    <string name="ocr_no_screenshot_found">No se encontraron capturas de pantalla recientes</string>
     <string name="ocr_screenshot_load_failed">Error al cargar la imagen de la captura de pantalla</string>
     <string name="ocr_no_text_detected">No se detectó texto</string>
-    <string name="ocr_processing_text">Reconociendo texto…</string>
     <string name="ocr_keep_line_breaks">Conservar saltos de línea</string>
     <string name="ocr_keep_line_breaks_summary">Mantener saltos de línea en los bloques de texto reconocidos</string>
     <string name="ocr_suggest_screenshot_text">Sugerir extracción de texto de capturas</string>
@@ -606,31 +502,19 @@
     <string name="pref_inline_calculator_suggestions">Cálculo matemático en línea</string>
     <string name="pref_inline_calculator_suggestions_summary">Sugerir resultados calculados mientras escribe (ej. 25*4=)</string>
     <string name="voice_input_title">Entrada de voz</string>
-    <string name="offline_voice_title">Entrada de voz sin conexión</string>
-    <string name="pref_offline_voice_summary">Dictar texto sin conexión usando modelos de voz locales</string>
     <string name="pref_voice_language_title">Idioma de reconocimiento de voz</string>
     <string name="voice_lang_follow_keyboard">Seguir idioma del teclado</string>
     <string name="voice_lang_auto_detect">Autodetectar idioma hablado</string>
-    <string name="voice_commands_title">Comandos de voz</string>
-    <string name="voice_commands_summary">Realizar acciones de edición por voz (ej. \"new line\", \"delete word\", \"clear all\", \"send\")</string>
-    <string name="voice_smart_punctuation_title">Puntuación inteligente hablada</string>
-    <string name="voice_smart_punctuation_summary">Convertir palabras habladas (\"coma\", \"signo de interrogación\", \"punto\") en símbolos</string>
     <string name="voice_command_executed">Comando de voz ejecutado</string>
     <string name="voice_status_connecting">Conectando motor de voz…</string>
     <string name="voice_status_listening">Escuchando… hable ahora</string>
     <string name="voice_status_processing">Procesando…</string>
     <string name="voice_action_done">Listo</string>
-    <string name="voice_action_cancel">Cancelar</string>
-    <string name="online_voice_title">Voz a texto en línea</string>
-    <string name="pref_online_voice_summary">Dictar texto en línea con su proveedor de AI y modelo de voz configurados</string>
     <string name="voice_provider_title">Proveedor de entrada de voz</string>
     <string name="voice_provider_summary">Seleccionar cómo se procesa el dictado de voz</string>
     <string name="voice_provider_offline">Entrada de voz sin conexión (Plugin)</string>
-    <string name="voice_provider_offline_summary">Voz a texto Whisper privado en el dispositivo</string>
     <string name="voice_provider_online">Entrada de voz con AI en línea</string>
-    <string name="voice_provider_online_summary">Voz a texto de AI en la nube de alta precisión</string>
     <string name="voice_provider_third_party">Entrada de voz del sistema / de terceros</string>
-    <string name="voice_provider_third_party_summary">Usar la app de dictado de voz predeterminada o instalada</string>
     <string name="voice_provider_none">Desactivado</string>
     <string name="voice_provider_none_summary">Desactivar entrada de voz y ocultar tecla de micrófono</string>
     <string name="voice_third_party_app_title">Aplicación de dictado por voz</string>
@@ -641,7 +525,6 @@
     <string name="voice_no_app_found">No se encontró app de dictado. Instale una como FUTO Voice Input o habilite Voz sin conexión en los ajustes de LeanType.</string>
     <string name="api_error_rate_limit">Límite de velocidad alcanzado. Espere un momento e inténtelo de nuevo.</string>
     <string name="api_error_service_unavailable">Servicio temporalmente no disponible. Inténtelo más tarde.</string>
-    <string name="config_groq_audio_transcriptions_endpoint">https://api.groq.com/openai/v1/audio/transcriptions</string>
     <string name="voice_model_title">Modelo de voz</string>
     <string name="voice_model_summary">Seleccionar el modelo de AI para transcripción de voz</string>
     <string name="plugins_title">Plugins</string>
@@ -666,17 +549,12 @@
     <string name="toolbar_keys_alignment_left">Izquierda</string>
     <string name="toolbar_keys_alignment_center">Centro</string>
     <string name="toolbar_keys_alignment_right">Derecha</string>
-    <string name="clipboard_keys_alignment">Alineación de teclas del portapapeles</string>
-    <string name="clipboard_keys_alignment_left">Izquierda</string>
-    <string name="clipboard_keys_alignment_center">Centro</string>
-    <string name="clipboard_keys_alignment_right">Derecha</string>
     <string name="prefs_popup_keys_vertical_offset">Posición emergente al mantener presionado</string>
     <string name="edit">Editar</string>
     <string name="prefs_keypress_sound_style_settings">Estilo de sonido al pulsar tecla</string>
     <string name="prefs_keypress_sound_style_system">Predeterminado del sistema</string>
     <string name="prefs_keypress_sound_style_dialog_title">Estilo de sonido al pulsar tecla</string>
     <string name="sound_packs_title">Audio de pulsación de teclas</string>
-    <string name="sound_pack_import_button">Importar paquete de sonidos</string>
     <string name="prefs_sound_acoustics_category">Acústica y reproducción</string>
     <string name="prefs_sound_pitch_scale">Cambio de tono (Pitch)</string>
     <string name="prefs_sound_random_pitch">Variación aleatoria de tono</string>
@@ -707,18 +585,15 @@
     <string name="updates_check_title">Buscar actualizaciones</string>
     <string name="updates_checking">Buscando actualizaciones…</string>
     <string name="updates_up_to_date">Está utilizando la última versión</string>
-    <string name="updates_available">Nueva versión disponible: %s</string>
     <string name="updates_auto_check_title">Búsqueda automática de actualizaciones</string>
     <string name="updates_auto_check_summary">Comprobar periódicamente en segundo plano si hay nuevas versiones</string>
     <string name="updates_frequency_title">Frecuencia de comprobación</string>
-    <string name="updates_changelog_title">Registro de cambios</string>
     <string name="updates_support_title">Apoyar el desarrollo</string>
-    <string name="updates_support_summary">LeanType es 100% gratuito, de código abierto e independiente. ¡Su apoyo nos ayuda directamente a continuar el desarrollo activo!</string>
+    <string name="updates_support_summary" formatted="false">LeanType es 100% gratuito, de código abierto e independiente. ¡Su apoyo nos ayuda directamente a continuar el desarrollo activo!</string>
     <string name="updates_github_sponsor_title">GitHub Sponsors</string>
     <string name="updates_github_sponsor_desc">Patrocine mensual o puntualmente mediante GitHub Sponsors</string>
     <string name="updates_opencollective_title">Donar en Open Collective</string>
     <string name="updates_opencollective_desc">Apoye nuestro desarrollo de código abierto mediante Open Collective</string>
-    <string name="updates_offline_notice">Las versiones sin conexión no tienen permiso de Internet para buscar actualizaciones automáticamente.</string>
     <string name="updates_community_title">Comunidad y redes sociales</string>
     <string name="updates_community_summary">Únase a nuestros canales oficiales para actualizaciones, comentarios y debates</string>
     <string name="social_website">Sitio web</string>
@@ -727,7 +602,6 @@
     <string name="social_x">X</string>
     <string name="social_youtube">YouTube</string>
     <string name="pref_handwriting_language_title">Idioma de escritura a mano</string>
-    <string name="pref_handwriting_language_summary">Seleccionar un idioma dedicado para el reconocimiento de escritura</string>
     <string name="handwriting_lang_follow_keyboard">Seguir idioma del teclado</string>
     <string name="auto_show_toolbar_no_suggestions">Mostrar barra cuando no haya sugerencias</string>
     <string name="auto_show_toolbar_no_suggestions_summary">Mostrar la barra de herramientas cuando no haya sugerencias de palabras disponibles</string>
@@ -738,13 +612,10 @@
     <string name="floating_keyboard_dock_handle">Acoplar teclado</string>
     <string name="remember_floating_keyboard_title">Recordar modo flotante</string>
     <string name="remember_floating_keyboard_summary">Reabrir el teclado en modo flotante si estaba flotando la última vez</string>
-    <string name="settings_category_app_profiles">Perfiles de aplicaciones</string>
     <string name="settings_category_window_modes">Modos de ventana y flotante</string>
     <string name="settings_category_key_appearance">Aspecto de teclas y pistas</string>
     <string name="app_quirks_title">Perfiles de aplicaciones</string>
     <string name="app_quirks_summary">Comportamiento del teclado por aplicación, compatibilidad web y auto-incógnito</string>
-    <string name="app_quirks_search_hint">Buscar aplicaciones por nombre o paquete</string>
-    <string name="app_quirks_empty">No se encontraron aplicaciones</string>
     <string name="app_quirks_force_web_editor">Compatibilidad con editor web</string>
     <string name="app_quirks_force_web_editor_summary">Forzar retroceso seguro para web, sincronización por lotes y omisión de caché</string>
     <string name="app_quirks_force_incognito">Incógnito automático</string>
@@ -787,14 +658,10 @@
     <string name="app_quirks_autocorrect_disable">Siempre desactivada</string>
     <string name="app_quirks_badge_autocorrect_on">Autocorrección SÍ</string>
     <string name="app_quirks_badge_autocorrect_off">Autocorrección NO</string>
-<string name="ime_name">LeanType</string>
     <string name="settings_category_configuration">Configuración</string>
     <string name="settings_category_visuals">Visuales y vista previa</string>
-    <string name="settings_category_behavior">Comportamiento</string>
     <string name="settings_category_gestures_advanced">Gestos avanzados</string>
-    <string name="settings_category_touchpad">Panel táctil</string>
     <string name="edit_blocked_words">Palabras bloqueadas</string>
-    <string name="blocked_words_summary">Administrar palabras bloqueadas de las sugerencias</string>
     <string name="add_blocked_word">Bloquear una palabra</string>
     <string name="blocked_word_already_present">La palabra ya está bloqueada</string>
     <string name="clear_all_blocked_words_confirmation">¿Estás seguro de que quieres desbloquear todas las palabras?</string>
@@ -808,25 +675,18 @@
     <string name="physical_keyboard_shortcut_alt">Alt + Número (Alt+1, Alt+2, Alt+3)</string>
     <string name="physical_keyboard_shortcut_ctrl">Ctrl + Número (Ctrl+1, Ctrl+2, Ctrl+3)</string>
     <string name="physical_keyboard_shortcut_number">Tecla numérica (1, 2, 3 mientras se compone)</string>
-    <string name="large_screen_layout_note">Los ajustes de esta pantalla se aplican al diseño de pantalla grande</string>
     <string name="prioritize_personal_suggestions">Priorizar palabras personales y aprendidas</string>
     <string name="prioritize_personal_suggestions_summary">Dar mayor prioridad de puntuación al diccionario personal y palabras aprendidas durante la predicción de la siguiente palabra</string>
-    <string name="next_word_boost_level">Nivel de impulso de palabra aprendida</string>
-    <string name="next_word_boost_level_summary">Establecer la fuerza de impulso de prioridad de puntuación para las entradas del diccionario personal y aprendidas</string>
     <string name="next_word_strict_ngram">Requerir coincidencia de contexto para palabras aprendidas</string>
     <string name="next_word_strict_ngram_summary">Sugerir palabras aprendidas solo cuando coincide el contexto de la palabra anterior</string>
     <string name="immediate_auto_space">Autoespacio inmediato</string>
     <string name="immediate_auto_space_summary">Insertar espacio instantáneamente al elegir una sugerencia para evitar retraso en la siguiente letra escrita</string>
     <string name="suggest_screenshots">Sugerir capturas de pantalla recientes</string>
     <string name="suggest_screenshots_summary">Mostrar capturas de pantalla tomadas recientemente como sugerencia</string>
-    <string name="auto_read_otp">Leer automáticamente OTP de SMS</string>
-    <string name="auto_read_otp_summary">Mostrar el código de un SMS entrante como sugerencia que puedes tocar para insertar</string>
-    <string name="spoken_otp_suggestion">Descartar sugerencia OTP</string>
     <string name="compress_screenshots">Comprimir sugerencias de capturas</string>
     <string name="compress_screenshots_summary">Reducir calidad y tamaño de las sugerencias de capturas para ahorrar espacio</string>
     <string name="clipboard_fold_pinned">Plegar elementos fijados por defecto</string>
     <string name="clear_clipboard_icon">Ícono de borrar portapapeles</string>
-    <string name="clear_clipboard_icon_summary">Seleccionar el estilo del ícono para el botón de borrar portapapeles</string>
     <string name="clear_clipboard_icon_bin">Papelera</string>
     <string name="clear_clipboard_icon_sweep">Barrer / Borrar todo</string>
     <string name="clear_clipboard_icon_sweep_slanted">Líneas inclinadas</string>
@@ -837,18 +697,10 @@
     <string name="clipboard_empty_text">No se encontraron elementos</string>
     <string name="clipboard_item_deleted">Elemento eliminado</string>
     <string name="clipboard_no_search_results">No se encontraron resultados</string>
-    <string name="clipboard_clear_all_confirmation">¿Estás seguro de que quieres borrar todo el historial?</string>
     <string name="clear_all">Borrar todo</string>
-    <string name="gesture_method">Método de escritura por gestos</string>
-    <string name="gesture_method_summary">Elegir algoritmo para escritura deslizante</string>
-    <string name="gesture_method_native">Biblioteca nativa (requiere swypelib)</string>
-    <string name="gesture_method_fallback">Motor alternativo (Java puro)</string>
-    <string name="load_gesture_library_button_download">Descargar biblioteca</string>
     <string name="load_gesture_library_downloading">Descargando biblioteca de gestos…</string>
     <string name="load_gesture_library_download_success">¡Descarga completa! Reiniciando…</string>
     <string name="load_gesture_library_download_failed">Descarga fallida: %s</string>
-    <string name="load_handwriting_plugin_message">Proporciona un APK de plugin de escritura a mano.\n\nAdvertencia: cargar código externo puede ser un riesgo de seguridad. Solo usa un plugin de una fuente confiable.</string>
-    <string name="load_handwriting_plugin_button_load">Cargar plugin APK</string>
     <string name="handwriting">Escritura a mano</string>
     <string name="delete_handwriting_model">Eliminar modelo descargado</string>
     <string name="handwriting_model_deleted">Modelo de escritura a mano eliminado</string>
@@ -867,45 +719,29 @@
     <string name="languages_title">Idiomas</string>
     <string name="compact_number_row_in_symbols">Fila compacta de números en símbolos</string>
     <string name="compact_number_row_in_symbols_summary">Reemplazar la primera fila de símbolos en lugar de agregar una fila separada</string>
-    <string name="popup_keys_language">@string/subtype_locale</string>
-    <string name="paste">@android:string/paste</string>
-    <string name="copy">@android:string/copy</string>
-    <string name="cut">@android:string/cut</string>
     <string name="clipboard_search">Búsqueda en portapapeles</string>
     <string name="download">Descargar</string>
     <string name="downloading">Descargando…</string>
     <string name="download_failed">Descarga fallida</string>
     <string name="installed">Instalado</string>
-    <string name="numpad">@string/layout_numpad</string>
-    <string name="select_all">@android:string/selectAll</string>
     <string name="floating">Flotante</string>
     <string name="proofread">Revisar</string>
     <string name="proofread_loading">Revisando…</string>
     <string name="proofread_no_changes">Nada que corregir</string>
+    <string name="proofread_unreadable">Esta app no deja que el teclado lea su texto</string>
     <string name="proofread_cancelled">Revisión cancelada</string>
     <string name="proofread_text_changed">El texto cambió mientras tanto, corrección no aplicada</string>
     <string name="proofread_success">Texto revisado</string>
     <string name="proofread_accept_all">✓ Todo</string>
     <string name="proofread_copied">Copiado</string>
     <string name="proofread_review_hint">Toca una corrección para aplicarla, mantén pulsado para copiarla</string>
-    <string name="proofread_error">Revisión fallida: %s</string>
-    <string name="proofread_no_text">No hay texto para revisar</string>
-    <string name="proofread_no_api_key">Clave API de Gemini no configurada. Ve a Ajustes → Integración de AI.</string>
     <string name="gemini_api_key_title">Clave API de Gemini</string>
     <string name="gemini_api_key_summary">Introduce tu clave API de Google Gemini para la revisión</string>
     <string name="gemini_api_key_hint">Introducir clave API</string>
     <string name="get_api_key">Obtener clave API</string>
     <string name="gemini_model_title">Modelo Gemini</string>
     <string name="gemini_model_summary">Selecciona el modelo AI para la revisión</string>
-    <string name="gemini_test_api_key">Probar clave API</string>
     <string name="gemini_api_key_valid">¡La clave API es válida!</string>
-    <string name="gemini_api_key_invalid">Prueba de clave API fallida: %s</string>
-    <string name="gemini_testing_api_key">Probando clave API…</string>
-    <string name="disable_network_title">Desactivar todo acceso a red</string>
-    <string name="disable_network_summary">Bloqueo interno: Bloquea todas las solicitudes de red de esta app. Para revocar el permiso completamente, usa los ajustes de Información de la app del sistema.</string>
-    <string name="open_app_info">Abrir Información de la app del sistema</string>
-    <string name="open_app_info_summary">Administrar permisos y uso de batería en los ajustes de Android</string>
-    <string name="gemini_network_disabled">El acceso a red está desactivado en los ajustes de LeanType</string>
     <string name="ai_provider_title">Proveedor de AI</string>
     <string name="ai_provider_summary">Selecciona el servicio AI para la revisión</string>
     <string name="ai_provider_gemini">Google Gemini</string>
@@ -938,19 +774,12 @@
     <string name="ai_allow_insecure_connections_summary">Permitir conexiones HTTP e ignorar errores de certificado SSL. Advertencia: expone la entrada a escuchas en la red local.</string>
     <string name="backup_category_layouts">Diseños</string>
     <string name="backup_category_theme">Tema y fondos personalizados</string>
-    <string name="backup_category_dictionary">Diccionarios e historial de escritura</string>
     <string name="backup_category_clipboard">Historial del portapapeles</string>
     <string name="backup_category_general">Ajustes generales</string>
     <string name="backup_select_items">Selecciona elementos a incluir:</string>
-    <string name="config_gemini_models_endpoint">https://generativelanguage.googleapis.com/v1beta/models?key=%1$s</string>
-    <string name="config_groq_models_endpoint">https://api.groq.com/openai/v1/models</string>
-    <string name="config_default_hf_endpoint">https://api.openai.com/v1/chat/completions</string>
-    <string name="config_groq_chat_endpoint">https://api.groq.com/openai/v1/chat/completions</string>
     <string name="offline_keep_model_loaded_title">Mantener modelo cargado</string>
     <string name="offline_keep_model_loaded_summary">Mantener el modelo AI offline en memoria para evitar retrasos de recarga (usa más RAM)</string>
     <string name="translate">Traducir</string>
-    <string name="translate_loading">Traduciendo…</string>
-    <string name="translate_success">Texto traducido</string>
     <string name="translate_error">Traducción fallida: %s</string>
     <string name="translate_no_text">No hay texto para traducir</string>
     <string name="translate_target_language_title">Idioma de destino de la traducción</string>
@@ -962,11 +791,6 @@
     <string name="toolbar_long_press_hint">Mostrar puntos de sugerencia de pulsación larga</string>
     <string name="toolbar_long_press_hint_summary">Mostrar puntos en las teclas de la barra que tienen acción de pulsación larga</string>
     <string name="prefs_narrow_key_gaps_level">Nivel de estrechez</string>
-    <string name="narrowness_level_low">Más pequeño</string>
-    <string name="narrowness_level_medium_low">Pequeño</string>
-    <string name="narrowness_level_medium">Medio</string>
-    <string name="narrowness_level_medium_high">Grande</string>
-    <string name="narrowness_level_high">Más grande</string>
     <string name="prefs_use_system_emoji">Usar fuente emoji del sistema</string>
     <string name="prefs_use_system_emoji_summary">Usar fuente emoji del sistema en ajustes y búsqueda (reinicia la app)</string>
     <string name="add_custom_layout">Añadir diseño personalizado</string>
@@ -981,20 +805,13 @@
     <string name="theme_name_leanbitlab_light">LeanBitLab Claro</string>
     <string name="theme_name_leanbitlab_dark">LeanBitLab Oscuro</string>
     <string name="sponsor_dialog_title">Patrocinar este proyecto</string>
-    <string name="sponsor_dialog_message">Este proyecto es completamente impulsado por la comunidad y depende de donaciones para mantener el desarrollo. Si encuentras útil este teclado, ¡por favor considera patrocinar!</string>
     <string name="sponsor_dialog_never_show_again">No mostrar de nuevo</string>
-    <string name="sponsor_dialog_sponsor">Patrocinar</string>
     <string name="sponsor_dialog_not_now">Ahora no</string>
     <string name="about_features_link">Ir a FEATURES.md</string>
     <string name="about_features_link_description">Lista de características principales y manual del teclado</string>
     <string name="libraries_hub_title">Bibliotecas</string>
-    <string name="libraries_hub_summary">Administrar biblioteca de escritura por gestos, diccionarios y bibliotecas de emojis.</string>
-    <string name="libraries_hub_gesture_title">Biblioteca de escritura por gestos</string>
-    <string name="libraries_hub_dictionary_title">Diccionarios principales</string>
     <string name="libraries_hub_emoji_title">Bibliotecas de emojis</string>
     <string name="libraries_hub_handwriting_title">Plugin de entrada de escritura a mano</string>
-    <string name="libraries_hub_dict_guide_title">Guía de carga de diccionarios</string>
-    <string name="libraries_hub_dict_guide_text">Para añadir un nuevo diccionario:\n1. Obtén un archivo .dict para tu idioma.\n2. Toca \"Administrar diccionarios\".\n3. Usa el botón más (+) para importar el archivo.</string>
     <string name="libraries_status_active">Activo</string>
     <string name="libraries_status_not_installed">No instalado</string>
     <string name="log_options_title">Opciones de registro</string>
@@ -1011,7 +828,6 @@
     <string name="settings_screen_ai_integration">Integración de AI</string>
     <string name="custom_ai_keys_title">Teclas AI personalizadas</string>
     <string name="custom_ai_keys_summary">Personaliza las teclas numeradas de la barra de herramientas con tus propios prompts</string>
-    <string name="label_language_switch_key">@string/show_language_switch_key</string>
     <string name="space_swipe_touchpad_mode_entry">Modo panel táctil</string>
     <string name="touchpad_sensitivity">Sensibilidad del panel táctil</string>
     <string name="force_auto_caps_title">Forzar capitalización automática</string>
@@ -1021,8 +837,6 @@
     <string name="auto_show_toolbar_open">Mostrar barra automáticamente al abrir</string>
     <string name="auto_show_toolbar_select">Mostrar barra automáticamente al seleccionar</string>
     <string name="auto_show_toolbar_select_summary">Mostrar la barra de herramientas al seleccionar texto</string>
-    <string name="toolbar_swipe_down_dismiss">Deslizar hacia abajo para cerrar</string>
-    <string name="toolbar_swipe_down_dismiss_summary">Deslizar hacia abajo en la barra de herramientas para ocultar el teclado</string>
     <string name="auto_hide_pinned_keys">Ocultar automáticamente teclas fijadas</string>
     <string name="auto_hide_pinned_keys_summary">Ocultar teclas fijadas cuando la barra de herramientas está expandida</string>
     <string name="remember_toolbar_state">Recordar estado de la barra de herramientas</string>
@@ -1031,22 +845,16 @@
     <string name="offline_model_title">Modelo sin conexión</string>
     <string name="offline_model_summary">Administrar LLM local</string>
     <string name="offline_max_tokens_title">Tokens máximos de AI sin conexión</string>
-    <string name="offline_max_tokens_summary">Longitud máxima de la corrección generada</string>
     <string name="offline_max_tokens_custom_option">Personalizado…</string>
     <string name="offline_max_tokens_custom_desc">Personalizado (%1$d tokens)</string>
     <string name="offline_temp_title">Temperatura</string>
-    <string name="offline_temp_summary">Controla la aleatoriedad: más bajo es más enfocado y determinista</string>
     <string name="offline_top_p_title">Top-P (Muestreo de núcleo)</string>
-    <string name="offline_top_p_summary">Controla la diversidad del vocabulario: más bajo descarta opciones menos probables</string>
     <string name="offline_top_k_title">Top-K</string>
-    <string name="offline_top_k_summary">Limita las opciones a los K tokens más probables</string>
     <string name="offline_min_p_title">Min-P</string>
-    <string name="offline_min_p_summary">Umbral de probabilidad mínima relativo al token más probable</string>
     <string name="offline_show_thinking_title">Mostrar pensamiento</string>
     <string name="offline_show_thinking_summary">Mostrar el proceso de razonamiento y los tokens de pensamiento interno si el modelo los genera</string>
     <string name="image_pasting_not_supported">Esta app no soporta pegado de imágenes</string>
     <string name="clear_emoji_history_title">Limpiar historial de emojis</string>
-    <string name="clear_emoji_history_message">¿Estás seguro de que quieres borrar tus emojis usados recientemente?</string>
     <string name="floating_keyboard_drag_handle">Arrastrar para mover el teclado</string>
     <string name="floating_keyboard_resize_handle">Arrastrar para cambiar el tamaño del teclado</string>
     <string name="persist_text_edit_mode_title">Persistir modo de edición de texto</string>
@@ -1067,19 +875,14 @@
     <string name="text_expander_custom_shortcuts_title">Atajos personalizados</string>
     <string name="text_expander_add_shortcut">Añadir atajo</string>
     <string name="text_expander_edit_shortcut">Editar atajo</string>
-    <string name="text_expander_quick_guide">💡 Guía rápida de funciones</string>
-    <string name="text_expander_template_placeholders_title">Marcadores de plantilla soportados:</string>
     <string name="text_expander_prefix_title">Prefijo (opcional)</string>
     <string name="text_expander_shortcut_title">Atajo (ej. \'brb\')</string>
     <string name="text_expander_regex_pattern_title">Patrón Regex</string>
     <string name="text_expander_regex_title">Expresión regular</string>
     <string name="text_expander_regex_invalid">⚠️ Patrón de expresión regular no válido</string>
     <string name="text_expander_template_title">Expansión de plantilla</string>
-    <string name="text_expander_template_hint">¡Vuelvo enseguida! o Mi correo es %clipboard%</string>
+    <string name="text_expander_template_hint" formatted="false">¡Vuelvo enseguida! o Mi correo es %clipboard%</string>
     <string name="text_expander_quick_placeholders_title">Marcadores rápidos (toca para insertar en el cursor):</string>
-    <string name="text_expander_save">Guardar</string>
-    <string name="text_expander_add">Añadir</string>
-    <string name="text_expander_delete">Eliminar</string>
     <string name="custom_ai_keys_what_are_keywords">¿Qué son las Palabras clave?</string>
     <string name="custom_ai_keys_keywords_description">Las palabras clave (como #proofread o #summarize) actúan como instrucciones rápidas para la AI. Selecciónalas al configurar una tecla para definir su comportamiento. También debes añadir tu propio prompt personalizado para crear la tecla.</string>
     <string name="custom_ai_keys_show_tags_title">Mostrar etiquetas en el teclado</string>
@@ -1124,21 +927,6 @@
     <string name="toolbar_swipe_more_suggestions_entry">Más sugerencias</string>
     <string name="vertical_swipe_threshold">Umbral de deslizamiento vertical</string>
     <string name="vertical_swipe_threshold_summary">Distancia requerida para activar gestos verticales en la barra espaciadora y barra de herramientas</string>
-    <string name="emoticon_group_classic">Clásico</string>
-    <string name="emoticon_group_smiling">Sonriente</string>
-    <string name="emoticon_group_love">Amor</string>
-    <string name="emoticon_group_hugging">Abrazo</string>
-    <string name="emoticon_group_cheering">Animando</string>
-    <string name="emoticon_group_flexing">Fuerza</string>
-    <string name="emoticon_group_animals">Animales</string>
-    <string name="emoticon_group_surprise">Sorpresa</string>
-    <string name="emoticon_group_worried">Preocupado</string>
-    <string name="emoticon_group_crying">Llorando</string>
-    <string name="emoticon_group_look_of_disapproval">Mirada de desaprobación</string>
-    <string name="emoticon_group_pointing">Señalando</string>
-    <string name="emoticon_group_dancing">Bailando</string>
-    <string name="emoticon_group_shruggie">Encogimiento de hombros</string>
-    <string name="emoticon_group_table_flip">Voltear mesa</string>
 
     <string name="caps_control_on">Activado</string>
     <string name="caps_control_off">Desactivado</string>
@@ -1163,8 +951,6 @@
     <string name="setup_choose_languages_button">Elegir idiomas</string>
     <string name="setup_step4_title_libraries">Bibliotecas</string>
     <string name="setup_step4_instruction_libraries">Descarga bibliotecas de emojis y gestos para mejorar la escritura y las sugerencias.</string>
-    <string name="setup_enable_gesture_typing">Habilitar escritura gestual</string>
-    <string name="setup_gesture_typing_summary">Desliza el dedo sobre las teclas para escribir palabras</string>
     <string name="setup_step5_title_offline_ai">Integración de AI sin conexión</string>
     <string name="setup_step5_instruction_offline_ai">Configura modelos GGUF de AI en el dispositivo para corrección y traducción locales sin internet.</string>
     <string name="setup_step5_title_cloud_ai">Integración de AI</string>
@@ -1179,10 +965,10 @@
     <string name="setup_step6_title_screenshots">Sugerencias de capturas de pantalla</string>
     <string name="setup_step6_instruction_screenshots">Sugerir capturas de pantalla recientes en la barra de sugerencias. Nota: Este permiso también permite guardar capturas de pantalla en el portapapeles.</string>
     <string name="setup_step7_title_height">Altura del teclado</string>
-    <string name="setup_step7_instruction_height">Ajusta la altura del teclado. Recomendado: 77% para teclas más cuadradas, 100% para teclas más altas.</string>
+    <string name="setup_step7_instruction_height" formatted="false">Ajusta la altura del teclado. Recomendado: 77% para teclas más cuadradas, 100% para teclas más altas.</string>
     <string name="setup_step0_headline">Te damos la bienvenida a una mejor experiencia de escritura</string>
     <string name="setup_step0_subtitle">LeanType está diseñado desde cero para la privacidad, la velocidad y una personalización profunda.</string>
-    <string name="setup_step0_feature1_title">100% privado y seguro</string>
+    <string name="setup_step0_feature1_title" formatted="false">100% privado y seguro</string>
     <string name="setup_step0_feature1_desc">Cero telemetría, rastreo de red o registros en la nube. Tu escritura permanece en tu dispositivo.</string>
     <string name="setup_step0_feature2_title">Profundamente personalizable</string>
     <string name="setup_step0_feature2_desc">Adapta disposiciones, temas del teclado, tamaños, gestos y escritura multilingüe a tus preferencias.</string>
@@ -1190,32 +976,6 @@
     <string name="setup_step0_feature3_desc">Sugerencias rápidas de palabras, gestor de portapapeles, entrada de voz y prácticos atajos de edición.</string>
     <string name="text_expander_no_shortcuts_title">Aún no hay atajos configurados.</string>
     <string name="text_expander_no_shortcuts_desc">Toca el botón flotante \'Añadir atajo\' en la esquina inferior para crear rápidamente tu primera plantilla inteligente de expansión de texto.</string>
-    <string name="text_expander_how_it_works_title">Cómo funciona:</string>
-    <string name="text_expander_step1_title">Especificar prefijo del atajo</string>
-    <string name="text_expander_step1_desc">Configura un prefijo opcional como \'.\' o \';\' por atajo en la pantalla de edición para evitar expansiones accidentales.</string>
-    <string name="text_expander_step2_title">Añadir atajos personalizados</string>
-    <string name="text_expander_step2_desc">Define activadores (ej. \'ya vuelvo\') y sus textos expandidos (ej. \'¡Ya vuelvo en un momento!\').</string>
-    <string name="text_expander_step3_title">Escribir prefijo + atajo</string>
-    <string name="text_expander_step3_desc">Escribe tu prefijo seguido de la palabra clave del atajo (ej. \'.brb\') y pulsa Espacio o un signo de puntuación para expandirlo al instante.</string>
-    <string name="text_expander_tag_desc_date">Fecha (AAAA-MM-DD)</string>
-    <string name="text_expander_tag_desc_time">Hora (24h, HH:MM)</string>
-    <string name="text_expander_tag_desc_time12">Hora (12h, hh:mm AM/PM)</string>
-    <string name="text_expander_tag_desc_year">Año (AAAA)</string>
-    <string name="text_expander_tag_desc_week">Semana del año (1-53)</string>
-    <string name="text_expander_tag_desc_battery">Nivel de batería (ej. 85%)</string>
-    <string name="text_expander_tag_desc_greeting">Saludo según la hora del día</string>
-    <string name="text_expander_tag_desc_tomorrow">Fecha de mañana (AAAA-MM-DD)</string>
-    <string name="text_expander_tag_desc_clipboard">Contenido del portapapeles</string>
-    <string name="text_expander_tag_desc_clipboard_clean">Portapapeles (sin citas)</string>
-    <string name="text_expander_tag_desc_clipboard_singleline">Portapapeles (en una sola línea)</string>
-    <string name="text_expander_tag_desc_clipboard_title">Portapapeles (Mayúsculas Iniciales)</string>
-    <string name="text_expander_tag_desc_clipboard_slug">Portapapeles (slug URL con guiones)</string>
-    <string name="text_expander_tag_desc_day">Nombre del día (ej. Lunes)</string>
-    <string name="text_expander_tag_desc_month">Mes (ej. Junio)</string>
-    <string name="text_expander_tag_desc_language">Idioma del teclado (ej. Español)</string>
-    <string name="text_expander_tag_desc_cursor">Posición del cursor tras la expansión</string>
-    <string name="text_expander_tag_desc_bullets">Lista con viñetas (ej. %bullets_5%)</string>
-    <string name="text_expander_tag_desc_list">Lista numerada (ej. %list_5%)</string>
     <string name="updates_new_update_title">Nueva actualización disponible</string>
     <string name="updates_new_update_desc">La versión %s está lista para instalar</string>
     <string name="updates_view_release">Ver versión</string>
@@ -1227,7 +987,6 @@
     <string name="updates_frequency_daily">Diariamente</string>
     <string name="updates_frequency_weekly">Semanalmente</string>
     <string name="updates_frequency_monthly">Mensualmente</string>
-    <string name="updates_check_failed_http">Error al comprobar (HTTP %d)</string>
     <string name="updates_network_error">Error de red al comprobar actualizaciones</string>
     <string name="updates_update_available">Actualización disponible: %s</string>
     <string name="sponsor_github_button">Patrocinar en GitHub</string>
@@ -1237,12 +996,9 @@
     <string name="emoji_dict_load_failed">Error al cargar el diccionario de emojis desde el archivo</string>
     <string name="emoji_dict_download_failed">Error al descargar el diccionario de emojis</string>
     <string name="word_learning_category">Aprendizaje de palabras</string>
-    <string name="dictionary_installed_on_device">Instalado en el dispositivo</string>
     <string name="dictionary_available_in_repo">Disponible en el repositorio de diccionarios</string>
-    <string name="dictionary_download_from_github">Descargar de GitHub</string>
     <string name="dictionary_no_active">No hay diccionarios activos</string>
     <string name="downloading_in_browser_import">Descargando en el navegador… importa el diccionario una vez finalizado</string>
-    <string name="personal_dict_import_gboard">Importar diccionario de Gboard</string>
     <string name="personal_dict_imported_count">Se importaron %1$d palabras</string>
     <string name="personal_dict_import_failed">Error al importar: %1$s</string>
     <string name="libraries_active_engines_title">Motores activos y funciones</string>
@@ -1310,7 +1066,6 @@ Advertencia: cargar código externo puede suponer un riesgo de seguridad. Utiliz
     <string name="translation_import_failed">Error al importar el modelo de traducción</string>
     <string name="translation_model_browser_note">Descarga el modelo en el navegador y luego importa el .zip</string>
     <string name="translation_model_app_note">Descarga en la app o importa el .zip</string>
-    <string name="translation_import_zip_button">Importar .zip</string>
     <string name="translation_model_builtin">Integrado</string>
     <string name="translation_model_downloaded_offline_ready">Descargado (Listo sin conexión)</string>
     <string name="translation_model_removed">Modelo %s eliminado</string>
@@ -1319,7 +1074,6 @@ Advertencia: cargar código externo puede suponer un riesgo de seguridad. Utiliz
     <string name="translation_model_url_not_available">URL de descarga no disponible</string>
     <string name="handwriting_models_title">Modelos de escritura a mano</string>
     <string name="handwriting_import_model_title">Importar modelo de escritura a mano</string>
-    <string name="handwriting_import_files_button">Importar archivos</string>
     <string name="handwriting_browser_download_note">Descarga los modelos en el navegador y luego impórtalos</string>
     <string name="handwriting_app_download_note">Descarga en la app o importa archivos</string>
     <string name="handwriting_status_ready_full">Listo (Completo: Modelo + FST)</string>
@@ -1364,7 +1118,6 @@ Advertencia: cargar código externo puede suponer un riesgo de seguridad. Utiliz
     <string name="error_getting_suggestions">Error al obtener sugerencias</string>
     <string name="ai_error_format">Error de AI: %s</string>
     <string name="suggestion_word_removed">\"%1$s\" eliminada</string>
-    <string name="error_loading_keyboard_fallback">Error al cargar el teclado, volviendo a los valores predeterminados</string>
     <string name="key_set">Tecla configurada</string>
     <string name="key_not_set">No configurada</string>
     <string name="default_proofreading">Predeterminado (Corrección)</string>
@@ -1394,9 +1147,6 @@ Advertencia: cargar código externo puede suponer un riesgo de seguridad. Utiliz
     <string name="label_all">Todo</string>
     <string name="label_word">Palabra</string>
     <string name="next_step">Siguiente</string>
-    <string name="button_download">Descargar</string>
-    <string name="button_load_from_file">Cargar desde archivo</string>
-    <string name="button_delete">Eliminar</string>
 <string name="handwriting_plugin_update_available_dialog">¡Hay una actualización disponible para el complemento de escritura manual!
 Versión local: %1$s
 Última versión: %2$s
@@ -1430,8 +1180,6 @@ Advertencia: cargar código externo puede ser un riesgo de seguridad. Utilice so
 Advertencia: cargar código externo puede ser un riesgo de seguridad. Utilice solo complementos de fuentes de confianza.</string>
     <string name="ocr_plugin_button_update_version">Actualizar a %s</string>
     <string name="ocr_plugin_button_download_version">Descargar complemento (%s)</string>
-    <string name="ocr_plugin_button_download">Descargar complemento</string>
-    <string name="ocr_plugin_button_load_storage">Cargar APK desde almacenamiento</string>
     <string name="ocr_plugin_removed_restarting">Complemento OCR eliminado. Reiniciando...</string>
     <string name="ocr_plugin_open_browser_toast">Abriendo las versiones de GitHub en el navegador… descargue el APK y utilice \'Cargar APK desde almacenamiento\'</string>
     <string name="ocr_plugin_downloading">Descargando complemento...</string>
@@ -1480,11 +1228,10 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="voice_model_installed_success">¡Modelo %s instalado correctamente!</string>
     <string name="voice_plugin_import_failed">Error al importar el modelo en el complemento de voz. Asegúrese de que el complemento de voz esté actualizado.</string>
     <string name="voice_opening_browser_for">Abriendo el navegador para %s</string>
-    <string name="voice_whisper_models_title">Modelos Whisper</string>
-    <string name="voice_custom_model_title">Modelo GGML personalizado</string>
+    <string name="voice_custom_model_title">Modelo personalizado</string>
     <string name="voice_loaded_external_model">Modelo externo cargado</string>
     <string name="voice_imported_and_ready">Importado y listo</string>
-    <string name="voice_load_external_bin">Cargar archivo .bin externo</string>
+    <string name="voice_load_external_bin">Cargar archivo .bin / .tzf externo</string>
     <string name="voice_custom_model_removed">Modelo personalizado eliminado</string>
     <string name="voice_model_replace">Reemplazar</string>
     <string name="voice_model_removed">Modelo %s eliminado</string>
@@ -1493,7 +1240,6 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="button_import">Importar</string>
     <string name="sound_pack_browser_note">Descargue en el navegador y luego importe el .zip</string>
     <string name="sound_pack_app_note">Descargue en la app o importe el .zip</string>
-    <string name="sound_pack_import_zip">Importar .zip</string>
     <string name="search_sound_pack_placeholder">Buscar paquete de sonido…</string>
     <string name="sound_pack_default_system_desc">Sonido de clic de pulsación predeterminado del sistema</string>
     <string name="sound_pack_installed_title">Paquetes de sonido instalados</string>
@@ -1552,15 +1298,11 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="clipboard_action_deselect_all">Deseleccionar todo</string>
     <string name="clipboard_action_pin">Fijar</string>
     <string name="clipboard_action_unpin">Desfijar</string>
-    <string name="clipboard_action_edit">Editar</string>
-    <string name="clipboard_action_delete">Borrar</string>
     <string name="clipboard_action_select">Seleccionar</string>
-    <string name="clipboard_options_title">Opciones de clip</string>
     <string name="clipboard_items_deleted">%1$d elementos eliminados</string>
     <string name="shift_recapitalizes_word">Shift cambia el uso de mayúsculas en la palabra escrita</string>
     <string name="shift_recapitalizes_word_summary">Al presionar Mayús al final de una palabra, se alterna entre minúsculas, mayúsculas y MAYÚSCULAS (con bloqueo de mayúsculas)</string>
     <string name="action_back">Atrás</string>
-    <string name="action_clear_search">Borrar búsqueda</string>
     <string name="touchpad_close">Cerrar el modo de panel táctil</string>
     <string name="text_expander_greeting_morning">Buen día</string>
     <string name="text_expander_greeting_afternoon">Buenas tardes</string>
@@ -1578,7 +1320,7 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="voice_plugin_connect">Conectar</string>
     <string name="voice_plugin_uninstall">Desinstalar</string>
     <string name="voice_plugin_update_available_msg">¡Hay una actualización disponible para el complemento de voz!\nVersión instalada:%1$s\nÚltima versión:%2$s\n\nVisite la página de lanzamiento de GitHub para descargar y actualizar.</string>
-    <string name="voice_plugin_active_msg">El complemento de voz está activo (versión%1$s).\n\nEl complemento de voz LeanType maneja la inferencia de voz a texto Whisper de alto rendimiento en el dispositivo.</string>
+    <string name="voice_plugin_active_msg">El complemento de voz está activo (versión%1$s).</string>
     <string name="voice_plugin_disconnected_msg">El complemento de voz está instalado en este dispositivo, pero actualmente está desconectado.\n\nToque Conectar para establecer la conexión.</string>
     <string name="voice_plugin_download_latest_msg">Descargue el complemento de voz más reciente (versión%1$s) de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
     <string name="voice_plugin_download_required_msg">La entrada de voz sin conexión requiere el complemento de voz LeanType (com.leanbitlab.leantype.voice.offline).\n\nDescargue el complemento de voz de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
@@ -1627,15 +1369,13 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="voice_cpu_threads_6">6 hilos (alto rendimiento)</string>
     <string name="voice_cpu_threads_8">8 hilos (velocidad máxima)</string>
     <string name="voice_custom_prompt_title">Aviso de vocabulario y contexto</string>
-    <string name="voice_custom_prompt_desc">Guía Whisper con términos técnicos, nombres, jerga o jerga</string>
-    <string name="voice_whisper_keep_loaded_title">Mantenga el susurro cargado</string>
+    <string name="voice_custom_prompt_desc">Términos técnicos, nombres o jerga</string>
     <string name="voice_keep_loaded_always">Mantener siempre en la memoria</string>
     <string name="voice_keep_loaded_15m">Mantener en la memoria durante 15 minutos.</string>
     <string name="voice_keep_loaded_5m">Mantener en la memoria durante 5 minutos.</string>
     <string name="voice_keep_loaded_1m">Mantener en la memoria durante 1 minuto.</string>
     <string name="voice_keep_loaded_never">Descargar inmediatamente después de la sesión</string>
     <string name="voice_ai_provider_model_title">Proveedor de IA y modelo de voz</string>
-    <string name="voice_whisper_import_dispatched">Importación del modelo Whisper enviada</string>
     <string name="voice_model_import_failed_format">Error al importar el modelo:%s</string>
     <string name="voice_model_multilingual">Plurilingüe</string>
     <string name="app_quirks_hide_suggestion_strip">Ocultar tira de sugerencias</string>
@@ -1644,7 +1384,6 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="app_quirks_hide_toolbar_summary">Oculte las teclas de la barra de herramientas, las acciones y el botón de expandir al escribir en esta aplicación</string>
     <string name="app_quirks_badge_no_suggestions">Sin sugerencias</string>
     <string name="app_quirks_badge_no_toolbar">Sin barra</string>
-    <string name="text_expander_tag_desc_date_format">Fecha formateada (por ejemplo,%dcomió:aaaa/MM/dd% o%dcomió:formato(patrón)%)</string>
     <string name="app_quirks_always_show_suggestions">Mostrar siempre sugerencias</string>
     <string name="app_quirks_always_show_suggestions_summary">Ignora las solicitudes de esta aplicación para desactivar las sugerencias</string>
     <string name="app_quirks_badge_always_suggestions">Siempre sugerencias</string>
@@ -1664,32 +1403,24 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="gif_error_timeout">Tiempo agotado</string>
     <string name="gif_error_busy">El complemento GIF está ocupado, inténtalo de nuevo</string>
     <string name="gif_error_generic">No se pudieron cargar GIF</string>
-    <string name="gif_insertion_unsupported">La aplicación no admite la inserción de GIF</string>
-    <string name="gif_install_plugin">Instalar el complemento GIF</string>
     <string name="gif_settings_title">Búsqueda de GIF</string>
     <string name="gif_plugin_status_title">Estado del complemento</string>
     <string name="gif_plugin_not_installed_desc">El complemento GIF proporciona búsqueda e inserción para GIPHY, Klipy y otros proveedores sin otorgar acceso de red al teclado.</string>
     <string name="gif_plugin_untrusted_desc">La firma del complemento GIF instalado no coincide con el certificado confiable.</string>
     <string name="gif_plugin_unavailable_desc">El servicio del complemento GIF no responde. Inicie el complemento una vez o verifique sus permisos.</string>
-    <string name="gif_download_plugin">Descargar complemento</string>
     <string name="gif_providers_title">Proveedores disponibles</string>
     <string name="gif_dialog_title">Configurar clave API</string>
     <string name="gif_provider_configured">Configurado</string>
     <string name="gif_provider_not_configured">Se requiere clave API</string>
     <string name="gif_enter_api_key">Ingrese la clave API</string>
-    <string name="gif_clear_key">Claro</string>
-    <string name="gif_save">Ahorrar</string>
     <string name="gif_connecting">Conectando…</string>
     <string name="gif_api_key_saved">Clave API guardada</string>
     <string name="gif_api_key_cleared">Clave API borrada</string>
     <string name="gif_provider_active">Activo</string>
-    <string name="gif_set_as_active">Establecer como activo</string>
-    <string name="gif_search_hint_provider">Buscar%s…</string>
     <string name="gif_search_clear">Borrar búsqueda</string>
     <string name="gif_retry">Rever</string>
     <string name="gif_open_settings">Abrir configuración</string>
     <string name="gif_no_results_query">No se encontraron GIF para \"%s\"</string>
-    <string name="gif_inserting">Enviando GIF…</string>
     <string name="gif_category_gifs">GIF</string>
     <string name="gif_category_stickers">Stickers</string>
     <string name="gif_category_memes">Memes</string>
@@ -1727,25 +1458,19 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="cjk_candidate_prev_page">Candidatos anteriores</string>
     <string name="cjk_candidate_next_page">Próximos candidatos</string>
     <string name="cjk_settings_title">Entrada CJK</string>
-    <string name="cjk_settings_summary">Motor de composición en chino, japonés y coreano.</string>
     <string name="cjk_plugin_management">Gestión de complementos</string>
     <string name="load_cjk_plugin">Cargar el complemento complementario CJK</string>
-    <string name="load_cjk_plugin_summary">Proporciona conversión de pinyin chino y romaji-kana-kanji japonés</string>
-    <string name="load_cjk_plugin_button_delete">Eliminar complemento</string>
     <string name="load_cjk_plugin_success">Complemento CJK importado correctamente</string>
     <string name="load_cjk_plugin_failed">No se pudo cargar el APK del complemento CJK</string>
     <string name="cjk_plugin_active_status">Complemento activo</string>
     <string name="cjk_plugin_active_version_status">Complemento activo (v%s)</string>
-    <string name="cjk_plugin_not_installed">Complemento no instalado</string>
     <string name="cjk_plugin_downloading">Descargando el complemento CJK…</string>
     <string name="cjk_plugin_update_available_dialog">¡Hay una actualización disponible para el complemento CJK!\nVersión local:%1$s\nÚltima versión:%2$s\n\n¿Quieres descargar y actualizar?</string>
     <string name="cjk_plugin_active_warning">El complemento complementario CJK está activo (versión%s).\n\nAdvertencia: cargar código externo puede representar un riesgo para la seguridad. Utilice únicamente un complemento de una fuente de confianza.</string>
     <string name="cjk_plugin_download_dialog_msg">Descargue o cargue el complemento complementario oficial LeanType CJK (APK) para habilitar la entrada en chino Pinyin y japonés Romaji-Kana-Kanji.\n\nAdvertencia: cargar código externo puede representar un riesgo para la seguridad. Utilice únicamente un complemento de una fuente de confianza.</string>
     <string name="cjk_plugin_download_dialog_version_msg">Descargue o cargue el complemento LeanType CJK (%s) para habilitar la entrada en chino Pinyin y japonés Romaji-Kana-Kanji.\n\nAdvertencia: cargar código externo puede representar un riesgo para la seguridad. Utilice únicamente un complemento de una fuente de confianza.</string>
-    <string name="cjk_plugin_button_download">Descargar e instalar</string>
     <string name="cjk_plugin_button_download_version">Descargar e instalar (%s)</string>
     <string name="cjk_plugin_button_update_version">Actualizar a%s</string>
-    <string name="cjk_plugin_button_load_storage">Cargar desde almacenamiento (APK)</string>
     <string name="cjk_plugin_loaded_restarting">Complemento CJK cargado. Reiniciando...</string>
     <string name="cjk_plugin_removed_restarting">Se eliminó el complemento CJK. Reiniciando...</string>
     <string name="cjk_plugin_open_browser_toast">Abriendo versiones de GitHub en el navegador... descargue el APK y use \'Cargar desde almacenamiento\'</string>
@@ -1779,33 +1504,224 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="message_keycodes_reference">Referencia de códigos clave y acciones:%s</string>
     <string name="updates_plugins_title">Complementos complementarios</string>
     <string name="updates_plugin_update_available">Nueva versión%sdisponible</string>
-    <string name="updates_plugin_updates_found">Actualizaciones de complementos disponibles</string>
-    <string name="fine_tune_theme_summary">Ajuste el radio de las esquinas, el color de la barra de navegación, el desenfoque del fondo y los íconos personalizados</string>
-    <string name="fine_tune_key_previews_summary">Configure el tamaño de la vista previa emergente, el radio, el desplazamiento vertical y la velocidad de la animación</string>
-    <string name="fine_tune_keyboard_layout_summary">Ajuste el relleno lateral e inferior, reduzca los espacios entre teclas, el espaciado dividido y la escala de fuente</string>
-    <string name="fine_tune_haptics_summary">Configure la selección del motor háptico, la amplitud de la vibración y la anulación de No molestar</string>
-    <string name="fine_tune_additional_keys_summary">Configure dígitos localizados, filas de números de símbolos, teclas de cambio y comportamiento de ventanas emergentes</string>
-    <string name="fine_tune_clipboard_summary">Ajustar el orden de los elementos fijados, el plegado y el tamaño de fuente del portapapeles</string>
-    <string name="fine_tune_toolbar_summary">Configure los modos de expansión automática, ocultación automática de escritura, alineación de teclas y teclado de hardware</string>
-    <string name="fine_tune_gesture_summary">Configure la posición de vista previa flotante, la velocidad de desvanecimiento del rastro y la escritura por gestos con reconocimiento de espacio</string>
-    <string name="fine_tune_swipes_summary">Configure acciones de deslizamiento vertical, distancias de deslizamiento, sensibilidad y ajustes del panel táctil</string>
-    <string name="fine_tune_advanced_summary">Configure diseños de teclado de hardware, detección de URL e indicadores experimentales</string>
     <string name="fine_tune_foldable_title">Pantalla plegable y grande</string>
-    <string name="fine_tune_foldable_summary">Configure la altura del teclado, el diseño dividido y el relleno cuando esté desplegado</string>
     <string name="unfolded_keyboard_height_scale">Altura del teclado desplegado</string>
     <string name="unfolded_bottom_padding_scale">Acolchado inferior desplegado</string>
     <string name="unfolded_split_keyboard">Teclado dividido cuando está desplegado</string>
     <string name="unfolded_split_spacer_scale">Escala espaciadora dividida desplegada</string>
-    <string name="fine_tune_autocorrect_title">Corrección automática</string>
-    <string name="fine_tune_prediction_title">Detalles de la predicción</string>
-    <string name="fine_tune_theme_title">Tema y fronteras</string>
     <string name="fine_tune_key_previews_title">Ventanas emergentes clave y vistas previas</string>
-    <string name="fine_tune_keyboard_layout_title">Tamaño del teclado y fuentes</string>
-    <string name="fine_tune_haptics_title">Háptica y vibración</string>
-    <string name="fine_tune_additional_keys_title">Teclas secundarias y de diseño.</string>
-    <string name="fine_tune_clipboard_title">Comportamiento del portapapeles</string>
     <string name="fine_tune_toolbar_title">Comportamiento de la barra de herramientas</string>
     <string name="fine_tune_gesture_title">Escritura de gestos</string>
     <string name="fine_tune_swipes_title">Gestos de deslizamiento y panel táctil</string>
     <string name="fine_tune_advanced_title">Teclados físicos y experimentales.</string>
+    <string name="layout_symbols_cjk">Símbolos (chino / CJK)</string>
+    <string name="import_blocked_words">Importar palabras bloqueadas</string>
+    <string name="export_blocked_words">Exportar palabras bloqueadas</string>
+    <string name="blocked_words_imported_count">Se importaron%1$dpalabras bloqueadas (%2$dduplicados omitidos)</string>
+    <string name="blocked_words_exported_count">Exportadas%1$dpalabras bloqueadas</string>
+    <string name="blocked_words_no_words_to_export">No hay palabras bloqueadas para exportar</string>
+    <string name="blocked_words_import_failed">No se pudieron importar palabras bloqueadas:%1$s</string>
+    <string name="blocked_words_export_failed">No se pudieron exportar palabras bloqueadas:%1$s</string>
+    <string name="select_import_language">Seleccione el idioma predeterminado para palabras importadas sin etiquetas de idioma:</string>
+    <string name="clear_learned_words_title">Palabras claras aprendidas</string>
+    <string name="clear_learned_words_success">Palabras aprendidas borradas</string>
+    <string name="space_swipe_delete_word_entry">Eliminar palabra</string>
+    <string name="personal_dict_export">Exportar diccionario</string>
+    <string name="personal_dict_exported_count">Exportado%1$dpalabras</string>
+    <string name="personal_dict_export_failed">Error al exportar:%1$s</string>
+    <string name="auto_pair_symbols_title">Símbolos de emparejamiento automático</string>
+    <string name="auto_pair_symbols_summary">Insertar automáticamente corchetes de cierre, comillas y marcas de título</string>
+    <string name="font_style">Estilo de fuente</string>
+    <string name="style_active_indicator">Estilo activo:%s</string>
+    <string name="style_active_none">Ninguno (texto sin formato)</string>
+    <string name="style_plain">Normal</string>
+    <string name="setup_skip_action">Saltar a configuración</string>
+    <string name="setup_wizard_title">Asistente de configuración</string>
+    <string name="setup_not_active_title">Habilitar %s</string>
+    <string name="setup_not_active_summary">Toque para completar la configuración del teclado</string>
+    <string name="setup_welcome_summary">Ejecute el asistente de instalación y configuración inicial</string>
+    <string name="text_expander_suggestions_title">Mostrar en sugerencias</string>
+    <string name="text_expander_suggestions_summary">Muestra fragmentos de texto expandibles en la barra de sugerencias mientras escribes.</string>
+    <string name="text_expander_suggestions_only_title">Solo sugerencia (sin expansión automática)</string>
+    <string name="text_expander_suggestions_only_summary">Expanda el texto solo cuando se seleccione entre las sugerencias, evitando la inserción automática.</string>
+    <string name="proofread_error">Error de revisión:%s</string>
+    <string name="proofread_no_text">No hay texto para corregir</string>
+    <string name="proofread_no_api_key">Clave API de Gemini no configurada. Vaya a Configuración → Integración de IA.</string>
+    <string name="restart_ime_title">Reiniciar teclado</string>
+    <string name="restart_ime_summary">Vuelva a cargar todos los modelos, complementos y servicios en segundo plano.</string>
+    <string name="restart_ime_dialog_title">recarga de proceso</string>
+    <string name="restart_ime_dialog_message">Esto finalizará el proceso del teclado y reiniciará la Configuración. Todos los modelos, complementos y servicios en segundo plano se recargarán limpiamente.</string>
+    <string name="restart_ime_confirm">Reiniciar ahora</string>
+    <string name="text_expander_all_as_text">Editor masivo</string>
+    <string name="text_expander_all_title">Editor masivo</string>
+    <string name="text_expander_shortcuts_count">%d atajos</string>
+    <string name="text_expander_all_hint">Formato: === atajo === seguido del texto de expansión</string>
+    <string name="text_expander_save_file">Guardar como archivo</string>
+    <string name="text_expander_file_name">texto_atajos.txt</string>
+    <string name="text_expander_file_error">No se pudo leer ni escribir el archivo</string>
+    <string name="text_expander_restore_previous">Restaurar anterior</string>
+    <string name="text_expander_restore_previous_confirm">¿Restaurar los atajos como estaban antes del último guardado? El estado actual se mantiene, por lo que puede volver atrás.</string>
+    <string name="text_expander_no_changes">Sin cambios</string>
+    <string name="text_expander_saved">Guardado</string>
+    <string name="text_expander_save_question">¿Guardar cambios?</string>
+    <string name="text_expander_changes">%1$dnuevo,%2$dcambiado,%3$deliminado</string>
+    <string name="text_expander_changes_deleted">Eliminado:%s</string>
+    <string name="text_expander_errors_title">Por favor corrija</string>
+    <string name="text_expander_error_text_before">Línea%d: texto antes de la primera === acceso directo === línea</string>
+    <string name="text_expander_error_empty_shortcut">Línea%d: falta el acceso directo</string>
+    <string name="text_expander_error_space">Línea%1$d: no se permiten espacios en \"%2$s\"</string>
+    <string name="text_expander_error_empty_text">Línea%1$d: sin texto para \"%2$s\"</string>
+    <string name="text_expander_error_duplicate">Línea%1$d: \"%2$s\" aparece dos veces</string>
+    <string name="text_expander_error_regex">Línea%1$d: expresión regular no válida \"%2$s\"</string>
+    <string name="text_expander_discard_title">¿Descartar tus cambios?</string>
+    <string name="text_expander_discard">Desechar</string>
+    <string name="text_expander_options_category">Configuración</string>
+    <string name="text_expander_tools_category">Gestión y herramientas</string>
+    <string name="text_expander_guide_title">Guía en línea y referencia de sintaxis</string>
+    <string name="text_expander_guide_summary">Guía completa para marcadores de posición dinámicos, patrones de expresiones regulares y modificadores</string>
+    <string name="text_expander_all_as_text_summary">Editar, exportar e importar atajos en texto sin formato</string>
+    <string name="text_expander_attach_image">Adjuntar foto o imagen</string>
+    <string name="text_expander_attach_image_desc">Seleccione una foto, diagrama o imagen del almacenamiento</string>
+    <string name="text_expander_change_image">Cambiar foto</string>
+    <string name="text_expander_remove_image">Quitar foto</string>
+    <string name="text_expander_image_shortcut_badge">Foto</string>
+    <string name="text_expander_image_optional_label">Título o etiqueta opcional</string>
+    <string name="text_expander_delete_confirm_title">Eliminar acceso directo</string>
+    <string name="text_expander_delete_confirm_message">¿Está seguro de que desea eliminar \"%s\"?</string>
+    <string name="text_expander_create_first_button">Crear acceso directo</string>
+    <string name="text_expander_file_too_large">La imagen seleccionada excede el límite de tamaño máximo (20 MB)</string>
+    <string name="text_expander_image_attached">Foto adjunta</string>
+    <string name="active_keyboards_title">Teclados activos</string>
+    <string name="add_language_title">Agregar idioma</string>
+    <string name="add_language_summary">Administrar y habilitar idiomas de escritura</string>
+    <string name="auto_correct_indicator_underline_title">Subrayado del indicador de autocorrección</string>
+    <string name="auto_correct_indicator_underline_summary">Mostrar un subrayado debajo de las palabras que se corregirán automáticamente al escribir</string>
+    <string name="after_keyboard_reopen">Reabrir el teclado</string>
+    <string name="text_expander_image_missing">Archivo de imagen no encontrado. Edite el acceso directo para volver a adjuntarlo.</string>
+    <string name="text_expander_image_missing_short">Falta la imagen: toca para volver a adjuntarla</string>
+    <string name="text_expander_image_load_failed">No se pudo cargar ni procesar la imagen seleccionada</string>
+    <string name="text_expander_image_processing">Preparando imagen…</string>
+    <string name="voice_max_duration_10m">10 minutos</string>
+    <string name="text_expander_prefix_autocomplete_title">Atajos de autocompletar</string>
+    <string name="text_expander_prefix_autocomplete_summary">Sugiera coincidencias parciales para texto sin prefijo y accesos directos a imágenes después de escribir más de 2 caracteres (los accesos directos con prefijo también se completan automáticamente).</string>
+    <string name="unfolded_side_padding_scale">Acolchado lateral desplegado</string>
+    <string name="voice_futo_models_title">Modelos de voz FUTO (ACFT)</string>
+    <string name="button_browse">Navegar</string>
+    <string name="voice_transcribe_while_speaking_title">Transcribe mientras hablas</string>
+    <string name="voice_piecewise_field_changed">Dictado detenido: el campo de texto cambió, el resto no fue insertado</string>
+    <string name="settings_search_show_in_screen">Mostrar en su pantalla</string>
+    <string name="custom_text_styles_title">Estilos de texto personalizados</string>
+    <string name="custom_text_styles_summary">Un estilo por línea. Formato: Nombre: estilo A-Z a-z 0-9 (52 o 62 caracteres).</string>
+    <string name="voice_transcribe_while_speaking_summary">Espera más corta para dictados largos</string>
+    <string name="backup_category_personal_dictionary">Diccionario personal</string>
+    <string name="backup_category_text_expander">Expansor de texto</string>
+    <string name="settings_screen_gestures_swipes">Gestos y deslizamientos</string>
+    <string name="settings_category_input_sound_vibration">Entrada, sonido y vibración</string>
+    <string name="settings_category_size_layout_fonts">Tamaño, diseño y fuentes</string>
+    <string name="settings_group_keyboard">Teclado</string>
+    <string name="settings_group_typing">Escritura</string>
+    <string name="settings_group_extras">Extras</string>
+    <string name="settings_group_system">Sistema</string>
+    <string-array name="translate_language_names">
+        <item>Inglés</item>
+        <item>Español</item>
+        <item>Francés</item>
+        <item>Alemán</item>
+        <item>Italiano</item>
+        <item>Portugués</item>
+        <item>Chino (simplificado)</item>
+        <item>Chino (tradicional)</item>
+        <item>Japonés</item>
+        <item>Coreano</item>
+        <item>Árabe</item>
+        <item>Ruso</item>
+        <item>Hindi</item>
+        <item>Bengalí</item>
+        <item>Indonesio</item>
+        <item>Neerlandés</item>
+        <item>Turco</item>
+        <item>Polaco</item>
+        <item>Ucraniano</item>
+        <item>Sueco</item>
+        <item>Danés</item>
+        <item>Noruego</item>
+        <item>Finés</item>
+        <item>Griego</item>
+        <item>Hebreo</item>
+        <item>Tailandés</item>
+        <item>Vietnamita</item>
+        <item>Tamil</item>
+        <item>Telugu</item>
+        <item>Maratí</item>
+        <item>Guyaratí</item>
+        <item>Canarés</item>
+        <item>Malayálam</item>
+        <item>Urdu</item>
+        <item>Persa</item>
+        <item>Suajili</item>
+        <item>Rumano</item>
+        <item>Checo</item>
+        <item>Húngaro</item>
+        <item>Filipino (tagalo)</item>
+        <item>Malayo</item>
+        <item>Serbio</item>
+        <item>Croata</item>
+        <item>Búlgaro</item>
+        <item>Eslovaco</item>
+        <item>Esloveno</item>
+        <item>Lituano</item>
+        <item>Letón</item>
+        <item>Estonio</item>
+        <item>Catalán</item>
+        <item>Euskera</item>
+    </string-array>
+    <string name="language_pack_title">Traducción de la aplicación</string>
+    <string name="language_pack_installed">%s: instalada</string>
+    <string name="language_pack_missing">%s: no instalada, la aplicación muestra el inglés</string>
+    <string name="language_pack_dialog_title">Traducción para %s</string>
+    <string name="language_pack_dialog_message">Para mantener la aplicación ligera, sus traducciones se descargan por separado. Descargue la traducción para %s o impórtela desde un archivo.</string>
+    <string name="language_pack_download_failed">Error al descargar. Aún no hay una traducción disponible para esta versión de la aplicación.</string>
+    <string name="language_pack_wrong_build">Este archivo de traducción se creó para otra versión de la aplicación.</string>
+    <string name="language_pack_invalid">Este archivo no es un archivo de traducción.</string>
+    <string name="storage_language_packs">Paquetes de traducción de la aplicación (%d)</string>
+    <string name="storage_item_language_pack_desc">Traducción de la aplicación descargada (cadenas de la interfaz)</string>
+    <string name="storage_type_language_pack">traducción de la aplicación</string>
+    <string name="ocr_camera_failed">No se pudo iniciar la cámara. Toca para reintentar.</string>
+    <string name="handwriting_not_recognized">No se pudo reconocer la escritura a mano. Inténtalo de nuevo.</string>
+    <string name="cursor_swipe_step">Distancia de deslizamiento del cursor</string>
+    <string name="cursor_swipe_step_summary">Recorrido del dedo por cada carácter al deslizar sobre la barra espaciadora o la tecla de borrar. Un valor más alto significa más lento</string>
+    <string name="ai_cancelled">Solicitud de IA cancelada</string>
+    <string name="learned_words">Palabras aprendidas</string>
+    <string name="learned_words_summary">Ver y eliminar palabras individuales aprendidas al escribir</string>
+    <string name="learned_words_empty">Aún no hay palabras aprendidas para los idiomas actuales del teclado</string>
+    <string name="clear_learned_words_details">Esto elimina todas las palabras y sugerencias de la siguiente palabra aprendidas de tu escritura, en todos los idiomas. Tu diccionario personal y las palabras bloqueadas se conservan. Esta acción no se puede deshacer.</string>
+    <string name="auto_add_learned_words">Añadir automáticamente las palabras aprendidas</string>
+    <string name="auto_add_learned_words_summary">Guardar en el diccionario personal del dispositivo las palabras que el teclado aprende de tu escritura</string>
+    <string name="prefs_physical_key_long_press_popup">Mantener pulsadas las teclas físicas para caracteres emergentes</string>
+    <string name="prefs_physical_key_long_press_popup_summary">Mantener pulsada una tecla física muestra los caracteres de su menú emergente en la barra de sugerencias; elige uno para reemplazar la letra escrita</string>
+    <string name="clipboard_history_retention">Retención del historial</string>
+    <string name="abbreviation_unit_hours">%s h</string>
+    <string name="abbreviation_unit_days">%s d</string>
+    <string name="abbreviation_unit_months">%s m</string>
+    <string name="abbreviation_unit_years">%s a</string>
+    <string name="theme_name_dynamic_vivid">Colores dinámicos (vivos)</string>
+    <string name="theme_name_warm_night">Noche cálida</string>
+    <string name="theme_name_high_contrast_light">Alto contraste claro</string>
+    <string name="theme_name_high_contrast_dark">Alto contraste oscuro</string>
+    <string name="theme_name_arctic">Ártico</string>
+    <string name="theme_name_solar_light">Solar claro</string>
+    <string name="theme_name_solar_dark">Solar oscuro</string>
+    <string name="theme_name_ocean">Océano</string>
+    <string name="theme_name_dynamic_subtle">Colores dinámicos (sutiles)</string>
+    <string name="theme_name_clean_light">Limpio claro</string>
+    <string name="theme_name_clean_dark">Limpio oscuro</string>
+    <string name="theme_name_graphite">Grafito</string>
+    <string name="theme_name_pure_black">Negro puro (atenuado)</string>
+    <string name="theme_name_deep_sea">Mar profundo</string>
+    <string name="theme_name_pastel">Pastel</string>
+    <string name="auto">Automático</string>
+    <string name="layout_handwriting_bottom_row">Fila inferior de escritura a mano</string>
+    <string name="layout_handwriting_bottom_row_with_action">Fila inferior de escritura a mano con tecla de acción</string>
+    <string name="fade_unavailable_toolbar_keys">Atenuar teclas no disponibles</string>
+    <string name="sponsor_dialog_monthly_message">LeanType es gratuito, sin anuncios ni rastreo. Si 25 personas aportaran 5 $ al mes, podría seguir en desarrollo activo. ¿Serás una de ellas?</string>
 </resources>

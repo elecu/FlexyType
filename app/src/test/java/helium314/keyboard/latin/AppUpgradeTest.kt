@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.prefs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -115,5 +116,37 @@ class AppUpgradeTest {
         // Verify:
         // bg/main.dict should NOT be deleted because it has a different size
         assertTrue("bg/main.dict should not be deleted since size is different", bgMain.exists())
+    }
+
+    @Test
+    fun switchingByOtherAppsStaysOffForNewInstalls() {
+        val prefs = context.prefs()
+        prefs.edit { clear() } // a new install has no version code
+        AppUpgrade.checkVersionUpgrade(context)
+        prefs.edit { putInt(Settings.PREF_VERSION_CODE, 4460) } // and updates later
+        AppUpgrade.checkVersionUpgrade(context)
+
+        assertFalse(prefs.getBoolean(Settings.PREF_AUTOMATION_BROADCASTS, true))
+    }
+
+    @Test
+    fun switchingByOtherAppsStaysOnForUpdaters() {
+        context.prefs().edit { putInt(Settings.PREF_VERSION_CODE, 4450) }
+        AppUpgrade.checkVersionUpgrade(context)
+
+        assertTrue(context.prefs().getBoolean(Settings.PREF_AUTOMATION_BROADCASTS, false))
+    }
+
+    @Test
+    fun keyboardHeightScaleIsKeptForBothOrientations() {
+        val prefs = context.prefs()
+        prefs.edit {
+            putInt(Settings.PREF_VERSION_CODE, 3101)
+            putFloat("keyboard_height_scale", 1.2f)
+        }
+        AppUpgrade.checkVersionUpgrade(context)
+
+        assertEquals(1.2f, prefs.getFloat(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX + "_false", 0f), 0f)
+        assertEquals(1.2f, prefs.getFloat(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX + "_true", 0f), 0f)
     }
 }

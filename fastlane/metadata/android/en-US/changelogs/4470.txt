@@ -1,0 +1,8 @@
+- Added: flick typing for symbols and capitals, as a choice next to gesture typing
+- Added: small TinyASR voice models for 70+ languages (Voice plugin 1.1.2)
+- Added: voice text shows up while you speak
+- Added: more sound packs, delete several personal words at once
+- Changed: cancel in voice input also removes its text
+- Fixed: forced capitals in search and sign-in fields
+- Fixed: borders around suggestions on a solid strip
+- Fixed: crashes, caps lock, autocorrect and selection bugs

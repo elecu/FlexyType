@@ -14,6 +14,7 @@ import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import androidx.core.util.TypedValueCompat
+import helium314.keyboard.keyboard.FleksyTransparency
 import helium314.keyboard.compat.AppQuirksManager
 import kotlin.math.roundToInt
 import helium314.keyboard.compat.locale
@@ -30,6 +31,7 @@ import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.getHasLocalizedNumberRow
+import helium314.keyboard.latin.utils.getHasLocalizedNumbersInPopups
 import helium314.keyboard.latin.utils.getMoreKeys
 import helium314.keyboard.latin.utils.getPopupKeyLabelSources
 import helium314.keyboard.latin.utils.getPopupKeyTypes
@@ -57,6 +59,7 @@ open class SettingsValues(
     val mHasHardwareKeyboard: Boolean
     val mShowToolbarOnly: Boolean
     val mPhysicalKeyboardSuggestionShortcuts: String
+    val mPhysicalKeyLongPressPopup: Boolean
     val mPhysicalKeyboardLayout: String
     val mDisplayOrientation: Int
     val mScreenProfile: helium314.keyboard.latin.utils.ScreenProfile
@@ -80,6 +83,7 @@ open class SettingsValues(
     val mShowsNumberRowInSymbols: Boolean
     val mCompactNumberRowInSymbols: Boolean
     val mLocalizedNumberRow: Boolean
+    val mLocalizedNumbersInPopups: Boolean
     val mShowNumberRowHints: Boolean
     val mShowsHints: Boolean
     val mShowsPopupHints: Boolean
@@ -89,17 +93,27 @@ open class SettingsValues(
     @Deprecated("Use mPopupKeysVerticalOffsetPercent or mPopupKeysVerticalOffsetFraction")
     val mPopupKeysVerticalOffset: Float get() = mPopupKeysVerticalOffsetPercent
     val mAnimationSpeedScale: Float
-    val mSpaceForLangChange: Boolean
+    /** see [Settings.readSpaceLongPress] */
+    val mSpaceLongPress: String
     val mShowsEmojiKey: Boolean
     val mVarToolbarDirection: Boolean
     val mUsePersonalizedDicts: Boolean
     val mUseDoubleSpacePeriod: Boolean
     val mSuggestionsCountInStrip: Int
+    val mAutoSuggestionCount: Boolean
     val mBlockPotentiallyOffensive: Boolean
     val mSpaceSwipeHorizontal: Int
     val mSpaceSwipeVertical: Int
     val mSpaceSwipeVerticalDown: Int
     val mVerticalSwipeThreshold: Int
+    /** whether a flick on a letter types its symbol or capital, instead of gesture typing */
+    val mFlickTyping: Boolean
+    /** finger travel for a flick, in percent of the key height */
+    val mFlickDistance: Int
+    /** whether a flick down types the symbol and up the capital, instead of the other way round */
+    val mFlickDownSymbols: Boolean
+    /** finger travel in dp for one character when moving the cursor or deleting by swipe */
+    val mCursorSwipeStep: Int
     val mLanguageSwipeDistance: Int
     val mTouchpadSensitivity: Int
     val mTouchpadFullscreen: Boolean
@@ -108,6 +122,7 @@ open class SettingsValues(
     val mClipboardSkipSensitive: Boolean
     val mDeleteSwipeEnabled: Boolean
     val mDeleteSwipeWordByWord: Boolean
+    val mAutoPairSymbols: Boolean
     val mAutospaceAfterPunctuation: Boolean
     val mAutospaceAfterEmoji: Boolean
     val mAutospaceAfterSuggestion: Boolean
@@ -118,6 +133,7 @@ open class SettingsValues(
     val mPreserveSpaceBeforePunctuation: Boolean
     val mClipboardHistoryEnabled: Boolean
     val mClipboardHistoryRetentionTime: Long
+    val mClipboardHistoryMaxEntries: Int
     val mClipboardHistoryPinnedFirst: Boolean
     val mClipboardFoldPinned: Boolean
     val mOneHandedModeEnabled: Boolean
@@ -141,6 +157,9 @@ open class SettingsValues(
     val mFullKeyboardSwipe: Int
     val mFleksyInvertVertical: Boolean
     val mFleksyInvisibleMode: Int
+    val mFleksyTransparent: Boolean
+    /** Whether there is nothing above the keys. Suggestions are still computed when only the invisible mode hides them. */
+    val mStripHidden: Boolean
     val mFleksyHideSpacebar: Boolean
     val mFleksyTwoFingerLang: Boolean
     val mFleksyTwoFingerVertical: Boolean
@@ -176,7 +195,6 @@ open class SettingsValues(
     val mUseAppsDictionary: Boolean
     val mEnableSpellCheckerService: Boolean
     val mEnableClipboardListener: Boolean
-    val mEnableSmsOtpReceiver: Boolean
     val mEnableAppSyncListener: Boolean
     val mCustomNavBarColor: Boolean
     val mKeyboardHeightScale: Float
@@ -199,10 +217,12 @@ open class SettingsValues(
     val mToolbarSwipeDownDismiss: Boolean
     val mAutoHidePinnedKeys: Boolean
     val mRememberToolbarState: Boolean
+    val mFadeUnavailableToolbarKeys: Boolean
     val mAlphaAfterEmojiInEmojiView: Boolean
     val mAlphaAfterClipHistoryEntry: Boolean
     val mAlphaAfterSymbolAndSpace: Boolean
     val mAlphaAfterNumpadAndSpace: Boolean
+    val mAbcOnReopen: Boolean
     val mRemoveRedundantPopups: Boolean
     val mSpaceBarText: String
     val mFontSizeMultiplier: Float
@@ -235,10 +255,12 @@ open class SettingsValues(
     val mAutoCorrectEnabled: Boolean
     val mAutoCorrectionThreshold: Float
     val mAutoCorrectShortcuts: Boolean
+    val mAutoCorrectWordsWithNumbers: Boolean
     val mRememberFloatingKeyboard: Boolean
     val mFloatingKeyboardLandscape: Boolean
     val mPersistTextEditMode: Boolean
     val mBackspaceRevertsAutocorrect: Boolean
+    val mAutoCorrectIndicatorUnderline: Boolean
     val mBackspaceRepeatDeletesWords: Boolean
     val mDisableMultiWordSuggestions: Boolean
     val mPrioritizePersonalSuggestions: Boolean
@@ -250,7 +272,6 @@ open class SettingsValues(
     private val mOverrideShowingSuggestions: Boolean
     val mSuggestClipboardContent: Boolean
     val mSuggestScreenshots: Boolean
-    val mAutoReadOtp: Boolean
     val mInlineMathCalculation: Boolean
     val mCompressScreenshots: Boolean
     val mSettingsValuesForSuggestion: SettingsValuesForSuggestion
@@ -294,6 +315,7 @@ open class SettingsValues(
             else -> globalToolbarMode
         }
         mPhysicalKeyboardSuggestionShortcuts = prefs.getString(Settings.PREF_PHYSICAL_KEYBOARD_SUGGESTION_SHORTCUTS, Defaults.PREF_PHYSICAL_KEYBOARD_SUGGESTION_SHORTCUTS) ?: Defaults.PREF_PHYSICAL_KEYBOARD_SUGGESTION_SHORTCUTS
+        mPhysicalKeyLongPressPopup = prefs.getBoolean(Settings.PREF_PHYSICAL_KEY_LONG_PRESS_POPUP, Defaults.PREF_PHYSICAL_KEY_LONG_PRESS_POPUP)
         mPhysicalKeyboardLayout = prefs.getString(Settings.PREF_PHYSICAL_KEYBOARD_LAYOUT, Defaults.PREF_PHYSICAL_KEYBOARD_LAYOUT) ?: Defaults.PREF_PHYSICAL_KEYBOARD_LAYOUT
         mToolbarHidingGlobal = prefs.getBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL)
         mSplitToolbar = prefs.getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
@@ -326,6 +348,7 @@ open class SettingsValues(
         mShowsNumberRowInSymbols = prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS, Defaults.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS)
         mCompactNumberRowInSymbols = prefs.getBoolean(Settings.PREF_COMPACT_NUMBER_ROW_IN_SYMBOLS, Defaults.PREF_COMPACT_NUMBER_ROW_IN_SYMBOLS)
         mLocalizedNumberRow = getHasLocalizedNumberRow(selectedSubtype, prefs)
+        mLocalizedNumbersInPopups = getHasLocalizedNumbersInPopups(selectedSubtype, prefs)
         mShowNumberRowHints = prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW_HINTS, Defaults.PREF_SHOW_NUMBER_ROW_HINTS)
         mShowsHints = prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS)
         mShowsPopupHints = prefs.getBoolean(Settings.PREF_SHOW_POPUP_HINTS, Defaults.PREF_SHOW_POPUP_HINTS)
@@ -345,13 +368,12 @@ open class SettingsValues(
         }
         mPopupKeysVerticalOffsetFraction = mPopupKeysVerticalOffsetPercent / 100f
         mAnimationSpeedScale = prefs.getFloat(Settings.PREF_ANIMATION_SPEED_SCALE, Defaults.PREF_ANIMATION_SPEED_SCALE)
-        mSpaceForLangChange = prefs.getBoolean(Settings.PREF_SPACE_TO_CHANGE_LANG, Defaults.PREF_SPACE_TO_CHANGE_LANG)
+        mSpaceLongPress = Settings.readSpaceLongPress(prefs)
         mShowsEmojiKey = prefs.getBoolean(Settings.PREF_SHOW_EMOJI_KEY, Defaults.PREF_SHOW_EMOJI_KEY)
         mVarToolbarDirection = mToolbarMode != ToolbarMode.HIDDEN && prefs.getBoolean(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, Defaults.PREF_VARIABLE_TOOLBAR_DIRECTION)
         mUsePersonalizedDicts = prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS)
         mEnableSpellCheckerService = prefs.getBoolean(Settings.PREF_ENABLE_SPELL_CHECKER_SERVICE, Defaults.PREF_ENABLE_SPELL_CHECKER_SERVICE)
         mEnableClipboardListener = prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_LISTENER, Defaults.PREF_ENABLE_CLIPBOARD_LISTENER)
-        mEnableSmsOtpReceiver = prefs.getBoolean(Settings.PREF_ENABLE_SMS_OTP_RECEIVER, Defaults.PREF_ENABLE_SMS_OTP_RECEIVER)
         mEnableAppSyncListener = prefs.getBoolean(Settings.PREF_ENABLE_APP_SYNC_LISTENER, Defaults.PREF_ENABLE_APP_SYNC_LISTENER)
         mUseDoubleSpacePeriod = prefs.getBoolean(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD) && mInputAttributes.mIsGeneralTextInput
         mBlockPotentiallyOffensive = prefs.getBoolean(Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE, Defaults.PREF_BLOCK_POTENTIALLY_OFFENSIVE)
@@ -373,10 +395,13 @@ open class SettingsValues(
         mAutoCorrectionThreshold = if (mAutoCorrectEnabled) prefs.getFloat(Settings.PREF_AUTO_CORRECT_THRESHOLD, Defaults.PREF_AUTO_CORRECT_THRESHOLD) else Float.MAX_VALUE
         mScoreLimitForAutocorrect = if (mAutoCorrectionThreshold < 0) 600000 else (if (mAutoCorrectionThreshold < 0.07f) 800000 else 950000)
         mAutoCorrectShortcuts = prefs.getBoolean(Settings.PREF_AUTOCORRECT_SHORTCUTS, Defaults.PREF_AUTOCORRECT_SHORTCUTS)
+        mAutoCorrectWordsWithNumbers = prefs.getBoolean(Settings.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS,
+            Defaults.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS)
         mRememberFloatingKeyboard = prefs.getBoolean(Settings.PREF_REMEMBER_FLOATING_KEYBOARD, Defaults.PREF_REMEMBER_FLOATING_KEYBOARD)
         mFloatingKeyboardLandscape = prefs.getBoolean(Settings.PREF_FLOATING_KEYBOARD_LANDSCAPE, Defaults.PREF_FLOATING_KEYBOARD_LANDSCAPE)
         mPersistTextEditMode = prefs.getBoolean(Settings.PREF_PERSIST_TEXT_EDIT_MODE, Defaults.PREF_PERSIST_TEXT_EDIT_MODE)
         mBackspaceRevertsAutocorrect = prefs.getBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT)
+        mAutoCorrectIndicatorUnderline = prefs.getBoolean(Settings.PREF_AUTO_CORRECT_INDICATOR_UNDERLINE, Defaults.PREF_AUTO_CORRECT_INDICATOR_UNDERLINE)
         mBackspaceRepeatDeletesWords = prefs.getBoolean(Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS, Defaults.PREF_BACKSPACE_REPEAT_DELETES_WORDS)
         mDisableMultiWordSuggestions = prefs.getBoolean(Settings.PREF_DISABLE_MULTI_WORD_SUGGESTIONS, Defaults.PREF_DISABLE_MULTI_WORD_SUGGESTIONS)
         mBigramPredictionEnabled = prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS)
@@ -394,7 +419,6 @@ open class SettingsValues(
         mSuggestPunctuation = prefs.getBoolean(Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION)
         mSuggestClipboardContent = prefs.getBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, Defaults.PREF_SUGGEST_CLIPBOARD_CONTENT)
         mSuggestScreenshots = prefs.getBoolean(Settings.PREF_SUGGEST_SCREENSHOTS, Defaults.PREF_SUGGEST_SCREENSHOTS)
-        mAutoReadOtp = prefs.getBoolean(Settings.PREF_AUTO_READ_OTP, Defaults.PREF_AUTO_READ_OTP)
         mInlineMathCalculation = prefs.getBoolean(Settings.PREF_INLINE_MATH_CALCULATION, Defaults.PREF_INLINE_MATH_CALCULATION)
         mCompressScreenshots = prefs.getBoolean(Settings.PREF_COMPRESS_SCREENSHOTS, Defaults.PREF_COMPRESS_SCREENSHOTS)
         mDoubleSpacePeriodTimeout = 1100L
@@ -432,6 +456,8 @@ open class SettingsValues(
         mFullKeyboardSwipe = Settings.readFullKeyboardSwipe(prefs)
         mFleksyInvertVertical = prefs.getBoolean(Settings.PREF_FLEKSY_INVERT_VERTICAL, Defaults.PREF_FLEKSY_INVERT_VERTICAL)
         mFleksyInvisibleMode = prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE)
+        mFleksyTransparent = FleksyTransparency.isTransparent(mFleksyInvisibleMode)
+        mStripHidden = mToolbarMode == ToolbarMode.HIDDEN || mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_FULL
         mFleksyHideSpacebar = prefs.getBoolean(Settings.PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)
         mFleksyTwoFingerLang = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, Defaults.PREF_FLEKSY_TWO_FINGER_LANG)
         mFleksyTwoFingerVertical = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_VERTICAL, Defaults.PREF_FLEKSY_TWO_FINGER_VERTICAL)
@@ -449,7 +475,9 @@ open class SettingsValues(
         mFleksySwipeDown = prefs.getBoolean(Settings.PREF_FLEKSY_SWIPE_DOWN, Defaults.PREF_FLEKSY_SWIPE_DOWN)
         mFleksyDoubleSpaceCycle = prefs.getBoolean(Settings.PREF_FLEKSY_DOUBLE_SPACE_CYCLE, Defaults.PREF_FLEKSY_DOUBLE_SPACE_CYCLE)
         mFleksyCaseSensitiveLayout = prefs.getBoolean(Settings.PREF_FLEKSY_CASE_SENSITIVE_LAYOUT, Defaults.PREF_FLEKSY_CASE_SENSITIVE_LAYOUT)
-        mGestureInputEnabled = JniUtils.sHaveGestureLib && mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
+        mFlickTyping = mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && prefs.getBoolean(Settings.PREF_FLICK_TYPING, Defaults.PREF_FLICK_TYPING)
+        mGestureInputEnabled = JniUtils.sHaveGestureLib && mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && !mFlickTyping &&
+            prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL)
         mGestureFloatingPreviewTextEnabled = !mInputAttributes.mDisableGestureFloatingPreviewText && prefs.getBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)
         mGestureFloatingPreviewDynamicEnabled = Settings.readGestureDynamicPreviewEnabled(prefs)
@@ -465,7 +493,10 @@ open class SettingsValues(
 
         val suggestionsEnabled = prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
         mSuggestionsEnabledPerUserSettings = suggestionsEnabled && (mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions) && !mSuggestionStripHiddenPerUserSettings
-        mSuggestionsCountInStrip = prefs.getInt(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP, Defaults.PREF_SUGGESTIONS_COUNT_IN_STRIP)
+        val suggestionsCount = prefs.getInt(Settings.PREF_SUGGESTIONS_COUNT_IN_STRIP, Defaults.PREF_SUGGESTIONS_COUNT_IN_STRIP)
+        mAutoSuggestionCount = suggestionsCount == Defaults.SUGGESTIONS_COUNT_AUTO
+        // what everything but the strip layout uses in auto mode
+        mSuggestionsCountInStrip = if (mAutoSuggestionCount) 5 else suggestionsCount
         mSecondaryStripVisible = mToolbarMode != ToolbarMode.HIDDEN || !mToolbarHidingGlobal
         mIncognitoModeEnabled = if (AppQuirksManager.isNonIncognitoApp(mInputAttributes.mTargetApplicationPackageName)) {
             mInputAttributes.mIsPasswordField
@@ -477,6 +508,9 @@ open class SettingsValues(
         mSpaceSwipeVertical = Settings.readVerticalSpaceSwipe(prefs)
         mSpaceSwipeVerticalDown = Settings.readVerticalDownSpaceSwipe(prefs)
         mVerticalSwipeThreshold = prefs.getInt(Settings.PREF_VERTICAL_SWIPE_THRESHOLD, Defaults.PREF_VERTICAL_SWIPE_THRESHOLD)
+        mFlickDistance = prefs.getInt(Settings.PREF_FLICK_DISTANCE, Defaults.PREF_FLICK_DISTANCE)
+        mFlickDownSymbols = prefs.getBoolean(Settings.PREF_FLICK_DOWN_SYMBOLS, Defaults.PREF_FLICK_DOWN_SYMBOLS)
+        mCursorSwipeStep = prefs.getInt(Settings.PREF_CURSOR_SWIPE_STEP, Defaults.PREF_CURSOR_SWIPE_STEP)
         mLanguageSwipeDistance = prefs.getInt(Settings.PREF_LANGUAGE_SWIPE_DISTANCE, Defaults.PREF_LANGUAGE_SWIPE_DISTANCE)
         mTouchpadSensitivity = prefs.getInt(Settings.PREF_TOUCHPAD_SENSITIVITY, Defaults.PREF_TOUCHPAD_SENSITIVITY)
         mTouchpadFullscreen = prefs.getBoolean(Settings.PREF_TOUCHPAD_FULLSCREEN, Defaults.PREF_TOUCHPAD_FULLSCREEN)
@@ -485,6 +519,7 @@ open class SettingsValues(
         mClipboardSkipSensitive = prefs.getBoolean(Settings.PREF_CLIPBOARD_SKIP_SENSITIVE, Defaults.PREF_CLIPBOARD_SKIP_SENSITIVE)
         mDeleteSwipeEnabled = prefs.getBoolean(Settings.PREF_DELETE_SWIPE, Defaults.PREF_DELETE_SWIPE)
         mDeleteSwipeWordByWord = prefs.getBoolean(Settings.PREF_DELETE_SWIPE_WORD_BY_WORD, Defaults.PREF_DELETE_SWIPE_WORD_BY_WORD)
+        mAutoPairSymbols = prefs.getBoolean(Settings.PREF_AUTO_PAIR_SYMBOLS, Defaults.PREF_AUTO_PAIR_SYMBOLS)
         mAutospaceAfterPunctuation = prefs.getBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, Defaults.PREF_AUTOSPACE_AFTER_PUNCTUATION)
         mAutospaceAfterEmoji = prefs.getBoolean(Settings.PREF_AUTOSPACE_AFTER_EMOJI, Defaults.PREF_AUTOSPACE_AFTER_EMOJI)
         mAutospaceAfterSuggestion = prefs.getBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION)
@@ -495,6 +530,7 @@ open class SettingsValues(
         mPreserveSpaceBeforePunctuation = prefs.getBoolean(Settings.PREF_PRESERVE_SPACE_BEFORE_PUNCTUATION, Defaults.PREF_PRESERVE_SPACE_BEFORE_PUNCTUATION)
         mClipboardHistoryEnabled = prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY)
         mClipboardHistoryRetentionTime = prefs.getInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, Defaults.PREF_CLIPBOARD_HISTORY_RETENTION_TIME).toLong()
+        mClipboardHistoryMaxEntries = prefs.getInt(Settings.PREF_CLIPBOARD_HISTORY_MAX_ENTRIES, Defaults.PREF_CLIPBOARD_HISTORY_MAX_ENTRIES)
         mClipboardHistoryPinnedFirst = prefs.getBoolean(Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, Defaults.PREF_CLIPBOARD_HISTORY_PINNED_FIRST)
         mClipboardFoldPinned = prefs.getBoolean(Settings.PREF_CLIPBOARD_FOLD_PINNED, Defaults.PREF_CLIPBOARD_FOLD_PINNED)
         mOneHandedModeEnabled = Settings.readOneHandedModeEnabled(prefs, isLandscape, mIsSplitKeyboardEnabled)
@@ -523,7 +559,7 @@ open class SettingsValues(
         mSettingsValuesForSuggestion = SettingsValuesForSuggestion(mBlockPotentiallyOffensive, prefs.getBoolean(Settings.PREF_GESTURE_SPACE_AWARE, Defaults.PREF_GESTURE_SPACE_AWARE), mGestureMethod)
         mSpacingAndPunctuations = SpacingAndPunctuations(res, mUrlDetectionEnabled, isSymbolComposingApp)
         mBottomPaddingScale = Settings.readBottomPaddingScale(prefs, isLandscape, mScreenProfile)
-        mSidePaddingScale = Settings.readSidePaddingScale(prefs, isLandscape, mIsSplitKeyboardEnabled)
+        mSidePaddingScale = Settings.readSidePaddingScale(prefs, isLandscape, mIsSplitKeyboardEnabled, mScreenProfile)
         mLongPressSymbolsForNumpad = prefs.getBoolean(Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD, Defaults.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD)
         mAutoShowToolbarOnSelect = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT, Defaults.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT)
         mAutoShowToolbar = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && !mAutoShowToolbarOnSelect && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR, Defaults.PREF_AUTO_SHOW_TOOLBAR)
@@ -534,6 +570,7 @@ open class SettingsValues(
         mToolbarSwipeDownDismiss = mToolbarSwipeDown == KeyboardActionListener.SWIPE_HIDE_KEYBOARD
         mAutoHidePinnedKeys = mToolbarMode == ToolbarMode.EXPANDABLE && !mSplitToolbar && prefs.getBoolean(Settings.PREF_AUTO_HIDE_PINNED_KEYS, Defaults.PREF_AUTO_HIDE_PINNED_KEYS)
         mRememberToolbarState = prefs.getBoolean(Settings.PREF_REMEMBER_TOOLBAR_STATE, Defaults.PREF_REMEMBER_TOOLBAR_STATE)
+        mFadeUnavailableToolbarKeys = prefs.getBoolean(Settings.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS, Defaults.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS)
 
         if (!prefs.contains(Settings.PREF_AUTO_HIDE_PINNED_KEYS)) {
             prefs.edit().putBoolean(Settings.PREF_AUTO_HIDE_PINNED_KEYS, Defaults.PREF_AUTO_HIDE_PINNED_KEYS).apply()
@@ -543,6 +580,7 @@ open class SettingsValues(
         mAlphaAfterClipHistoryEntry = prefs.getBoolean(Settings.PREF_ABC_AFTER_CLIP, Defaults.PREF_ABC_AFTER_CLIP)
         mAlphaAfterSymbolAndSpace = prefs.getBoolean(Settings.PREF_ABC_AFTER_SYMBOL_SPACE, Defaults.PREF_ABC_AFTER_SYMBOL_SPACE)
         mAlphaAfterNumpadAndSpace = prefs.getBoolean(Settings.PREF_ABC_AFTER_NUMPAD_SPACE, Defaults.PREF_ABC_AFTER_NUMPAD_SPACE)
+        mAbcOnReopen = prefs.getBoolean(Settings.PREF_ABC_ON_REOPEN, Defaults.PREF_ABC_ON_REOPEN)
         mRemoveRedundantPopups = prefs.getBoolean(Settings.PREF_REMOVE_REDUNDANT_POPUPS, Defaults.PREF_REMOVE_REDUNDANT_POPUPS)
         mSpaceBarText = prefs.getString(Settings.PREF_SPACE_BAR_TEXT, Defaults.PREF_SPACE_BAR_TEXT) ?: Defaults.PREF_SPACE_BAR_TEXT
         mFontSizeMultiplier = prefs.getFloat(Settings.PREF_FONT_SCALE, Defaults.PREF_FONT_SCALE)
@@ -641,6 +679,8 @@ Current settings :
    mHapticEngine = $mHapticEngine
    mKeypressSoundVolume = $mKeypressSoundVolume
    mAutoCorrectEnabled = $mAutoCorrectEnabled
+   mAutoCorrectIndicatorUnderline = $mAutoCorrectIndicatorUnderline
+   mAbcOnReopen = $mAbcOnReopen
    mAutoCorrectionThreshold = $mAutoCorrectionThreshold
    mAutoCorrectionEnabledPerUserSettings = $mAutoCorrectionEnabledPerUserSettings
    mSuggestionsEnabledPerUserSettings = $mSuggestionsEnabledPerUserSettings

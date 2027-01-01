@@ -208,6 +208,9 @@ object KeyCode {
     const val TOGGLE_AUTO_CAP =           -10079
     const val TOGGLE_FORCE_AUTO_CAPS =    -10080
     const val GIF =                       -10086
+    const val FONT_STYLE =                -10087
+    const val UNICODE_PANEL =             -10088
+    const val RESET_FONT_STYLE =          -10089
 
 
     // Intents
@@ -234,7 +237,8 @@ object KeyCode {
         SEND_INTENT_THREE, INLINE_EMOJI_SEARCH_DONE, META_LOCK, PROOFREAD, TRANSLATE, SHOW_TRANSLATE_LANGUAGES,
         CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, CUSTOM_AI_4, CUSTOM_AI_5,
         CUSTOM_AI_6, CUSTOM_AI_7, CUSTOM_AI_8, CUSTOM_AI_9, CUSTOM_AI_10, CLIPBOARD_SEARCH, TOGGLE_FLOATING_KEYBOARD, TOGGLE_TOUCHPAD_MODE, TOGGLE_TEXT_EDIT_MODE, TOGGLE_SELECTION_MODE, HANDWRITING, CLEAR_HANDWRITING, OCR,
-        CUSTOM1, CUSTOM2, CUSTOM3, CUSTOM4, CUSTOM5, SWITCH_TO_USER_IME, TOGGLE_AUTO_CAP, TOGGLE_FORCE_AUTO_CAPS, GIF
+        CUSTOM1, CUSTOM2, CUSTOM3, CUSTOM4, CUSTOM5, SWITCH_TO_USER_IME, TOGGLE_AUTO_CAP, TOGGLE_FORCE_AUTO_CAPS, GIF,
+        FONT_STYLE, UNICODE_PANEL, RESET_FONT_STYLE
         -> this
 
         // conversion
@@ -301,7 +305,9 @@ object KeyCode {
      *  Fallback to KeyEvent.KEYCODE_UNKNOWN.
      *  To be uses for fake hardware key press.
      */
-    fun codePointToKeyEventCode(codePoint: Int): Int = when (codePoint.toChar().uppercaseChar()) {
+    fun codePointToKeyEventCode(codePoint: Int): Int {
+        if (codePoint < 0 || codePoint > 0x7F) return KeyEvent.KEYCODE_UNKNOWN
+        return when (codePoint.toChar().uppercaseChar()) {
         '/' -> KeyEvent.KEYCODE_SLASH
         '\\' -> KeyEvent.KEYCODE_BACKSLASH
         ';' -> KeyEvent.KEYCODE_SEMICOLON
@@ -360,4 +366,5 @@ object KeyCode {
         'Z' -> KeyEvent.KEYCODE_Z
         else -> KeyEvent.KEYCODE_UNKNOWN
     }
+}
 }

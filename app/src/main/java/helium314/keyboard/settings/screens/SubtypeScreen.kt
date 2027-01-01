@@ -73,6 +73,7 @@ import helium314.keyboard.latin.utils.htmlToAnnotated
 import helium314.keyboard.latin.utils.mainLayoutName
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.withHtmlLink
+import helium314.keyboard.latin.utils.withMoreSymbols
 import helium314.keyboard.settings.ActionRow
 import helium314.keyboard.settings.DefaultButton
 import helium314.keyboard.settings.DeleteButton
@@ -199,6 +200,7 @@ fun SubtypeScreen(
                         }
                         if (hasLocalizedNumberRow(currentSubtype.locale, ctx)) {
                             val checked = currentSubtype.getExtraValueOf(ExtraValue.LOCALIZED_NUMBER_ROW)?.toBoolean()
+                            val checkedPopups = currentSubtype.getExtraValueOf(ExtraValue.LOCALIZED_NUMBERS_IN_POPUPS)?.toBoolean()
                             WithSmallTitle(stringResource(R.string.number_row)) {
                                 ActionRow {
                                     Text(stringResource(R.string.localized_number_row),
@@ -217,6 +219,25 @@ fun SubtypeScreen(
                                     )
                                     DefaultButton(checked == null) {
                                         setCurrentSubtype(currentSubtype.without(ExtraValue.LOCALIZED_NUMBER_ROW))
+                                    }
+                                }
+                                ActionRow {
+                                    Text(stringResource(R.string.localized_numbers_in_popups),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 10.dp)
+                                    )
+                                    Switch(
+                                        checked = checkedPopups ?: prefs.getBoolean(
+                                            Settings.PREF_LOCALIZED_NUMBERS_IN_POPUPS,
+                                            Defaults.PREF_LOCALIZED_NUMBERS_IN_POPUPS
+                                        ),
+                                        onCheckedChange = {
+                                            setCurrentSubtype(currentSubtype.with(ExtraValue.LOCALIZED_NUMBERS_IN_POPUPS, it.toString()))
+                                        }
+                                    )
+                                    DefaultButton(checkedPopups == null) {
+                                        setCurrentSubtype(currentSubtype.without(ExtraValue.LOCALIZED_NUMBERS_IN_POPUPS))
                                     }
                                 }
                             }
@@ -322,15 +343,22 @@ fun SubtypeScreen(
                             }
                             WithSmallTitle(stringResource(type.displayNameId)) {
                                 val explicitLayout = currentSubtype.layoutName(type)
-                                val isArabicSymbols = type == LayoutType.SYMBOLS && (ScriptUtils.isScriptRtl(currentSubtype.locale.script()) || explicitLayout == "symbols_arabic")
+                                val isArabicSymbols = type == LayoutType.SYMBOLS && (currentSubtype.locale.script() == ScriptUtils.SCRIPT_ARABIC || explicitLayout == "symbols_arabic")
+                                val isCjkSymbols = type == LayoutType.SYMBOLS && (currentSubtype.locale.language == "zh" || explicitLayout == "symbols_cjk")
                                 val defaultLayout = if (isArabicSymbols) {
                                     prefs.getString(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_ARABIC", "symbols_arabic") ?: "symbols_arabic"
+                                } else if (isCjkSymbols) {
+                                    prefs.getString(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_CJK", "symbols_cjk") ?: "symbols_cjk"
                                 } else {
                                     Settings.readDefaultLayoutName(type, prefs)
                                 }
-                                val layout = if (isArabicSymbols && explicitLayout == "symbols_arabic") defaultLayout else (explicitLayout ?: defaultLayout)
+                                val layout = if (isArabicSymbols && explicitLayout == "symbols_arabic") defaultLayout
+                                    else if (isCjkSymbols && explicitLayout == "symbols_cjk") defaultLayout
+                                    else (explicitLayout ?: defaultLayout)
                                 val defaultLayouts = if (isArabicSymbols) {
                                     listOf("symbols_arabic")
+                                } else if (isCjkSymbols) {
+                                    listOf("symbols_cjk")
                                 } else if (type == LayoutType.SYMBOLS) {
                                     listOf("symbols")
                                 } else {
@@ -344,7 +372,7 @@ fun SubtypeScreen(
                                         setCurrentSubtype(currentSubtype.withLayout(type, it))
                                     },
                                     extraButton = {
-                                        DefaultButton(explicitLayout == null || (isArabicSymbols && explicitLayout == "symbols_arabic")) {
+                                        DefaultButton(explicitLayout == null || (isArabicSymbols && explicitLayout == "symbols_arabic") || (isCjkSymbols && explicitLayout == "symbols_cjk")) {
                                             setCurrentSubtype(currentSubtype.withoutLayout(type))
                                         }
                                     },
@@ -463,7 +491,7 @@ private fun PopupOrderDialog(
         var state by mutableStateOf(initialState)
     }
     val items = remember(initialValue) {
-        initialValue.split(Separators.ENTRY).map {
+        withMoreSymbols(initialValue).split(Separators.ENTRY).map {
             KeyAndState(it.substringBefore(Separators.KV), it.substringAfter(Separators.KV).toBoolean())
         }
     }
@@ -594,7 +622,7 @@ private fun MainLayoutRow(
                 title = { Text(stringResource(R.string.button_title_add_custom_layout)) },
                 content = { Text(annotated) },
                 onConfirmed = { showLayoutEditDialog = "new layout" to "" },
-                neutralButtonText = stringResource(R.string.button_load_custom),
+                neutralButtonText = stringResource(R.string.button_import),
                 onNeutral = {
                     showAddLayoutDialog = false
                     layoutPicker.launch(layoutIntent)

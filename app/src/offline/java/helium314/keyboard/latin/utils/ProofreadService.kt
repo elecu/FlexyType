@@ -4,6 +4,17 @@
  */
 package helium314.keyboard.latin.utils
 
+import helium314.keyboard.latin.ai.chatParams
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import helium314.keyboard.latin.ai.TextPieces
+import helium314.keyboard.latin.ai.AiResultChecks
+import helium314.keyboard.latin.R
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import android.os.Looper
+import android.os.Handler
+import android.app.ActivityManager
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -15,6 +26,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +97,13 @@ class ProofreadService(private val context: Context) {
             isModelAvailable = true
         }
 
+        /**
+         * One generation at a time. The plugin can't stop a generation, so a cancelled request keeps
+         * running until it is done, and a new one would fail with "Context is busy". It waits here
+         * instead. A plain lock, as it is held by the thread blocked in the plugin.
+         */
+        val generateLock = Any()
+
         suspend fun loadModel(
             context: Context,
             modelPath: String
@@ -110,7 +129,13 @@ class ProofreadService(private val context: Context) {
                 val threads = if (cores <= 4) cores else 4
                 
                 Log.i(TAG, "Loading GGUF model via AI Plugin: path=$modelPath threads=$threads")
-                val success = provider.loadModel(context, modelPath, threads, 2048)
+                // stays set if Android kills the keyboard while loading, then the model is not preloaded again
+                context.prefs().edit(commit = true) { putBoolean(KEY_LOAD_UNFINISHED, true) }
+                val success = try {
+                    provider.loadModel(context, modelPath, threads, 4096)
+                } finally {
+                    context.prefs().edit { remove(KEY_LOAD_UNFINISHED) }
+                }
                 if (success) {
                     currentModelPath = modelPath
                     isModelLoaded = true
@@ -148,6 +173,9 @@ class ProofreadService(private val context: Context) {
     fun getSecureSettings(): Map<String, Any?> = emptyMap()
     fun restoreSecureSettings(map: Map<String, Any?>) { /* No-op */ }
     fun clearSecureSettings() { /* No-op */ }
+    fun migrateNonSecretSettings() { /* No-op */ }
+    fun getNonSecretSettings(): Map<String, Any?> = emptyMap()
+    fun keepNonSecretSettings(settings: Map<String, Any?>) { /* No-op */ }
     
     // HuggingFace stubs
     fun getHuggingFaceToken(): String? = null
@@ -175,7 +203,8 @@ class ProofreadService(private val context: Context) {
             }
             apply()
         }
-        ModelHolder.unloadModel()
+        context.prefs().edit { remove(KEY_LOAD_UNFINISHED) } // another model gets a new chance
+        ModelHolder.unloadModel(context)
     }
 
     // Decoder path (kept for API compatibility, not used with llamacpp)
@@ -307,11 +336,11 @@ class ProofreadService(private val context: Context) {
     fun getVoiceHuggingFaceModel(): String = ""
     fun setVoiceHuggingFaceModel(modelName: String) { /* No-op */ }
 
-    suspend fun transcribeAudio(audioBytes: ByteArray, language: String? = null): Result<String> =
+    suspend fun transcribeAudio(audioBytes: ByteArray, language: String? = null, previousText: String? = null): Result<String> =
         Result.failure(Exception("Online voice transcription is not supported in offline flavor"))
 
     fun unloadModel() {
-        ModelHolder.unloadModel()
+        ModelHolder.unloadModel(context)
     }
 
     /**
@@ -332,7 +361,93 @@ class ProofreadService(private val context: Context) {
         overridePrompt: String? = null,
         showThinking: Boolean? = null,
         targetLanguage: String? = null
-    ): Result<String> = withContext(Dispatchers.IO) {
+    ): Result<String> {
+        // busy from before loading until the answer is back: a memory warning must not unload the model in between
+        OfflineAiLoader.busy.incrementAndGet()
+        try {
+            // a custom key's prompt may need the whole text, e.g. to summarize it
+            return if (overridePrompt == null || targetLanguage != null)
+                inPieces(text, targetLanguage != null) { generate(it, overridePrompt, showThinking, targetLanguage) }
+            else if (text.length > MAX_SINGLE_TEXT) tooLong(text)
+            else generate(text, overridePrompt, showThinking, targetLanguage).map { it.withThoughts() }
+        } finally {
+            OfflineAiLoader.busy.decrementAndGet()
+        }
+    }
+
+    /** The thoughts are kept apart until the end: the checks and the cleaning are for the answer only. */
+    private class Answer(val text: String, val thoughts: String) {
+        fun withThoughts(): String = if (thoughts.isEmpty()) text else "<think>\n$thoughts\n</think>\n\n$text"
+    }
+
+    private fun tooLong(text: String): Result<String> =
+        Result.failure(ProofreadException("Text is too long for offline model (${text.length} characters). Please select a shorter passage."))
+
+    /**
+     * Runs [process] on one part of the text after the other and puts the results together. Proofreading works line by
+     * line and keeps a part it can't correct; a translation only succeeds as a whole.
+     */
+    private suspend fun inPieces(
+        text: String,
+        translation: Boolean,
+        process: suspend (String) -> Result<Answer>
+    ): Result<String> {
+        if (text.length > MAX_TEXT) return tooLong(text)
+        val memory = ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val maxCost = if (memory.totalMem > BIG_MEMORY) 4000 else 2000
+        val pieces = TextPieces.split(text, maxCost, perLine = !translation)
+        val total = pieces.count { it.forModel }
+        var done = 0
+        var kept = 0
+        val result = StringBuilder()
+        val thoughts = StringBuilder()
+        for (piece in pieces) {
+            if (!piece.forModel) {
+                result.append(piece.text)
+                continue
+            }
+            currentCoroutineContext().ensureActive() // cancelled between two parts
+            done++
+            if (total > 1) showProgress("$done / $total")
+            val answer = process(piece.text)
+            if (total == 1) {
+                val only = answer.getOrElse { return Result.failure(it) }
+                // the caller only sees the length together with the thoughts
+                if (only.thoughts.isNotEmpty() && AiResultChecks.isCutOff(only.text, piece.text,
+                        if (translation) AiResultChecks.MIN_TRANSLATION_SHARE else AiResultChecks.MIN_PROOFREAD_SHARE))
+                    return Result.failure(ProofreadException(context.getString(
+                        if (translation) R.string.translation_output_truncated else R.string.proofread_output_truncated)))
+                result.append(only.text)
+                thoughts.append(only.thoughts)
+                continue
+            }
+            val corrected = answer.getOrNull()?.text
+            // far longer than the part means the model made something up
+            val usable = corrected != null && !AiResultChecks.isFarTooLong(corrected, piece.text)
+                && (translation || !AiResultChecks.isCutOff(corrected, piece.text, AiResultChecks.MIN_PROOFREAD_SHARE))
+            if (translation && !usable) return answer.exceptionOrNull()?.let { Result.failure(it) }
+                ?: Result.failure(ProofreadException(context.getString(R.string.translation_output_truncated)))
+            if (!usable) kept++
+            result.append(if (usable) corrected else piece.text)
+            val pieceThoughts = answer.getOrNull()?.thoughts.orEmpty()
+            if (usable && pieceThoughts.isNotEmpty()) thoughts.append(if (thoughts.isEmpty()) "" else "\n\n").append(pieceThoughts)
+        }
+        if (total > 1 && kept == total) return Result.failure(ProofreadException("Model produced no output"))
+        if (kept > 0) showProgress(context.getString(R.string.proofread_output_truncated) + " ($kept / $total)")
+        return Result.success(Answer(result.toString(), thoughts.toString()).withThoughts())
+    }
+
+    private fun showProgress(message: String) {
+        Handler(Looper.getMainLooper()).post { KeyboardSwitcher.getInstance().showToast(message, true) }
+    }
+
+    private suspend fun generate(
+        text: String,
+        overridePrompt: String?,
+        showThinking: Boolean?,
+        targetLanguage: String?
+    ): Result<Answer> = withContext(Dispatchers.IO) {
         val modelPath = getModelPath()
         if (modelPath.isNullOrBlank()) {
             return@withContext Result.failure(ProofreadException("Model not loaded. Please select a GGUF model file."))
@@ -351,7 +466,11 @@ class ProofreadService(private val context: Context) {
         ModelHolder.cancelUnload()
 
         try {
-            val maxTokens = sharedPrefs.getInt(Settings.PREF_OFFLINE_MAX_TOKENS, Defaults.PREF_OFFLINE_MAX_TOKENS)
+            val configuredMaxTokens = sharedPrefs.getInt(Settings.PREF_OFFLINE_MAX_TOKENS, Defaults.PREF_OFFLINE_MAX_TOKENS)
+            // Ensure enough tokens are allocated to complete the output without premature mid-sentence truncation
+            val estimatedTokensNeeded = (text.length / 2.5).toInt() + 128
+            val effectiveMaxTokens = maxOf(configuredMaxTokens, estimatedTokensNeeded, 512).coerceAtMost(2048)
+
             val temp = sharedPrefs.getFloat(Settings.PREF_OFFLINE_TEMP, Defaults.PREF_OFFLINE_TEMP)
             val topP = sharedPrefs.getFloat(Settings.PREF_OFFLINE_TOP_P, Defaults.PREF_OFFLINE_TOP_P)
             val topK = sharedPrefs.getInt(Settings.PREF_OFFLINE_TOP_K, Defaults.PREF_OFFLINE_TOP_K)
@@ -360,7 +479,16 @@ class ProofreadService(private val context: Context) {
             
             // Build the prompt
             val systemPrompt = overridePrompt ?: getSystemPrompt().ifBlank { Defaults.PREF_OFFLINE_SYSTEM_PROMPT }
-            val fullPrompt = if (systemPrompt.contains("{text}")) {
+            val chatFormat = chatFormat(modelPath)
+            val fullPrompt = if (chatFormat != null) {
+                // Chat models get the instruction as system message and the text as user message,
+                // the few-shot examples below would end up in their answer
+                val noThinking = !showThinkingVal
+                if (systemPrompt.contains("{text}")) chatFormat.build(null, systemPrompt.replace("{text}", text), noThinking)
+                // no text, e.g. a custom key that only uses the clipboard: the prompt is the request
+                else if (text.isBlank()) chatFormat.build(null, systemPrompt.trim(), noThinking)
+                else chatFormat.build(systemPrompt.trim(), text, noThinking)
+            } else if (systemPrompt.contains("{text}")) {
                 systemPrompt.replace("{text}", text)
             } else if (overridePrompt != null) {
                 // Translation or specific override
@@ -372,6 +500,8 @@ class ProofreadService(private val context: Context) {
                     }
                     builder += "Input: $text\nOutput:"
                     builder
+                } else if (text.isBlank()) {
+                    "Instruction: ${systemPrompt.trim()}\n\nOutput:"
                 } else {
                     "Instruction: ${systemPrompt.trim()}\n\nInput: $text\nOutput:"
                 }
@@ -394,13 +524,20 @@ class ProofreadService(private val context: Context) {
             }
             
             // Use provider to generate completion
-            val output = provider.generate(fullPrompt, mapOf(
-                "temperature" to temp.toDouble(),
-                "top_p" to topP.toDouble(),
-                "top_k" to topK,
-                "min_p" to minP.toDouble(),
-                "max_tokens" to maxTokens
-            ))
+            val output = synchronized(ModelHolder.generateLock) {
+                // cancelled while waiting for the previous generation: don't start one, it can't be stopped
+                if (!isActive) {
+                    ModelHolder.scheduleUnload(context)
+                    return@withContext Result.failure(ProofreadException("Cancelled"))
+                }
+                provider.generate(fullPrompt, mapOf(
+                    "temperature" to temp.toDouble(),
+                    "top_p" to topP.toDouble(),
+                    "top_k" to topK,
+                    "min_p" to minP.toDouble(),
+                    "max_tokens" to effectiveMaxTokens
+                ) + chatParams(systemPrompt, text, showThinkingVal))
+            }
 
             // Schedule unload after work is done
             ModelHolder.scheduleUnload(context)
@@ -417,30 +554,71 @@ class ProofreadService(private val context: Context) {
             }
 
             // Post-process to strip thinking/reasoning tags first if showThinkingVal is false
+            var thoughts = ""
             if (!showThinkingVal) {
                 cleanedOutput = stripThinkingTags(cleanedOutput)
+            } else if (!text.trimStart().startsWith("<think>", ignoreCase = true)) { // else the tag can be the user's own
+                val (thought, answer) = AiResultChecks.splitThoughts(cleanedOutput)
+                thoughts = thought
+                cleanedOutput = answer
             }
 
             // Clean output according to operation type (Translation vs Proofreading)
             val finalOutput = if (targetLanguage != null) {
-                cleanTranslationOutput(cleanedOutput)
+                cleanTranslationOutput(text, cleanedOutput)
             } else {
-                cleanProofreadOutput(text, cleanedOutput)
+                val cleanedProofread = cleanProofreadOutput(text, cleanedOutput)
+                // a custom prompt may ask for any punctuation
+                if (overridePrompt != null) cleanedProofread else ProofreadPunctuation.removeAdded(text, cleanedProofread)
             }
 
-            Log.i(TAG, "inference via plugin: input='$text' generated='$output' final='$finalOutput'")
+            // only the lengths: the texts are private, and the system log can be read by other tools
+            Log.i(TAG, "inference via plugin: input ${text.length} chars, generated ${output.length} chars, result ${finalOutput.length} chars, chat format ${chatFormat ?: "none"}")
             if (finalOutput.isNotBlank()) {
-                Result.success(finalOutput)
+                Result.success(Answer(finalOutput, thoughts))
             } else {
                 Result.failure(ProofreadException("Model produced no output"))
             }
 
         } catch (e: Throwable) {
-            Log.e(TAG, "Proofread failed", e)
+            // a stopped generation throws too
+            if (isActive) Log.e(TAG, "Proofread failed", e) else Log.i(TAG, "Proofread cancelled")
             ModelHolder.scheduleUnload(context) // Ensure we still schedule unload on error
             Result.failure(ProofreadException(e.message ?: "Unknown error"))
         }
     }
+
+    /**
+     * Chat models expect their chat format. Without it they answer badly, take the few-shot examples
+     * as part of the text, and thinking models (Qwen3) first "think" and use up the available tokens.
+     * Detected by the model file name; other models get the plain prompt as before.
+     */
+    internal enum class ChatFormat {
+        /** ChatML; an empty think block switches thinking off */
+        QWEN,
+        /** Liquid LFM2: ChatML, the begin token is added by llama.cpp */
+        LFM2;
+
+        fun build(system: String?, user: String, noThinking: Boolean = true): String = buildString {
+            if (!system.isNullOrBlank()) append("<|im_start|>system\n$system<|im_end|>\n")
+            append("<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n")
+            if (this@ChatFormat == QWEN && noThinking) append("<think>\n\n</think>\n\n")
+        }
+
+        companion object {
+            fun forModel(name: String): ChatFormat? {
+                val lower = name.lowercase()
+                return when {
+                    lower.contains("qwen") -> QWEN
+                    lower.contains("lfm") -> LFM2
+                    else -> null
+                }
+            }
+        }
+    }
+
+    private fun chatFormat(modelPath: String): ChatFormat? =
+        ChatFormat.forModel(modelPath + " " + runCatching { getModelName() }.getOrDefault(""))
 
     private fun stripThinkingTags(text: String): String {
         return text
@@ -452,44 +630,18 @@ class ProofreadService(private val context: Context) {
             .trim()
     }
 
-    private fun cleanTranslationOutput(text: String): String {
+    private fun cleanTranslationOutput(originalText: String, text: String): String {
         var cleaned = text.trim()
 
-        // 1. Cut off reasoning / explanation sections at the end
-        val reasoningHeaders = listOf(
-            "\nReasoning", "\n\nReasoning",
-            "\nExplanation", "\n\nExplanation",
-            "\nNotes:", "\n\nNotes:",
-            "\nNote:", "\n\nNote:",
-            "\nJustification:", "\n\nJustification:",
-            "\n- The original", "\n\n- The original",
-            "\n* The original", "\n\n* The original"
-        )
-        for (header in reasoningHeaders) {
-            val index = cleaned.indexOf(header, ignoreCase = true)
-            if (index > 0) {
-                cleaned = cleaned.substring(0, index).trim()
-            }
-        }
+        // Strip conversational preambles and section prefixes, first: they are no lines of the answer
+        cleaned = AiResultChecks.stripTranslationPreamble(cleaned)
 
-        // 2. Truncate at repetition of prompt template markers (subsequent turns)
-        val turnMarkers = listOf("\nInput:", "\nInstruction:", "\nUser:", "\nHuman:", "\nPrompt:")
-        for (marker in turnMarkers) {
-            val idx = cleaned.indexOf(marker, ignoreCase = true)
-            if (idx > 0) {
-                cleaned = cleaned.substring(0, idx).trim()
-            }
-        }
+        // Cut off reasoning / explanation sections at the end
+        cleaned = AiResultChecks.cutReasoning(cleaned, originalText)
 
-        // 3. Strip conversational preambles and section prefixes (e.g., "Translation:", "Output:")
-        val prefixRegex = Regex(
-            "^(?i)(?:sure[,!.]?\\s*(?:here(?:'s|\\s+is)\\s+(?:the\\s+)?(?:translated\\s+text|translation)[^:\n]*:?)?|" +
-            "(?:here(?:'s|\\s+is)\\s+(?:the\\s+)?(?:translated\\s+text|translation)[^:\n]*:?)|" +
-            "(?:translated\\s+text|translation|output|result|response)[^:\n]*:?|" +
-            "text\\s+to\\s+translate:?)\\s*",
-            RegexOption.MULTILINE
-        )
-        cleaned = cleaned.replace(prefixRegex, "").trim()
+        // Truncate at repetition of prompt template markers (subsequent turns)
+        cleaned = AiResultChecks.cutPromptTurns(cleaned, originalText)
+
 
         // 4. Remove markdown code fences if wrapped in ```...```
         if (cleaned.startsWith("```") && cleaned.endsWith("```") && cleaned.length >= 6) {
@@ -499,12 +651,8 @@ class ProofreadService(private val context: Context) {
             }
         }
 
-        // 5. Remove outer quotes if wrapped in quotes
-        if ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
-            if (cleaned.length >= 2) {
-                cleaned = cleaned.substring(1, cleaned.length - 1).trim()
-            }
-        }
+        // Remove outer quotes if the model added them
+        cleaned = AiResultChecks.stripAddedQuotes(cleaned, originalText)
 
         return cleaned
     }
@@ -512,29 +660,11 @@ class ProofreadService(private val context: Context) {
     private fun cleanProofreadOutput(originalText: String, text: String): String {
         var cleaned = text.trim()
 
-        // 1. Truncate at repetition of prompt template markers (subsequent turns)
-        val turnMarkers = listOf("\nInput:", "\nInstruction:", "\nUser:", "\nHuman:", "\nPrompt:")
-        for (marker in turnMarkers) {
-            val idx = cleaned.indexOf(marker, ignoreCase = true)
-            if (idx > 0) {
-                cleaned = cleaned.substring(0, idx).trim()
-            }
-        }
+        // Truncate at repetition of prompt template markers (subsequent turns)
+        cleaned = AiResultChecks.cutPromptTurns(cleaned, originalText)
 
-        // 2. Cut off reasoning / explanation sections at the end
-        val reasoningHeaders = listOf(
-            "\nReasoning", "\n\nReasoning",
-            "\nExplanation", "\n\nExplanation",
-            "\nNotes:", "\n\nNotes:",
-            "\nNote:", "\n\nNote:",
-            "\nJustification:"
-        )
-        for (header in reasoningHeaders) {
-            val index = cleaned.indexOf(header, ignoreCase = true)
-            if (index > 0) {
-                cleaned = cleaned.substring(0, index).trim()
-            }
-        }
+        // Cut off reasoning / explanation sections at the end
+        cleaned = AiResultChecks.cutReasoning(cleaned, originalText)
 
         // 3. Strip common output prefixes
         val prefixesToStrip = listOf(
@@ -556,12 +686,8 @@ class ProofreadService(private val context: Context) {
             }
         }
 
-        // 5. If wrapped in quotes, strip them
-        if ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
-            if (cleaned.length >= 2) {
-                cleaned = cleaned.substring(1, cleaned.length - 1).trim()
-            }
-        }
+        // Remove outer quotes if the model added them
+        cleaned = AiResultChecks.stripAddedQuotes(cleaned, originalText)
 
         return cleaned
     }
@@ -669,10 +795,15 @@ class ProofreadService(private val context: Context) {
     companion object {
         private const val TAG = "LlamaProofreadService"
         private const val KEY_MODEL_PATH = "offline_model_path"
+        private const val MAX_SINGLE_TEXT = 12000
+        // below the 60000 characters read around the cursor, so a longer text is never replaced by a part of it
+        private const val MAX_TEXT = 30000
+        private const val BIG_MEMORY = 7L * 1024 * 1024 * 1024
+        internal const val KEY_LOAD_UNFINISHED = "offline_model_load_unfinished"
         private const val KEY_DECODER_PATH = "offline_decoder_path"
         private const val KEY_TOKENIZER_PATH = "offline_tokenizer_path"
         val AVAILABLE_MODELS = listOf("GGUF Model (Local)")
-        const val DEFAULT_VOICE_GEMINI_MODEL = "gemini-2.0-flash"
+        const val DEFAULT_VOICE_GEMINI_MODEL = "gemini-flash-latest"
         const val DEFAULT_VOICE_HF_MODEL = "whisper-1"
     }
 }

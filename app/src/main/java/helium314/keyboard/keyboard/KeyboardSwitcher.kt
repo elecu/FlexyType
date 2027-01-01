@@ -13,6 +13,8 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -27,9 +29,12 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.event.Event
 import helium314.keyboard.keyboard.KeyboardLayoutSet.KeyboardLayoutSetException
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
+import helium314.keyboard.keyboard.emoji.EmojiCategory
+import helium314.keyboard.latin.style.StylePreviewStripView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
 import helium314.keyboard.keyboard.internal.KeyboardState
 import helium314.keyboard.latin.FloatingKeyboardManager
@@ -51,6 +56,7 @@ import helium314.keyboard.latin.cjk.CjkCandidateStripView
 import helium314.keyboard.latin.cjk.CjkInputManager
 import helium314.keyboard.latin.settings.SettingsValues
 import helium314.keyboard.latin.suggestions.SuggestionStripView
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.CapsModeUtils
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils
 import helium314.keyboard.latin.utils.Log
@@ -72,13 +78,16 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     private var mMainKeyboardFrame: View? = null
     private var mKeyboardView: MainKeyboardView? = null
     private var mEmojiPalettesView: EmojiPalettesView? = null
-    private var mEmojiTabStripView: View? = null
+    private var mEmojiTabStripView: LinearLayout? = null
+    private var mEmojiTabStripScrollView: HorizontalScrollView? = null
     private var mClipboardStripView: LinearLayout? = null
     private var mClipboardStripScrollView: HorizontalScrollView? = null
+    private var mClipboardEditStripView: LinearLayout? = null
     private var mOcrStripView: LinearLayout? = null
     private var mOcrStripScrollView: HorizontalScrollView? = null
     private var mSuggestionStripView: SuggestionStripView? = null
     private var mCjkCandidateStripView: CjkCandidateStripView? = null
+    private var mStylePreviewStripView: StylePreviewStripView? = null
     private var mStripContainer: LinearLayout? = null
     private var mClipboardHistoryView: ClipboardHistoryView? = null
     private var mHandwritingView: HandwritingView? = null
@@ -175,16 +184,16 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             .build()
         val state = mState ?: return
         try {
-            state.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, oneHandedModeEnabled)
+            state.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, oneHandedModeEnabled, settingsValues.mAbcOnReopen)
         } catch (e: KeyboardLayoutSetException) {
             Log.e(TAG, "loading keyboard failed: " + e.mKeyboardId, e.cause)
             try {
                 val defaults = SubtypeUtilsAdditional.createDefaultSubtype(richImm.currentSubtypeLocale)
                 mKeyboardLayoutSet = builder.setKeyboardGeometry(keyboardWidth, keyboardHeight)
-                    .setSubtype(RichInputMethodSubtype.get(defaults))
-                    .setKeyboardOptions(settingsValues)
-                    .build()
-                state.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, oneHandedModeEnabled)
+                .setSubtype(RichInputMethodSubtype.get(defaults))
+                .setKeyboardOptions(settingsValues)
+                .build()
+                state.onLoadKeyboard(currentAutoCapsState, currentRecapitalizeState, oneHandedModeEnabled, settingsValues.mAbcOnReopen)
                 showToast("error loading the keyboard, falling back to defaults", false)
             } catch (e2: KeyboardLayoutSetException) {
                 Log.e(TAG, "even fallback to defaults failed: " + e2.mKeyboardId, e2.cause)
@@ -193,7 +202,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     }
 
     fun saveKeyboardState() {
-        if (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory) {
+        if (!Settings.getValues().mAbcOnReopen && (keyboard != null || isShowingEmojiPalettes || isShowingClipboardHistory)) {
             mState?.onSaveKeyboardState()
         }
     }
@@ -203,9 +212,15 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             PointerTracker.setTouchpadModeActive(false)
             mKeyboardView?.alpha = 1f
         }
+        hideLoadingAnimation()
+        mEmojiPalettesView?.stopCursorBlink()
+        mClipboardHistoryView?.clearUndo()
         mKeyboardView?.onHideWindow()
         if (isOcrShowing) {
             hideOcrPanels()
+        }
+        if (Settings.getValues().mAbcOnReopen) {
+            resetToMainKeyboard()
         }
     }
 
@@ -213,6 +228,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         ScreenProfileProvider.invalidateCache()
         setThemeNeedsReload()
     }
+
+    private var mClipboardReturnsToTextEdit = false
 
     private fun setKeyboard(keyboardId: Int, toggleState: KeyboardSwitchState) {
         val keyboardView = mKeyboardView ?: return
@@ -269,9 +286,36 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mState?.onResetKeyboardStateToAlphabet(currentAutoCapsState, currentRecapitalizeState)
     }
 
+    fun clearTransientShiftState() {
+        mState?.clearTransientShiftState()
+    }
+
     // A secondary view may have been shown directly, without changing the keyboard state.
     fun returnToAlphabetKeyboard() {
         mState?.setAlphabetKeyboard(0, null)
+    }
+
+    fun resetToMainKeyboard() {
+        KeyboardActionListenerImpl.sPersistentSelectionModeActive = false
+        KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
+        PointerTracker.sPersistentTouchpadModeActive = false
+        if (PointerTracker.isTouchpadModeActive()) {
+            PointerTracker.setTouchpadModeActive(false)
+        }
+        mTouchpadView?.visibility = View.GONE
+        hideGifPicker()
+        if (isOcrShowing) {
+            hideOcrPanels()
+        }
+        if (isHandwritingShowing) {
+            mHandwritingView?.stopHandwriting()
+            mHandwritingView?.visibility = View.GONE
+        }
+        mClipboardHistoryView?.stopClipboardHistory(force = true)
+        mEmojiPalettesView?.stopEmojiPalettes()
+        mState?.resetToAlphabet()
+        setAlphabetKeyboard()
+        mSuggestionStripView?.updateSplitToolbarState()
     }
 
     fun onPressKey(code: Int, isSinglePointer: Boolean, currentAutoCapsState: Int, currentRecapitalizeState: RecapitalizeMode?) {
@@ -298,7 +342,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             }
             it.visibility = View.GONE
         }
-        val stripVisibility = if (Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN) View.GONE else View.VISIBLE
+        val stripVisibility = if (Settings.getValues().mStripHidden) View.GONE else View.VISIBLE
         mStripContainer?.visibility = stripVisibility
     }
 
@@ -433,7 +477,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             return
         }
         val visibility = if (isImeSuppressedByHardwareKeyboard(settingsValues, toggleState)) View.GONE else View.VISIBLE
-        val stripVisibility = if (settingsValues.mToolbarMode == ToolbarMode.HIDDEN
+        val stripVisibility = if (settingsValues.mStripHidden
             || (PointerTracker.sPersistentTouchpadModeActive && settingsValues.mTouchpadFullscreen)
             || isGifPickerShowing) View.GONE else View.VISIBLE
         mStripContainer?.visibility = stripVisibility
@@ -471,9 +515,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             it.visibility = View.GONE
             it.stopEmojiPalettes()
         }
-        mEmojiTabStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
         mOcrStripScrollView?.visibility = View.GONE
+        mStylePreviewStripView?.visibility = View.GONE
         val isCjkComposing = mLatinIME?.let { CjkInputManager.getInstance(it).isComposing } == true
         if (isCjkComposing) {
             mSuggestionStripView?.visibility = View.GONE
@@ -495,7 +541,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             it.visibility = View.GONE
         }
         mOcrCameraView?.let {
-            if (it.isShown) it.stopCamera()
+            it.stopCamera()
             it.visibility = View.GONE
         }
         mOcrResultView?.visibility = View.GONE
@@ -517,6 +563,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         } else {
             mTouchpadView?.visibility = View.GONE
         }
+        // Any return to the main keyboard ends the touchpad, so bring back the one-handed controls it hid
+        mKeyboardViewWrapper?.oneHandedControlsHidden = PointerTracker.sPersistentTouchpadModeActive && visibility == View.VISIBLE
     }
 
     override fun setEmojiKeyboard() {
@@ -537,8 +585,10 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mSuggestionStripView?.visibility = if (splitToolbar) View.VISIBLE else View.GONE
         mStripContainer?.visibility = getSecondaryStripVisibility()
         mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
-        mEmojiTabStripView?.visibility = View.VISIBLE
+        mStylePreviewStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.VISIBLE
         mClipboardHistoryView?.let {
             it.animate()?.cancel()
             it.alpha = 1f
@@ -572,21 +622,25 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     override fun setClipboardKeyboard() {
         if (DEBUG_ACTION) Log.d(TAG, "setClipboardKeyboard")
+        val ime = mLatinIME ?: return
+        if (isDeviceLocked(ime)) return
         hideGifPicker()
         mLatinIME?.let { ime ->
             ime.inputLogic.commitTyped(Settings.getValues(), LastComposedWord.NOT_A_SEPARATOR)
         }
         PointerTracker.sPersistentTouchpadModeActive = false
         mTouchpadView?.visibility = View.GONE
+        if (KeyboardActionListenerImpl.sPersistentTextEditModeActive) mClipboardReturnsToTextEdit = true
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         mMainKeyboardFrame?.visibility = View.VISIBLE
         mKeyboardViewWrapper?.visibility = View.VISIBLE
         (mCurrentInputView as? InputView)?.updateBottomPadding()
         mKeyboardView?.animate()?.cancel()
         mKeyboardView?.visibility = View.GONE
-        mEmojiTabStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.GONE
+        mStylePreviewStripView?.visibility = View.GONE
         mStripContainer?.visibility = getSecondaryStripVisibility()
         mClipboardStripScrollView?.let { scrollView ->
             scrollView.post { scrollView.scrollTo(0, 0) }
@@ -641,11 +695,12 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mKeyboardViewWrapper?.visibility = View.VISIBLE
         (mCurrentInputView as? InputView)?.updateBottomPadding()
         mKeyboardView?.visibility = View.GONE
-        mEmojiTabStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.VISIBLE
         mStripContainer?.visibility = View.VISIBLE
         mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
         mClipboardHistoryView?.visibility = View.GONE
 
@@ -667,6 +722,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val isHandwritingShowing: Boolean get() = mHandwritingView?.isShown == true
 
+    /** Also when handwriting stays open for the next field: a late result must not be typed there. */
+    fun onFinishHandwritingInput() {
+        mHandwritingView?.stopHandwriting()
+    }
+
     fun clearHandwritingCanvas() {
         mHandwritingView?.clearCanvasAndComposition()
     }
@@ -683,10 +743,12 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             it.isClickable = false
             it.isFocusable = false
         }
-        mEmojiTabStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.GONE
         mStripContainer?.visibility = View.GONE
         mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
+        mStylePreviewStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
         mClipboardHistoryView?.visibility = View.GONE
         mHandwritingView?.let {
@@ -720,9 +782,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             it.isClickable = false
             it.isFocusable = false
         }
-        mEmojiTabStripView?.visibility = View.GONE
+        (mEmojiTabStripScrollView ?: mEmojiTabStripView)?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.GONE
         mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
+        mStylePreviewStripView?.visibility = View.GONE
         mEmojiPalettesView?.visibility = View.GONE
         mClipboardHistoryView?.visibility = View.GONE
         mHandwritingView?.let {
@@ -762,10 +826,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     fun hideOcrPanels() {
         mOcrStripScrollView?.visibility = View.GONE
         mCjkCandidateStripView?.visibility = View.GONE
+        mStylePreviewStripView?.visibility = View.GONE
         mSuggestionStripView?.visibility = View.VISIBLE
         mStripContainer?.visibility = View.VISIBLE
         mOcrCameraView?.let {
-            if (it.isShown) it.stopCamera()
+            it.stopCamera()
             it.visibility = View.GONE
             val lp = it.layoutParams
             if (lp != null) {
@@ -813,6 +878,42 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             val result = mOcrResultView ?: return false
             return result.isShown || result.visibility == View.VISIBLE
         }
+
+    fun showStyleStrip(targetText: String, onApply: (String) -> Unit) {
+        val strip = mStylePreviewStripView ?: return
+        mSuggestionStripView?.visibility = View.GONE
+        mCjkCandidateStripView?.visibility = View.GONE
+        mClipboardStripScrollView?.visibility = View.GONE
+        mClipboardEditStripView?.visibility = View.GONE
+        mOcrStripScrollView?.visibility = View.GONE
+        strip.applyTheme()
+        strip.setTargetText(
+            targetText = targetText,
+            onApply = onApply,
+            onDismiss = { hideStyleStrip() }
+        )
+        strip.visibility = View.VISIBLE
+        mStripContainer?.visibility = View.VISIBLE
+    }
+
+    fun hideStyleStrip() {
+        mStylePreviewStripView?.visibility = View.GONE
+        val isCjkComposing = mLatinIME?.let { CjkInputManager.getInstance(it).isComposing } == true
+        if (isCjkComposing) {
+            mSuggestionStripView?.visibility = View.GONE
+            mCjkCandidateStripView?.visibility = View.VISIBLE
+        } else {
+            mCjkCandidateStripView?.visibility = View.GONE
+            val stripVisibility = if (Settings.getValues().mStripHidden) View.GONE else View.VISIBLE
+            mSuggestionStripView?.visibility = stripVisibility
+            mSuggestionStripView?.updateToolbarButtonsActivatedState()
+        }
+    }
+
+    fun setUnicodeSymbolsKeyboard() {
+        setEmojiKeyboard()
+        mEmojiPalettesView?.switchToCategory(EmojiCategory.ID_UNICODE_SYMBOLS)
+    }
 
     override fun setNumpadKeyboard() {
         if (DEBUG_ACTION) Log.d(TAG, "setNumpadKeyboard")
@@ -892,10 +993,22 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     val isShiftChording: Boolean
         get() = mState?.isShiftChording == true
 
+    val isAlphabetShiftLocked: Boolean
+        get() = mState?.isAlphabetShiftLocked == true
+
+    val isAlphabetShifted: Boolean
+        get() = mState?.isAlphabetShifted == true
+
+    override val isDisplayedAlphabetShifted: Boolean
+        get() = keyboard?.mId?.isAlphabetShifted == true
+
     override fun requestUpdatingShiftState(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         if (DEBUG_ACTION) {
             Log.d(TAG, "requestUpdatingShiftState: autoCapsFlags=" + CapsModeUtils.flagsToString(autoCapsFlags) + " recapitalizeMode=" + recapitalizeMode)
         }
+        // A shift change reloads the alphabet keyboard, which hides the handwriting panel (e.g. auto-caps
+        // turning off after the first handwritten word). The state is re-synced when handwriting is left.
+        if (isHandwritingShowing) return
         mState?.onUpdateShiftState(autoCapsFlags, recapitalizeMode)
     }
 
@@ -915,8 +1028,14 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     fun setOneHandedModeEnabled(enabled: Boolean, force: Boolean) {
         val wrapper = mKeyboardViewWrapper ?: return
-        if (!force && wrapper.oneHandedModeEnabled == enabled) return
         val settings = Settings.getInstance()
+        if (!force && wrapper.oneHandedModeEnabled == enabled) {
+            // The side is stored per orientation and split state, so keep it in sync on every keyboard load,
+            // otherwise the wrapper keeps a stale side and the switch button flips from the wrong one.
+            val gravity = settings.current.mOneHandedModeGravity
+            if (enabled && wrapper.oneHandedGravity != gravity) wrapper.oneHandedGravity = gravity
+            return
+        }
         wrapper.oneHandedModeEnabled = enabled
         wrapper.oneHandedGravity = settings.current.mOneHandedModeGravity
         settings.writeOneHandedModeEnabled(enabled)
@@ -945,11 +1064,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         kbView.visibility = View.INVISIBLE
         mEmojiPalettesView?.visibility = View.GONE
         mClipboardHistoryView?.visibility = View.GONE
-        mKeyboardViewWrapper?.let { wrapper ->
-            wrapper.findViewById<View>(R.id.btn_stop_one_handed_mode)?.visibility = View.GONE
-            wrapper.findViewById<View>(R.id.btn_switch_one_handed_mode)?.visibility = View.GONE
-            wrapper.findViewById<View>(R.id.btn_resize_one_handed_mode)?.visibility = View.GONE
-        }
+        mKeyboardViewWrapper?.oneHandedControlsHidden = true
         if (Settings.getValues().mTouchpadFullscreen) {
             mStripContainer?.visibility = View.GONE
             requestInputViewLayoutAndInsets()
@@ -1009,24 +1124,29 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mSuggestionStripView?.updateSplitToolbarState()
         requestInputViewLayoutAndInsets()
         mKeyboardViewWrapper?.let { wrapper ->
-            if (wrapper.oneHandedModeEnabled) {
-                wrapper.findViewById<View>(R.id.btn_stop_one_handed_mode)?.visibility = View.VISIBLE
-                wrapper.findViewById<View>(R.id.btn_switch_one_handed_mode)?.visibility = View.VISIBLE
-                wrapper.findViewById<View>(R.id.btn_resize_one_handed_mode)?.visibility = View.VISIBLE
-            }
+            wrapper.oneHandedControlsHidden = false
             wrapper.requestLayout()
         }
     }
 
     val touchpadView: TouchpadView? get() = mTouchpadView
 
+    /** Whether "ABC" on the clipboard or numpad should go back to the text editing panel they were opened from */
+    fun takeReturnToTextEdit(): Boolean {
+        val fromClipboard = mClipboardReturnsToTextEdit && isShowingClipboardHistory
+        mClipboardReturnsToTextEdit = false
+        return fromClipboard || (KeyboardActionListenerImpl.sPersistentTextEditModeActive
+                && keyboard?.mId?.mElementId == KeyboardId.ELEMENT_NUMPAD)
+    }
+
     fun showTextEditView() {
         setKeyboard(KeyboardId.ELEMENT_TEXT_EDIT, KeyboardSwitchState.OTHER)
         mSuggestionStripView?.updateSplitToolbarState()
     }
 
-    fun hideTextEditView() {
-        KeyboardActionListenerImpl.sPersistentSelectionModeActive = false
+    fun hideTextEditView(keepSelectionMode: Boolean = false) {
+        // also refreshes the select mode toolbar key, so it does not show an outdated state
+        if (!keepSelectionMode) KeyboardActionListenerImpl.deactivateSelectionMode()
         KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
         setAlphabetKeyboard()
         mSuggestionStripView?.updateSplitToolbarState()
@@ -1051,9 +1171,16 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     }
 
     fun reloadMainKeyboard() {
-        val wasEmoji = isShowingEmojiPalettes
-        val wasClipboard = isShowingClipboardHistory
-        val wasTextEdit = keyboard?.mId?.mElementId == KeyboardId.ELEMENT_TEXT_EDIT || KeyboardActionListenerImpl.sPersistentTextEditModeActive
+        val abcOnReopen = Settings.getValues().mAbcOnReopen
+        val isSearchingEmoji = isShowingEmojiPalettes && mEmojiPalettesView?.isInSearchMode == true
+        val wasEmoji = (!abcOnReopen || isSearchingEmoji) && isShowingEmojiPalettes
+        val wasClipboard = !abcOnReopen && isShowingClipboardHistory
+        val wasTextEdit = !abcOnReopen && (keyboard?.mId?.mElementId == KeyboardId.ELEMENT_TEXT_EDIT || KeyboardActionListenerImpl.sPersistentTextEditModeActive)
+        if (abcOnReopen && !isSearchingEmoji) {
+            KeyboardActionListenerImpl.sPersistentSelectionModeActive = false
+            KeyboardActionListenerImpl.sPersistentTextEditModeActive = false
+            PointerTracker.sPersistentTouchpadModeActive = false
+        }
         val latinIme = mLatinIME
         if (latinIme != null) {
             loadKeyboard(
@@ -1071,6 +1198,11 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     }
 
     fun showToast(text: String, briefToast: Boolean) {
+        // also called from background threads, e.g. when getting suggestions fails, but views need the main thread
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { showToast(text, briefToast) }
+            return
+        }
         val latinIme = mLatinIME ?: return
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
             val toastLength = if (briefToast) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
@@ -1083,8 +1215,9 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         }
     }
 
-    fun showLoadingAnimation() {
-        mSuggestionStripView?.showLoadingAnimation()
+    /** [key]: the toolbar key that started the AI request, it shows an X while the request runs */
+    fun showLoadingAnimation(key: ToolbarKey = ToolbarKey.PROOFREAD) {
+        mSuggestionStripView?.showLoadingAnimation(key)
     }
 
     fun hideLoadingAnimation() {
@@ -1145,6 +1278,9 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         }
 
     fun onEvent(event: Event, currentAutoCapsState: Int, currentRecapitalizeState: RecapitalizeMode?) {
+        // Typed characters (space counts as a letter for shift) would reload the alphabet or symbols layout,
+        // which closes the handwriting panel. Functional keys still switch layouts.
+        if (isHandwritingShowing && !event.isFunctionalKeyEvent) return
         mState?.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
     }
 
@@ -1179,10 +1315,13 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val isShowingPopupKeysPanel: Boolean
         get() {
-            if (isShowingEmojiPalettes || isShowingClipboardHistory) {
-                return false
+            if (activeMainKeyboardView?.isShowingPopupKeysPanel() == true) {
+                return true
             }
-            return mKeyboardView?.isShowingPopupKeysPanel() == true
+            if (isShowingEmojiPalettes) {
+                return mEmojiPalettesView?.isShowingPopupKeysPanel() == true
+            }
+            return false
         }
 
     val isShowingStripContainer: Boolean
@@ -1207,11 +1346,15 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val wrapperView: View? get() = mKeyboardViewWrapper
 
-    val emojiTabStrip: View? get() = mEmojiTabStripView
+    val emojiTabStrip: LinearLayout? get() = mEmojiTabStripView
+
+    val emojiTabStripScrollView: HorizontalScrollView? get() = mEmojiTabStripScrollView
 
     val clipboardStrip: LinearLayout? get() = mClipboardStripView
 
     val clipboardStripScrollView: HorizontalScrollView? get() = mClipboardStripScrollView
+
+    val clipboardEditStrip: LinearLayout? get() = mClipboardEditStripView
 
     val ocrStrip: LinearLayout? get() = mOcrStripView
 
@@ -1223,9 +1366,18 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     val stripContainer: LinearLayout? get() = mStripContainer
 
+    val stylePreviewStripView: StylePreviewStripView? get() = mStylePreviewStripView
+
+    val isShowingStyleStrip: Boolean
+        get() = mStylePreviewStripView?.visibility == View.VISIBLE
+
     fun updateStripVisibility(settingsValues: SettingsValues = Settings.getValues()) {
         if (isGifPickerShowing) {
             mStripContainer?.visibility = View.GONE
+            return
+        }
+        if (isShowingStyleStrip) {
+            mStripContainer?.visibility = View.VISIBLE
             return
         }
         if (isShowingClipboardHistory || isShowingEmojiPalettes) {
@@ -1236,7 +1388,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
             mStripContainer?.visibility = View.GONE
             return
         }
-        mStripContainer?.visibility = if (settingsValues.mToolbarMode == ToolbarMode.HIDDEN) View.GONE else View.VISIBLE
+        mStripContainer?.visibility = if (settingsValues.mStripHidden) View.GONE else View.VISIBLE
     }
 
     fun deallocateMemory() {
@@ -1330,12 +1482,15 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         mHandwritingView?.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled)
 
         mEmojiTabStripView = inputView.findViewById(R.id.emoji_tab_strip)
+        mEmojiTabStripScrollView = inputView.findViewById(R.id.emoji_tab_strip_scroll_view)
         mClipboardStripView = inputView.findViewById(R.id.clipboard_strip)
         mClipboardStripScrollView = inputView.findViewById(R.id.clipboard_strip_scroll_view)
+        mClipboardEditStripView = inputView.findViewById(R.id.clipboard_edit_strip)
         mOcrStripView = inputView.findViewById(R.id.ocr_strip)
         mOcrStripScrollView = inputView.findViewById(R.id.ocr_strip_scroll_view)
         mSuggestionStripView = inputView.findViewById(R.id.suggestion_strip_view)
         mCjkCandidateStripView = inputView.findViewById(R.id.cjk_candidate_strip_view)
+        mStylePreviewStripView = inputView.findViewById(R.id.style_preview_strip_view)
         mStripContainer = inputView.findViewById(R.id.strip_container)
 
         prefs.registerOnSharedPreferenceChangeListener(mSuggestionStripView)
@@ -1391,7 +1546,8 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         val latinIme = mLatinIME ?: return
         if (!latinIme.isInputViewShown) return
 
-        updateKeyboardTheme(mKeyboardView?.context ?: latinIme)
+        // not the view's context: that is already a theme wrapper, and each reload would wrap it once more
+        updateKeyboardTheme(latinIme.displayContext ?: latinIme)
         latinIme.hideWindow()
         try {
             latinIme.showWindow(true)

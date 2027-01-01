@@ -62,29 +62,46 @@ object FleksyChameleon {
     @Volatile
     private var isWallpaperColor = false
 
+    /** False while only the package is known: finding its color is slow, so it's done only when the theme needs it. */
+    private var isColorResolved = false
+
     /**
-     * Updates the active package color. Returns true if the Chameleon theme is active
+     * Updates the active package. Returns true if the Chameleon theme is active
      * and the resolved color changed (meaning the keyboard theme should reload).
+     * Runs each time the keyboard opens, so it must do nothing slow for the other themes.
      */
     fun updateCurrentPackage(context: Context, packageName: String?): Boolean {
-        val prefs = context.prefs()
-        val isChameleonActive = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
-            || prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
+        val isSamePackage = packageName == currentPackageName
+        currentPackageName = packageName
+        if (!isSamePackage) isColorResolved = false
+        if (!isActive(context)) return false
 
         // the wallpaper may have changed since the launcher was last used
-        if (packageName == currentPackageName && !isWallpaperColor) return false
-        currentPackageName = packageName
+        if (isColorResolved && !isWallpaperColor) return false
         val previousColor = currentColor
         val wasWallpaperColor = isWallpaperColor
-        isWallpaperColor = packageName != null && packageName == getLauncherPackage(context)
-        currentColor = if (isWallpaperColor) getWallpaperColor(context) else resolveColorForPackage(context, packageName)
-        return isChameleonActive && (currentColor != previousColor || isWallpaperColor != wasWallpaperColor)
+        resolveColor(context)
+        return currentColor != previousColor || isWallpaperColor != wasWallpaperColor
     }
 
     fun buildPalette(context: Context): FleksyPalette {
+        if (!isColorResolved) resolveColor(context)
         val isNight = ResourceUtils.isNight(context.resources)
         val color = currentColor ?: return FleksyPalettes.fromBackground(if (isNight) NEUTRAL_DARK else NEUTRAL_LIGHT)
         return FleksyPalettes.fromBackground(FleksyPalettes.tame(color, isNight && !isWallpaperColor))
+    }
+
+    private fun isActive(context: Context): Boolean {
+        val prefs = context.prefs()
+        return prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
+            || prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
+    }
+
+    private fun resolveColor(context: Context) {
+        val packageName = currentPackageName
+        isWallpaperColor = packageName != null && packageName == getLauncherPackage(context)
+        currentColor = if (isWallpaperColor) getWallpaperColor(context) else resolveColorForPackage(context, packageName)
+        isColorResolved = true
     }
 
     private fun getLauncherPackage(context: Context): String? = runCatching {

@@ -76,7 +76,8 @@ fun SwitchPreference(
     }
     Preference(
         name = name,
-        onClick = { switched(!value) },
+        // the stored value: [value] can be outdated after a refused change that a dialog applied later
+        onClick = { switched(!prefs.getBoolean(key, default)) },
         modifier = modifier,
         enabled = enabled,
         icon = icon.takeIf { it != 0 },
@@ -85,7 +86,7 @@ fun SwitchPreference(
         key(key) {
             Switch(
                 checked = value,
-                onCheckedChange = { switched(it) },
+                onCheckedChange = { switched(!prefs.getBoolean(key, default)) },
                 enabled = enabled,
             )
         }
@@ -103,6 +104,7 @@ fun SwitchPreferenceWithEmojiDictWarning(setting: Setting, default: Boolean) {
         val link = stringResource(R.string.dictionary_link_text).withHtmlLink(Links.DICTIONARY_URL + Links.DICTIONARY_DOWNLOAD_SUFFIX.replace("raw", "src")
             + Links.DICTIONARY_EMOJI_CLDR_SUFFIX)
         val message = stringResource(R.string.emoji_dictionary_required, link)
-        InfoDialog(message.htmlToAnnotated(), onDismissRequest = { showWarningDialog = false })
+        InfoDialog(message.htmlToAnnotated(), stringResource(android.R.string.dialog_alert_title),
+            onDismissRequest = { showWarningDialog = false })
     }
 }

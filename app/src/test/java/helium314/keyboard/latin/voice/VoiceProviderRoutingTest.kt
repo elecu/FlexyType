@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.voice
 
+import helium314.keyboard.latin.utils.locale
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -86,6 +87,21 @@ class VoiceProviderRoutingTest {
     }
 
     @Test
+    fun testTargetShortcut_prefersEntryForKeyboardLanguage() {
+        fun entry(locale: String) = Shortcut(
+            InputMethodInfo("a.voice", "VoiceService", "a.voice", null),
+            InputMethodSubtype.InputMethodSubtypeBuilder().setSubtypeMode("voice").setSubtypeLocale(locale).build()
+        )
+        val keyboard = richImm.currentSubtypeLocale.language
+        richImm.setShortcutsForTesting(listOf(entry("zz"), entry(keyboard)))
+        assertEquals(keyboard, richImm.getTargetShortcut()!!.subtype.locale().language)
+
+        // none for the keyboard language: the app's first entry, as before
+        richImm.setShortcutsForTesting(listOf(entry("zz"), entry("yy")))
+        assertEquals("zz", richImm.getTargetShortcut()!!.subtype.locale().language)
+    }
+
+    @Test
     fun testTargetShortcut_honorsExplicitUserSelection() {
         val google = createShortcut("com.google.android.googlequicksearchbox")
         val futo = createShortcut("org.futo.voiceinput")
@@ -154,5 +170,16 @@ class VoiceProviderRoutingTest {
             .putBoolean(VoiceConstants.PREF_VOICE_OFFLINE_ENABLED, true)
             .commit()
         assertEquals(VoiceConstants.VOICE_PROVIDER_OFFLINE, richImm.currentVoiceProvider)
+    }
+
+    @Test
+    fun testVoiceInputManager_statesAndEnumValues() {
+        assertEquals(6, VoiceInputManager.VoiceState.values().size)
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.IDLE))
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.CONNECTING_PLUGIN))
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.STARTING_SESSION))
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.RECORDING))
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.PROCESSING_FINAL))
+        assertTrue(VoiceInputManager.VoiceState.values().contains(VoiceInputManager.VoiceState.ERROR))
     }
 }

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.InputType
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -75,6 +76,8 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     private val mCommittedTextBeforeComposingText = StringBuilder()
     private val mComposingText = StringBuilder()
     private var mPendingInFlightDeletions = 0
+    // cursor start the editor last reported, to see how far it lags behind what we sent
+    private var mReportedSelStart = INVALID_CURSOR_POSITION
 
     private val mTempObjectForCommitText = SpannableStringBuilder()
 
@@ -82,10 +85,22 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     private var mLastLargeCommitTime = -LARGE_COMMIT_GUARD_DURATION_MS
     @Volatile private var mIsActive = false
 
+    private fun refreshInputConnection(): InputConnection? {
+        return try {
+            mParent.currentInputConnection
+        } catch (e: Exception) {
+            // Some host apps violate the InputConnection contract and throw
+            // RuntimeExceptions from their EditorInfo/InputConnection implementation.
+            // Never let that crash the long-running IME process.
+            Log.w(TAG, "currentInputConnection threw in host app", e)
+            null
+        }
+    }
+
     fun isConnected(): Boolean {
         if (!mIsActive) return false
         if (mIC == null) {
-            mIC = mParent.currentInputConnection
+            mIC = refreshInputConnection()
         }
         return mIC != null
     }
@@ -104,21 +119,43 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         mNestLevel = 0
         mIsActive = true
         mPendingInFlightDeletions = 0
-        mIC = mParent.currentInputConnection
+        mReportedSelStart = INVALID_CURSOR_POSITION
+        mIC = refreshInputConnection()
+    }
+
+    /** Called for every selection update from the editor, before it is compared with the expected one. */
+    fun onEditorReportedSelection(selStart: Int) {
+        mReportedSelStart = selStart
+    }
+
+    /**
+     * How many chars we deleted that the editor has not applied yet: it handles our edits later, so
+     * held delete can run ahead of it. 0 if unknown, e.g. before the editor reported a cursor.
+     */
+    fun unappliedDeletionCount(): Int {
+        if (mReportedSelStart < 0 || mExpectedSelStart < 0 || mExpectedSelStart != mExpectedSelEnd) return 0
+        return (mReportedSelStart - mExpectedSelStart).coerceAtLeast(0)
     }
 
     fun onFinishInput() {
         // Close any active batch edit on the underlying InputConnection before releasing
         // the reference - prevents leaving the IC in a dangling open-batch state if a
-        // lifecycle interruption occurred mid-keystroke.
+        // lifecycle interruption occurred mid-keystroke. A host app that violates the
+        // InputConnection contract may throw here; swallow it so the IME service survives,
+        // and always reset mNestLevel so the next session starts balanced.
         if (mNestLevel > 0 && isConnected()) {
-            mIC?.endBatchEdit()
+            try {
+                mIC?.endBatchEdit()
+            } catch (e: Exception) {
+                Log.w(TAG, "endBatchEdit threw during onFinishInput", e)
+            }
         }
         mIsActive = false
         mIC = null
         lastCursorAnchorInfo = null
         mNestLevel = 0
         mPendingInFlightDeletions = 0
+        mReportedSelStart = INVALID_CURSOR_POSITION
     }
 
     private fun checkConsistencyForDebug() {
@@ -128,7 +165,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         r.token = 1
         r.flags = 0
 
-        val et: ExtractedText? = mIC?.getExtractedText(r, 0)
+        val et: ExtractedText? = try {
+            mIC?.getExtractedText(r, 0)
+        } catch (e: Exception) {
+            null
+        }
         val beforeCursor = getTextBeforeCursor(Constants.EDITOR_CONTENTS_CACHE_SIZE, 0)
         val internal = StringBuilder(mCommittedTextBeforeComposingText).append(mComposingText)
 
@@ -159,9 +200,23 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
 
     fun beginBatchEdit() {
         if (++mNestLevel == 1) {
-            mIC = mParent.currentInputConnection
+            mIC = refreshInputConnection()
             if (isConnected()) {
-                mIC?.beginBatchEdit()
+                try {
+                    mIC?.beginBatchEdit()
+                } catch (e: Exception) {
+                    // Contract-violating host app threw on beginBatchEdit. The underlying
+                    // IC did not open a batch, so reset the nest level; otherwise every
+                    // later endBatchEdit() would send an unmatched endBatchEdit over IPC,
+                    // which freezes the host editor's UI.
+                    Log.w(TAG, "beginBatchEdit threw, resetting nest level", e)
+                    mNestLevel = 0
+                }
+            } else {
+                // Not connected: no batch was opened on the IC. Roll the counter back so
+                // the matching endBatchEdit() does not send an unmatched endBatchEdit
+                // once the connection becomes available again.
+                mNestLevel = 0
             }
         } else if (mNestLevel > 10) {
             Log.w(TAG, "Nest level unusually high : $mNestLevel")
@@ -177,8 +232,14 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             return
         }
 
-        if (--mNestLevel == 0 && isConnected()) {
-            mIC?.endBatchEdit()
+        if (--mNestLevel == 0) {
+            if (isConnected()) {
+                try {
+                    mIC?.endBatchEdit()
+                } catch (e: Exception) {
+                    Log.w(TAG, "endBatchEdit threw", e)
+                }
+            }
             if (!isSelectionUpdateInProgress && InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
                 val now = SystemClock.uptimeMillis()
                 if (now - mLastCursorUpdateRequestTime >= 100L) {
@@ -197,7 +258,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
 
     fun ensureBatchEditClosed() {
         if (mNestLevel > 0 && isConnected()) {
-            mIC?.endBatchEdit()
+            try {
+                mIC?.endBatchEdit()
+            } catch (e: Exception) {
+                Log.w(TAG, "ensureBatchEditClosed: endBatchEdit threw", e)
+            }
         }
         mNestLevel = 0
     }
@@ -217,7 +282,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         shouldFinishComposition: Boolean
     ): Boolean {
         if (isConnected() && shouldFinishComposition) {
-            mIC?.finishComposingText()
+            try {
+                mIC?.finishComposingText()
+            } catch (e: Exception) {
+                Log.w(TAG, "finishComposingText threw in host app", e)
+            }
         }
 
         mComposingText.setLength(0)
@@ -253,7 +322,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     private fun reloadTextCache(): Boolean {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return false
@@ -284,7 +353,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     private fun reloadCursorPosition() {
         if (!isConnected()) return
 
-        val et = mIC?.getExtractedText(ExtractedTextRequest(), 0) ?: return
+        val et = try {
+            mIC?.getExtractedText(ExtractedTextRequest(), 0)
+        } catch (e: Exception) {
+            Log.w(TAG, "getExtractedText threw in host app", e)
+            null
+        } ?: return
 
         if (et.selectionStart >= 0 && et.selectionEnd >= 0) {
             mExpectedSelStart = et.selectionStart + et.startOffset
@@ -310,7 +384,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         mComposingText.setLength(0)
 
         if (isConnected()) {
-            mIC?.finishComposingText()
+            try {
+                mIC?.finishComposingText()
+            } catch (e: Exception) {
+                Log.w(TAG, "finishComposingText threw in host app", e)
+            }
         }
     }
 
@@ -329,17 +407,16 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
 
         mPendingInFlightDeletions = 0
 
+        // Chromium turns a one-character commitText into a synthetic key press that is inserted
+        // next to an active composition instead of replacing it ("a" + space -> "aa ").
+        val replaceWebComposition = mComposingText.isNotEmpty() && !hasSelection()
+                && Character.codePointCount(text, 0, text.length) == 1
+                && InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)
+
         if (hasSelection()) {
             val selStart = minOf(mExpectedSelStart, mExpectedSelEnd)
-            val selEnd = maxOf(mExpectedSelStart, mExpectedSelEnd)
-            val selectionLength = selEnd - selStart
-
-            if (mComposingText.isNotEmpty()) {
-                mComposingText.setLength(0)
-            } else if (selectionLength > 0 && mCommittedTextBeforeComposingText.isNotEmpty()) {
-                val deleteFrom = maxOf(0, mCommittedTextBeforeComposingText.length - selectionLength)
-                mCommittedTextBeforeComposingText.delete(deleteFrom, mCommittedTextBeforeComposingText.length)
-            }
+            // the cached text ends where the selection starts, so nothing of it is replaced
+            mComposingText.setLength(0)
 
             mExpectedSelStart = selStart + text.length
             mExpectedSelEnd = mExpectedSelStart
@@ -367,37 +444,44 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         }
 
         if (isConnected()) {
-            val isDirectCommit = AppQuirksManager.isDirectCommitApp(mParent.currentInputEditorInfo?.packageName)
-            if (isDirectCommit || text.length > Constants.EDITOR_CONTENTS_CACHE_SIZE || text !is Spanned) {
-                mIC?.commitText(text.toString(), newCursorPosition)
-            } else {
-                mTempObjectForCommitText.clear()
-                mTempObjectForCommitText.append(text)
+            try {
+                val isDirectCommit = AppQuirksManager.isDirectCommitApp(mParent.currentInputEditorInfo?.packageName)
+                if (replaceWebComposition) {
+                    mIC?.setComposingText(text, newCursorPosition)
+                    mIC?.finishComposingText()
+                } else if (isDirectCommit || text.length > Constants.EDITOR_CONTENTS_CACHE_SIZE || text !is Spanned) {
+                    mIC?.commitText(text.toString(), newCursorPosition)
+                } else {
+                    mTempObjectForCommitText.clear()
+                    mTempObjectForCommitText.append(text)
 
-                val spans: Array<CharacterStyle> = mTempObjectForCommitText.getSpans(
-                    0,
-                    text.length,
-                    CharacterStyle::class.java
-                )
+                    val spans: Array<CharacterStyle> = mTempObjectForCommitText.getSpans(
+                        0,
+                        text.length,
+                        CharacterStyle::class.java
+                    )
 
-                for (span in spans) {
-                    val spanStart = mTempObjectForCommitText.getSpanStart(span)
-                    val spanEnd = mTempObjectForCommitText.getSpanEnd(span)
-                    val spanFlags = mTempObjectForCommitText.getSpanFlags(span)
+                    for (span in spans) {
+                        val spanStart = mTempObjectForCommitText.getSpanStart(span)
+                        val spanEnd = mTempObjectForCommitText.getSpanEnd(span)
+                        val spanFlags = mTempObjectForCommitText.getSpanFlags(span)
 
-                    if (0 < spanEnd && spanEnd < mTempObjectForCommitText.length) {
-                        val spanEndChar = mTempObjectForCommitText[spanEnd - 1]
-                        val nextChar = mTempObjectForCommitText[spanEnd]
+                        if (0 < spanEnd && spanEnd < mTempObjectForCommitText.length) {
+                            val spanEndChar = mTempObjectForCommitText[spanEnd - 1]
+                            val nextChar = mTempObjectForCommitText[spanEnd]
 
-                        if (UnicodeSurrogate.isLowSurrogate(spanEndChar) &&
-                            UnicodeSurrogate.isHighSurrogate(nextChar)
-                        ) {
-                            mTempObjectForCommitText.setSpan(span, spanStart, spanEnd + 1, spanFlags)
+                            if (UnicodeSurrogate.isLowSurrogate(spanEndChar) &&
+                                UnicodeSurrogate.isHighSurrogate(nextChar)
+                            ) {
+                                mTempObjectForCommitText.setSpan(span, spanStart, spanEnd + 1, spanFlags)
+                            }
                         }
                     }
-                }
 
-                mIC?.commitText(mTempObjectForCommitText, newCursorPosition)
+                    mIC?.commitText(mTempObjectForCommitText, newCursorPosition)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "commitText threw in host app", e)
             }
             if (InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
                 // Invalidate local committed text cache in web editors to prevent stale reads and insertion loops
@@ -411,8 +495,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
 
         beginBatchEdit()
         try {
-            mIC?.performContextMenuAction(android.R.id.selectAll)
-            mIC?.commitText(newText, 1)
+            try {
+                mIC?.performContextMenuAction(android.R.id.selectAll)
+                mIC?.commitText(newText, 1)
+            } catch (e: Exception) {
+                Log.w(TAG, "replaceEntireText threw in host app", e)
+            }
 
             mCommittedTextBeforeComposingText.setLength(0)
             mComposingText.setLength(0)
@@ -435,7 +523,14 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun getSelectedText(flags: Int): CharSequence? {
-        return if (isConnected()) mIC?.getSelectedText(flags) else null
+        return if (isConnected()) {
+            try {
+                mIC?.getSelectedText(flags)
+            } catch (e: Exception) {
+                Log.w(TAG, "getSelectedText threw in host app", e)
+                null
+            }
+        } else null
     }
 
     fun canDeleteCharacters(): Boolean = mExpectedSelStart > 0
@@ -445,18 +540,34 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         return !TextUtils.isEmpty(after)
     }
 
+    /** Text before the cursor asked from the editor, not from the cache: arrow key events don't update the cache */
+    fun getTextBeforeCursorFromEditor(n: Int): CharSequence? {
+        if (n <= 0 || !isConnected()) return null
+        return try {
+            mIC?.getTextBeforeCursor(n, 0)
+        } catch (e: Exception) {
+            Log.w(TAG, "getTextBeforeCursor threw in host app", e)
+            null
+        }
+    }
+
+    fun hasComposingText(): Boolean = mComposingText.isNotEmpty()
+
     fun getCursorCapsMode(
         inputType: Int,
         spacingAndPunctuations: SpacingAndPunctuations,
         hasSpaceBefore: Boolean
     ): Int {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return Constants.TextUtils.CAP_MODE_OFF
         }
+        if ((inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_NULL) {
+            return Constants.TextUtils.CAP_MODE_OFF
+        }
 
-        if (mComposingText.isNotEmpty()) {
+        if (mComposingText.isNotEmpty() || (mParent as? LatinIME)?.inputLogic?.isComposingWord == true) {
             if (hasSpaceBefore) {
                 return (TextUtils.CAP_MODE_CHARACTERS or TextUtils.CAP_MODE_WORDS) and inputType
             }
@@ -485,6 +596,10 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
                 }
             }
             mCommittedTextBeforeComposingText.toString()
+        }
+
+        if (mExpectedSelStart > 0 && text.isEmpty()) {
+            return TextUtils.CAP_MODE_CHARACTERS and inputType
         }
 
         return CapsModeUtils.getCapsMode(
@@ -536,6 +651,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         }
 
     fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+        if (n <= 0) return "" // defensive: never forward a negative/zero request over IPC
         if (InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
             // For web editors, bypass internal text cache because JS DOM updates asynchronously
             return getTextBeforeCursorAndDetectLaggyConnection(
@@ -578,14 +694,21 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         n: Int,
         flags: Int
     ): CharSequence? {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return null
         }
 
         val startTime = SystemClock.uptimeMillis()
-        val result = mIC?.getTextBeforeCursor(n, flags)
+        val result = try {
+            mIC?.getTextBeforeCursor(n, flags)
+        } catch (e: Exception) {
+            // Host apps frequently throw RuntimeExceptions here when their editor view was
+            // already destroyed but the framework still reports an active connection.
+            Log.w(TAG, "getTextBeforeCursor threw in host app", e)
+            null
+        }
 
         detectLaggyConnection(operation, timeout, startTime)
 
@@ -597,18 +720,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             val pkg = mParent.currentInputEditorInfo?.packageName ?: "unknown"
             val inputTypeHex = Integer.toHexString(mParent.currentInputEditorInfo?.inputType ?: 0)
             val expectedSel = "$mExpectedSelStart-$mExpectedSelEnd"
-            val lastCached = when {
-                mComposingText.isNotEmpty() -> mComposingText.last().toString()
-                mCommittedTextBeforeComposingText.isNotEmpty() -> mCommittedTextBeforeComposingText.last().toString()
-                else -> "<empty>"
-            }
-            val lastActual = if (result.isNotEmpty()) result.last().toString() else "<empty>"
-            val sampleActual = if (result.length > 20) result.substring(result.length - 20) else result.toString()
+            // only lengths, the log can be shared and must not contain what was typed
             Log.w(
                 TAG,
                 "cached text out of sync, reloading: pkg=$pkg, inputType=0x$inputTypeHex, sel=$expectedSel, " +
                     "compLen=${mComposingText.length}, commitLen=${mCommittedTextBeforeComposingText.length}, " +
-                    "actualLen=${result.length}, lastCached='$lastCached', lastActual='$lastActual', actualTail='$sampleActual'"
+                    "actualLen=${result.length}"
             )
             if (mComposingText.isNotEmpty() && mParent is LatinIME) {
                 mParent.inputLogic.resetComposingState(true)
@@ -639,20 +756,23 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         if (lastIndex == -1) return true
 
         val lastChar = textField[lastIndex]
-        val composingLength = mComposingText.length
+        // copies, because the main thread may change the text while suggestions are fetched in the background
+        val composing = mComposingText.toString()
+        val committed = mCommittedTextBeforeComposingText.toString()
+        val composingLength = composing.length
 
         val lastCachedChar = when {
-            composingLength > 0 -> mComposingText[composingLength - 1]
-            mCommittedTextBeforeComposingText.isNotEmpty() ->
-                mCommittedTextBeforeComposingText[mCommittedTextBeforeComposingText.length - 1]
+            composingLength > 0 -> composing[composingLength - 1]
+            committed.isNotEmpty() ->
+                committed[committed.length - 1]
             else -> return true
         }
 
         if (lastCachedChar != lastChar) {
             val cachedText = if (composingLength > 0) {
-                mCommittedTextBeforeComposingText.toString() + mComposingText.toString()
+                committed + composing
             } else {
-                mCommittedTextBeforeComposingText.toString()
+                committed
             }
             val allowedInFlight = if (mPendingInFlightDeletions > 0) mPendingInFlightDeletions else 1
             if (textField.length > cachedText.length &&
@@ -670,11 +790,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             val currentTextFieldChar = textField[lastIndex - i]
 
             val currentCachedChar = if (i < composingLength) {
-                mComposingText[composingLength - 1 - i]
+                composing[composingLength - 1 - i]
             } else {
-                val index = mCommittedTextBeforeComposingText.length - 1 - (i - composingLength)
-                if (index < mCommittedTextBeforeComposingText.length && index >= 0) {
-                    mCommittedTextBeforeComposingText[index]
+                val index = committed.length - 1 - (i - composingLength)
+                if (index < committed.length && index >= 0) {
+                    committed[index]
                 } else {
                     return lastIndex > 100
                 }
@@ -688,6 +808,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun getTextAfterCursor(n: Int, flags: Int): CharSequence? {
+        if (n <= 0) return "" // defensive: never forward a negative/zero request over IPC
         return getTextAfterCursorAndDetectLaggyConnection(
             OPERATION_GET_TEXT_AFTER_CURSOR,
             SLOW_INPUT_CONNECTION_ON_PARTIAL_RELOAD_MS,
@@ -702,14 +823,20 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         n: Int,
         flags: Int
     ): CharSequence? {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return null
         }
 
         val startTime = SystemClock.uptimeMillis()
-        val result = mIC?.getTextAfterCursor(n, flags)
+        val result = try {
+            mIC?.getTextAfterCursor(n, flags)
+        } catch (e: Exception) {
+            // Same defense as getTextBeforeCursor: contract-violating hosts must not crash the IME.
+            Log.w(TAG, "getTextAfterCursor threw in host app", e)
+            null
+        }
 
         detectLaggyConnection(operation, timeout, startTime)
 
@@ -733,6 +860,8 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     fun deleteTextBeforeCursor(beforeLength: Int) {
         if (DEBUG_BATCH_NESTING) checkBatchEdit()
 
+        if (beforeLength <= 0) return // defensive: negative lengths corrupt the local cache offsets
+
         if (DebugFlags.DEBUG_ENABLED) {
             Log.d(TAG, "deleting $beforeLength characters before cursor")
         }
@@ -748,16 +877,22 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             mCommittedTextBeforeComposingText.setLength(len)
         }
 
-        if (mExpectedSelStart > beforeLength) {
-            mExpectedSelStart -= beforeLength
-            mExpectedSelEnd -= beforeLength
-        } else {
-            mExpectedSelEnd -= mExpectedSelStart
-            mExpectedSelStart = 0
+        if (isCursorPositionKnown()) { // an unknown position stays unknown
+            if (mExpectedSelStart > beforeLength) {
+                mExpectedSelStart -= beforeLength
+                mExpectedSelEnd -= beforeLength
+            } else {
+                mExpectedSelEnd -= mExpectedSelStart
+                mExpectedSelStart = 0
+            }
         }
 
         if (isConnected()) {
-            mIC?.deleteSurroundingText(beforeLength, 0)
+            try {
+                mIC?.deleteSurroundingText(beforeLength, 0)
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteSurroundingText threw in host app", e)
+            }
         }
 
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
@@ -766,13 +901,19 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     fun deleteSurroundingText(beforeLength: Int, afterLength: Int) {
         if (DEBUG_BATCH_NESTING) checkBatchEdit()
 
+        // defensive: negative lengths corrupt the local cache offsets and are rejected
+        // (or crash) by many host InputConnection implementations
+        val safeBefore = beforeLength.coerceAtLeast(0)
+        val safeAfter = afterLength.coerceAtLeast(0)
+        if (safeBefore == 0 && safeAfter == 0) return
+
         if (DebugFlags.DEBUG_ENABLED) {
-            Log.d(TAG, "deleting $beforeLength before and $afterLength after cursor")
+            Log.d(TAG, "deleting $safeBefore before and $safeAfter after cursor")
         }
 
-        val remainingChars = mComposingText.length - beforeLength
-        if (beforeLength > 0) {
-            mPendingInFlightDeletions = minOf(mPendingInFlightDeletions + beforeLength, 32)
+        val remainingChars = mComposingText.length - safeBefore
+        if (safeBefore > 0) {
+            mPendingInFlightDeletions = minOf(mPendingInFlightDeletions + safeBefore, 32)
         }
 
         if (remainingChars >= 0) {
@@ -783,30 +924,57 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             mCommittedTextBeforeComposingText.setLength(len)
         }
 
-        if (mExpectedSelStart > beforeLength) {
-            mExpectedSelStart -= beforeLength
-            mExpectedSelEnd -= beforeLength
+        if (!isCursorPositionKnown()) {
+            // stays unknown
+        } else if (mExpectedSelStart > safeBefore) {
+            mExpectedSelStart -= safeBefore
+            mExpectedSelEnd -= safeBefore
         } else {
             mExpectedSelEnd -= mExpectedSelStart
             mExpectedSelStart = 0
         }
 
         if (isConnected()) {
-            mIC?.deleteSurroundingText(beforeLength, afterLength)
+            try {
+                mIC?.deleteSurroundingText(safeBefore, safeAfter)
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteSurroundingText threw in host app", e)
+            }
         }
 
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
     }
 
     fun performEditorAction(actionId: Int) {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
         val ic = mIC ?: return
 
         if (mComposingText.isNotEmpty()) {
             finishComposingText()
         }
 
-        ic.performEditorAction(actionId)
+        try {
+            ic.performEditorAction(actionId)
+        } catch (e: Exception) {
+            // Some hosts throw on editor actions (e.g. custom action views already detached).
+            Log.w(TAG, "performEditorAction($actionId) threw in host app", e)
+        }
+    }
+
+    /**
+     * Deletes the selection through the input connection, in order with [setSelection] (a delete key event is not).
+     * The cached text ends at the selection start, so it stays as it is.
+     */
+    fun deleteSelection() {
+        if (DEBUG_BATCH_NESTING) checkBatchEdit()
+        mExpectedSelEnd = mExpectedSelStart
+        mComposingText.setLength(0)
+        if (!isConnected()) return
+        try {
+            mIC?.commitText("", 1)
+        } catch (e: Exception) {
+            Log.w(TAG, "commitText threw in host app", e)
+        }
     }
 
     fun sendKeyEvent(keyEvent: KeyEvent) {
@@ -836,19 +1004,13 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
                         mExpectedSelEnd = mExpectedSelStart
                         mComposingText.setLength(0)
                     } else {
-                        if (mComposingText.isEmpty()) {
-                            if (mCommittedTextBeforeComposingText.isNotEmpty()) {
-                                mCommittedTextBeforeComposingText.delete(
-                                    mCommittedTextBeforeComposingText.length - 1,
-                                    mCommittedTextBeforeComposingText.length
-                                )
-                            }
-                        } else {
-                            mComposingText.delete(mComposingText.length - 1, mComposingText.length)
-                        }
+                        val textBefore = if (mComposingText.isEmpty()) mCommittedTextBeforeComposingText else mComposingText
+                        // the editor deletes both halves of an emoji
+                        val deleted = if (textBefore.isEmpty()) 1 else Character.charCount(Character.codePointBefore(textBefore, textBefore.length))
+                        textBefore.setLength(max(textBefore.length - deleted, 0))
 
                         if (mExpectedSelStart > 0) {
-                            mExpectedSelStart -= 1
+                            mExpectedSelStart = max(mExpectedSelStart - deleted, 0)
                         }
 
                         mExpectedSelEnd = mExpectedSelStart
@@ -877,7 +1039,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         }
 
         if (isConnected()) {
-            mIC?.sendKeyEvent(keyEvent)
+            try {
+                mIC?.sendKeyEvent(keyEvent)
+            } catch (e: Exception) {
+                Log.w(TAG, "sendKeyEvent threw in host app", e)
+            }
         }
     }
 
@@ -922,7 +1088,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         )
 
         return if (isConnected()) {
-            mIC?.setComposingRegion(adjustedStart, end) ?: false
+            try {
+                mIC?.setComposingRegion(adjustedStart, end) ?: false
+            } catch (e: Exception) {
+                Log.w(TAG, "setComposingRegion threw in host app", e)
+                false
+            }
         } else {
             false
         }
@@ -968,7 +1139,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             if (DebugFlags.DEBUG_ENABLED) {
                 Log.d(TAG, "setting composing text of length ${text.length}")
             }
-            mIC?.setComposingText(text, newCursorPosition)
+            try {
+                mIC?.setComposingText(text, newCursorPosition)
+            } catch (e: Exception) {
+                Log.w(TAG, "setComposingText threw in host app", e)
+                return false
+            }
         }
 
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
@@ -997,7 +1173,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         }
 
         if (isConnected()) {
-            val isIcValid = mIC?.setSelection(start, end) ?: false
+            val isIcValid = try {
+                mIC?.setSelection(start, end) ?: false
+            } catch (e: Exception) {
+                Log.w(TAG, "setSelection threw in host app", e)
+                false
+            }
             if (!isIcValid) {
                 return false
             }
@@ -1007,10 +1188,15 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun performContextMenuAction(actionId: Int): Boolean {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         return if (isConnected()) {
-            mIC?.performContextMenuAction(actionId) ?: false
+            try {
+                mIC?.performContextMenuAction(actionId) ?: false
+            } catch (e: Exception) {
+                Log.w(TAG, "performContextMenuAction threw in host app", e)
+                false
+            }
         } else {
             false
         }
@@ -1019,30 +1205,38 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     fun selectAll() {
         if (!isConnected()) return
 
-        if (mExpectedSelStart != mExpectedSelEnd &&
-            mExpectedSelStart == 0 &&
-            !hasTextAfterCursor()
-        ) {
-            mIC?.setSelection(mExpectedSelEnd, mExpectedSelEnd)
-        } else {
-            mIC?.performContextMenuAction(android.R.id.selectAll)
+        try {
+            if (mExpectedSelStart != mExpectedSelEnd &&
+                mExpectedSelStart == 0 &&
+                !hasTextAfterCursor()
+            ) {
+                mIC?.setSelection(mExpectedSelEnd, mExpectedSelEnd)
+            } else {
+                mIC?.performContextMenuAction(android.R.id.selectAll)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "selectAll threw in host app", e)
         }
     }
 
     fun selectWord(spacingAndPunctuations: SpacingAndPunctuations, script: String) {
         if (!isConnected()) return
 
-        if (mExpectedSelStart != mExpectedSelEnd) {
-            mIC?.setSelection(mExpectedSelEnd, mExpectedSelEnd)
-            return
+        try {
+            if (mExpectedSelStart != mExpectedSelEnd) {
+                mIC?.setSelection(mExpectedSelEnd, mExpectedSelEnd)
+                return
+            }
+
+            val range = getWordRangeAtCursor(spacingAndPunctuations, script) ?: return
+
+            mIC?.setSelection(
+                mExpectedSelStart - range.getNumberOfCharsInWordBeforeCursor(),
+                mExpectedSelStart + range.getNumberOfCharsInWordAfterCursor()
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "selectWord threw in host app", e)
         }
-
-        val range = getWordRangeAtCursor(spacingAndPunctuations, script) ?: return
-
-        mIC?.setSelection(
-            mExpectedSelStart - range.getNumberOfCharsInWordBeforeCursor(),
-            mExpectedSelStart + range.getNumberOfCharsInWordAfterCursor()
-        )
     }
 
     fun copyText(getSelection: Boolean) {
@@ -1063,7 +1257,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             etr.flags = InputConnection.GET_TEXT_WITH_STYLES
             etr.hintMaxChars = Int.MAX_VALUE
 
-            val et = mIC?.getExtractedText(etr, 0) ?: return
+            val et = try {
+                mIC?.getExtractedText(etr, 0)
+            } catch (e: Exception) {
+                Log.w(TAG, "getExtractedText threw in host app", e)
+                null
+            } ?: return
             text = et.text
         }
 
@@ -1083,7 +1282,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
 
         if (isConnected()) {
-            mIC?.commitCorrection(correctionInfo)
+            try {
+                mIC?.commitCorrection(correctionInfo)
+            } catch (e: Exception) {
+                Log.w(TAG, "commitCorrection threw in host app", e)
+            }
         }
 
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
@@ -1111,7 +1314,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         mComposingText.setLength(0)
 
         if (isConnected()) {
-            mIC?.commitCompletion(completionInfo)
+            try {
+                mIC?.commitCompletion(completionInfo)
+            } catch (e: Exception) {
+                Log.w(TAG, "commitCompletion threw in host app", e)
+            }
         }
 
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug()
@@ -1121,7 +1328,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         spacingAndPunctuations: SpacingAndPunctuations,
         n: Int
     ): NgramContext {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return NgramContext.EMPTY_PREV_WORDS_INFO
@@ -1159,7 +1366,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         spacingAndPunctuations: SpacingAndPunctuations,
         script: String
     ): TextRange? {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return null
@@ -1182,9 +1389,11 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         return getTouchedWordRange(before, after, script, spacingAndPunctuations)
     }
 
+    /** @param readWebEditor ask a web editor for the text, as the cache is emptied there after each commit */
     fun isCursorTouchingWord(
         spacingAndPunctuations: SpacingAndPunctuations,
-        checkTextAfter: Boolean
+        checkTextAfter: Boolean,
+        readWebEditor: Boolean = false
     ): Boolean {
         if (checkTextAfter && isCursorFollowedByWordCharacter(spacingAndPunctuations)) {
             return true
@@ -1194,10 +1403,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             return true
         }
 
-        return endsWithWordCodepoint(
-            mCommittedTextBeforeComposingText.toString(),
-            spacingAndPunctuations
-        )
+        val textBeforeCursor = if (readWebEditor && InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
+            getTextBeforeCursor(NUM_CHARS_TO_GET_BEFORE_CURSOR, 0) ?: ""
+        } else {
+            mCommittedTextBeforeComposingText
+        }
+        return endsWithWordCodepoint(textBeforeCursor.toString(), spacingAndPunctuations)
     }
 
     fun isCursorFollowedByWordCharacter(spacingAndPunctuations: SpacingAndPunctuations): Boolean {
@@ -1270,6 +1481,9 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         return true
     }
 
+    /** Where the selection of the running delete swipe ends, -1 if there is none */
+    var swipeSelectionEnd = -1
+
     fun isBelatedExpectedUpdate(
         oldSelStart: Int,
         newSelStart: Int,
@@ -1284,7 +1498,18 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
                 if (composingSpanEnd - composingSpanStart < mComposingText.length) {
                     return false
                 }
+            } else if (mComposingText.isNotEmpty() &&
+                ((oldSelStart == newSelStart && oldSelEnd == newSelEnd) || !InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo))
+            ) {
+                // the app dropped our composing span, e.g. a form that rewrites its text: the next letter would
+                // insert the whole word again. Some web editors never report the span while the cursor moves.
+                return false
             }
+            return true
+        }
+
+        // a slow editor reports an earlier step of the running delete swipe, which only moves the selection start
+        if (newSelEnd == swipeSelectionEnd && mExpectedSelEnd == swipeSelectionEnd && newSelStart != newSelEnd) {
             return true
         }
 
@@ -1339,6 +1564,23 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         get() {
             val lastCodePoint = codePointBeforeCursor
 
+            if (lastCodePoint in 0x0300..0x036F || lastCodePoint in 0x1AB0..0x1DFF || lastCodePoint in 0x20D0..0x20FF) {
+                val text = (getTextBeforeCursor(16, 0) ?: "").toString()
+                if (text.isNotEmpty()) {
+                    var count = 0
+                    var i = text.length
+                    while (i > 0) {
+                        val cp = text.codePointBefore(i)
+                        val charCount = Character.charCount(cp)
+                        count += charCount
+                        i -= charCount
+                        val isCombining = cp in 0x0300..0x036F || cp in 0x1AB0..0x1DFF || cp in 0x20D0..0x20FF
+                        if (!isCombining) break
+                    }
+                    if (count > 0) return count
+                }
+            }
+
             if (StringUtils.mightBeEmoji(lastCodePoint)) {
                 val text = if (InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
                     (getTextBeforeCursor(32, 0) ?: "").toString()
@@ -1360,8 +1602,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun wordBeforeCursorMayBeEmail(): Boolean {
-        return mCommittedTextBeforeComposingText.lastIndexOf(" ") <
-                mCommittedTextBeforeComposingText.lastIndexOf("@")
+        val text = if (InputTypeUtils.isWebEditor(mParent.currentInputEditorInfo)) {
+            getTextBeforeCursor(64, 0) ?: ""
+        } else {
+            mCommittedTextBeforeComposingText
+        }
+        return text.lastIndexOf(" ") < text.lastIndexOf("@")
     }
 
     fun textBeforeCursorUntilLastWhitespaceOrDoubleSlash(): CharSequence {
@@ -1403,10 +1649,17 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun tryFixIncorrectCursorPosition() {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         val textBeforeCursor = getTextBeforeCursor(Constants.EDITOR_CONTENTS_CACHE_SIZE, 0)
-        val selectedText = if (isConnected()) mIC?.getSelectedText(0) else null
+        val selectedText = if (isConnected()) {
+            try {
+                mIC?.getSelectedText(0)
+            } catch (e: Exception) {
+                Log.w(TAG, "getSelectedText threw in host app", e)
+                null
+            }
+        } else null
 
         if (textBeforeCursor == null ||
             (!TextUtils.isEmpty(selectedText) && mExpectedSelEnd == mExpectedSelStart)
@@ -1433,13 +1686,18 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     override fun performPrivateCommand(action: String?, data: Bundle?): Boolean {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return false
         }
 
-        return mIC?.performPrivateCommand(action, data) ?: false
+        return try {
+            mIC?.performPrivateCommand(action, data) ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "performPrivateCommand threw in host app", e)
+            false
+        }
     }
 
     val expectedSelectionStart: Int
@@ -1479,7 +1737,7 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
     }
 
     fun requestCursorUpdates(enableMonitor: Boolean, requestImmediateCallback: Boolean): Boolean {
-        mIC = mParent.currentInputConnection
+        mIC = refreshInputConnection()
 
         if (!isConnected()) {
             return false
@@ -1489,7 +1747,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
             (if (enableMonitor) InputConnection.CURSOR_UPDATE_MONITOR else 0) or
                     (if (requestImmediateCallback) InputConnection.CURSOR_UPDATE_IMMEDIATE else 0)
 
-        return mIC?.requestCursorUpdates(cursorUpdateMode) ?: false
+        return try {
+            mIC?.requestCursorUpdates(cursorUpdateMode) ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "requestCursorUpdates threw in host app", e)
+            false
+        }
     }
 
     companion object {

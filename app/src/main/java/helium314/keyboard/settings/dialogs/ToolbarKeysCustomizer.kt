@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import helium314.keyboard.settings.keyCornerShape
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,6 @@ import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKeyLongClick
 import helium314.keyboard.latin.utils.getStringResourceOrName
-import helium314.keyboard.latin.utils.isCustomAiKeyConfigured
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.readCustomKeyCodes
 import helium314.keyboard.latin.utils.writeCustomKeyCodes
@@ -59,13 +59,10 @@ fun ToolbarKeysCustomizer(
         onNeutral = { showDeletePrefConfirmDialog = true },
         title = { Text(stringResource(R.string.customize_toolbar_key_codes)) },
         content = {
-            val configuredKeys = remember(prefs) {
-                ToolbarKey.entries.filter { isCustomAiKeyConfigured(prefs, it) }
-            }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(items = configuredKeys, key = { it.name }) { keyItem ->
+                items(ToolbarKey.entries, key = { it.name }) { keyItem ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.clickable { showKeyCustomizer = keyItem }.fillParentMaxWidth()
@@ -93,6 +90,7 @@ fun ToolbarKeysCustomizer(
     }
     if (showDeletePrefConfirmDialog)
         ConfirmationDialog(
+            title = { Text(stringResource(R.string.app_quirks_reset_default)) },
             onDismissRequest = { showDeletePrefConfirmDialog = false },
             onConfirmed = {
                 showDeletePrefConfirmDialog = false
@@ -145,7 +143,8 @@ private fun ToolbarKeyCustomizer(
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.key_code), Modifier.weight(0.5f))
-                    TextField(
+                    OutlinedTextField(
+                        shape = keyCornerShape(),
                         value = code,
                         onValueChange = { code = it },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -154,7 +153,8 @@ private fun ToolbarKeyCustomizer(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.long_press_code), Modifier.weight(0.5f))
-                    TextField(
+                    OutlinedTextField(
+                        shape = keyCornerShape(),
                         value = longPressCode,
                         onValueChange = { longPressCode = it },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

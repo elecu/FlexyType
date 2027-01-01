@@ -29,6 +29,8 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
         private set
     var labelPeriod = "."
         private set
+    var labelPeriodHint: String? = null
+        private set
     private var labelQuestion = "?"
     val currencyKey = getCurrencyKey(locale)
     var localizedNumberKeys: List<String>? = null
@@ -154,6 +156,7 @@ class LocaleKeyboardInfos(dataStream: InputStream?, locale: Locale) {
             "shift_symbol_tablet" -> labelShiftSymbolTablet = split.last() // never used, but could be...
             "comma" -> labelComma = split.last()
             "period" -> labelPeriod = split.last()
+            "period_hint" -> labelPeriodHint = split.last()
             "question" -> labelQuestion = split.last()
         }
     }
@@ -283,6 +286,10 @@ private val genericCurrencyPopupKeys = listOf("£", "€", "$", "¢", "¥", "₱
 private fun getCurrency(locale: Locale): String {
     if (locale.country == "BD") return "৳"
     if (locale.country == "LK") return "රු"
+    if (locale.language == "zh") {
+        return if (locale.country == "TW") "$" else "¥"
+    }
+    if (locale.language == "ja") return "¥"
     return when (locale.language) {
         "ak" -> "¢"
         "dag" -> "¢"
@@ -326,7 +333,7 @@ private val euroLocales = "bg|ca|cs|da|de|el|en|es|et|eu|fi|fr|ga|gl|hr|hu|it|lb
 
 private val colonSpaceRegex = ":\\s+".toRegex()
 private val euroLanguagesRegex = "ca|eu|lb|mt|pms".toRegex()
-private val otherLanguagesRegex = "ak|dag|ee|fa|gaa|ha|he|ig|iw|lo|ko|km|mn|ne|si|th|uk|vi|yo".toRegex()
+private val otherLanguagesRegex = "ak|dag|ee|fa|gaa|ha|he|ig|iw|ja|lo|ko|km|mn|ne|si|th|uk|vi|yo|zh".toRegex()
 private val inLanguagesRegex = "hi|kn|ml|mr|ta|te|gu".toRegex()
 
 const val POPUP_KEYS_ALL = "all"

@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +89,22 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private val cachedDictionaryFile by lazy { File(this.cacheDir.path + File.separator + "temp_dict") }
     private val crashReportFiles = MutableStateFlow<List<File>>(emptyList())
     private var paused = true
+    private var onReopenWelcomeWizard: (() -> Unit)? = null
+    /** popups of the settings screen below wait while the wizard covers it */
+    var welcomeWizardShowing by mutableStateOf(false)
+        private set
+
+    fun reopenWelcomeWizard() {
+        onReopenWelcomeWizard?.invoke()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_setup_wizard", false)) {
+            reopenWelcomeWizard()
+        }
+    }
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,12 +133,18 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }
                     val launchedFromIme = intent?.getBooleanExtra("from_ime", false) ?: false
+                    val openSetupWizard = intent?.getBooleanExtra("open_setup_wizard", false) ?: false
+                    val setupDismissed = prefs.getBoolean(Settings.PREF_SETUP_WIZARD_DISMISSED, false)
                     var showWelcomeWizard by rememberSaveable { mutableStateOf(
-                        !launchedFromIme && (
+                        openSetupWizard || (!launchedFromIme && !setupDismissed && (
                             !UncachedInputMethodManagerUtils.isThisImeCurrent(this, imm)
                                     || !UncachedInputMethodManagerUtils.isThisImeEnabled(this, imm)
-                        )
+                        ))
                     ) }
+                    onReopenWelcomeWizard = {
+                        showWelcomeWizard = true
+                    }
+                    welcomeWizardShowing = showWelcomeWizard
                     val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         FeedbackManager.messages.collect { message ->
@@ -148,30 +171,29 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                         }
                     else {
                         val startScreen = intent?.getStringExtra("screen")
-                        // Pass snackbarHostState to NavHost if needed, or just overlay it?
-                        // Actually SettingsNavHost doesn't have a Scaffold, screens do?
-                        // Wait, SearchScreen has a Scaffold. MainSettingsScreen has a Scaffold.
-                        // If we put the SnackbarHost here in the root Surface/Scaffold, it should display over everything.
-                        // But we need a Scaffold to hold the SnackbarHost slot properly.
-                        // Currently: Surface -> (conditional) -> Scaffold (spellchecker) OR (SettingsNavHost -> Screens -> Scaffold)
-                        // This structure means each screen has its own Scaffold.
-                        // We should wrap the SettingsNavHost in a Scaffold to hold the global Snackbar.
-                        
                         Scaffold(
                             contentWindowInsets = WindowInsets.safeDrawing,
                             snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) }
                         ) { scaffoldPadding ->
-                            // We need to pass padding if we want to respect it, but SettingsNavHost handles its own screens.
-                            // However, we want the Snackbar to be visible.
-                            // If we wrap SettingsNavHost, the internal Scaffolds might conflict or stack.
-                            // Let's see. SettingsNavHost just switches Composables.
-                            // Most screens (SearchScreen) use Scaffold.
-                            // Android allows nested Scaffolds. The outer one can show the Snackbar.
-                            
-                            androidx.compose.foundation.layout.Box(Modifier.padding(scaffoldPadding).consumeWindowInsets(scaffoldPadding)) {
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(scaffoldPadding)
+                                    .consumeWindowInsets(scaffoldPadding)
+                            ) {
                                 SettingsNavHost(onClickBack = { this@SettingsActivity.finish() }, startDestination = startScreen)
                                 if (showWelcomeWizard) {
-                                    WelcomeWizard(close = { showWelcomeWizard = false }, finish = this@SettingsActivity::finish)
+                                    WelcomeWizard(
+                                        close = {
+                                            prefs.edit().putBoolean(Settings.PREF_SETUP_WIZARD_DISMISSED, true).apply()
+                                            showWelcomeWizard = false
+                                        },
+                                        finish = {
+                                            // commit, because the wizard may exit the process right after
+                                            prefs.edit().putBoolean(Settings.PREF_SETUP_WIZARD_DISMISSED, true).commit()
+                                            this@SettingsActivity.finish()
+                                        }
+                                    )
                                 } else if (crashReports.isNotEmpty()) {
                                     PreferenceDialog(
                                         onDismissRequest = { crashReportFiles.value = emptyList() },
@@ -223,7 +245,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                                                         ),
                                                         modifier = Modifier.weight(1f)
                                                     ) {
-                                                        Text(stringResource(R.string.button_delete))
+                                                        Text(stringResource(R.string.delete))
                                                     }
                                                     OutlinedButton(
                                                         onClick = { crashReportFiles.value = emptyList() },

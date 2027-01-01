@@ -6,17 +6,19 @@ import sys
 def extract_flavor(text):
     """Extracts the specific flavor name from an APK filename or markdown row."""
     lower = text.lower()
-    if 'offlinelite' in lower:
-        return 'offlinelite'
+    # English-only lite builds (*-lite-release.apk, rows mentioning "lite") get their own sizes
+    lite = 'lite' if 'lite' in lower else ''
     if 'standard' in lower:
-        return 'standard'
+        return 'standard' + lite
     if 'offline' in lower:
-        return 'offline'
+        return 'offline' + lite
     return None
 
 def get_apk_sizes(project_root):
-    """Scans app/build/outputs/apk for built APK files and returns a map of filename -> formatted size."""
-    apk_dir = os.path.join(project_root, 'app', 'build', 'outputs', 'apk')
+    """Scans dist (release workflow) or app/build/outputs/apk for APK files and returns a map of filename -> formatted size."""
+    apk_dir = os.path.join(project_root, 'dist')
+    if not os.path.isdir(apk_dir):
+        apk_dir = os.path.join(project_root, 'app', 'build', 'outputs', 'apk')
     apk_sizes = {}
     if not os.path.exists(apk_dir):
         return apk_sizes
@@ -116,7 +118,7 @@ def inject_apk_sizes(content, apk_sizes):
     
     # Fallback: If no table was present, append an artifact summary section
     if not table_modified and apk_sizes:
-        artifacts_section = "\n\n### 📦 Build Artifact Sizes\n\n| File | Size |\n|:---|:---:|\n"
+        artifacts_section = "\n\n### Build Artifact Sizes\n\n| File | Size |\n|:---|:---:|\n"
         for name in sorted(apk_sizes.keys()):
             artifacts_section += f"| `{name}` | {apk_sizes[name]} |\n"
         result += artifacts_section
@@ -201,14 +203,10 @@ def main():
     with open(source_path, 'r', encoding='utf-8') as sf:
         content = sf.read()
 
-    # Dynamically inject build number into beta header if applicable
+    # Betas share the notes of their stable version: name the beta in the heading and APK names
     if is_beta:
-        header_build = build_num if 'build_num' in locals() and build_num else "2"
-        content = re.sub(
-            r'## 🧪 LeanType [^\n]+ Beta.*',
-            f'## 🧪 LeanType {clean_version} Beta (Build {header_build})',
-            content
-        )
+        content = content.replace(f'## LeanType {clean_version}\n', f'## LeanType {clean_version}-{build_suffix}\n')
+        content = content.replace(f'LeanType_{clean_version}-', f'LeanType_{clean_version}-{build_suffix}-')
 
     # 5. Scan built APK sizes and dynamically inject into release notes
     apk_sizes = get_apk_sizes(project_root)

@@ -22,15 +22,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.edit
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
@@ -41,13 +37,14 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.CategorizedSettingsScreen
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.Theme
-import helium314.keyboard.settings.dialogs.ConfirmationDialog
+import helium314.keyboard.settings.NextScreenIcon
+import helium314.keyboard.settings.SettingsDestination
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.preferences.ExpandablePreference
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SliderPreference
@@ -68,9 +65,8 @@ fun SuggestionsScreen(
     val suggestionsVisible = Settings.readToolbarMode(prefs) in setOf(ToolbarMode.SUGGESTION_STRIP, ToolbarMode.EXPANDABLE)
     val suggestionsEnabled = suggestionsVisible && prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
     val bigramPredictionsEnabled = prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS)
-    val fineTunePredictionExpanded = prefs.getBoolean(Settings.PREF_EXPAND_FINE_TUNE_PREDICTION, Defaults.PREF_EXPAND_FINE_TUNE_PREDICTION)
 
-    val items = remember(suggestionsVisible, suggestionsEnabled, bigramPredictionsEnabled, fineTunePredictionExpanded, prefChanged.value) {
+    val items = remember(suggestionsVisible, suggestionsEnabled, bigramPredictionsEnabled, prefChanged.value) {
         listOf(
             // Suggestions strip
             R.string.settings_category_suggestions,
@@ -88,10 +84,10 @@ fun SuggestionsScreen(
             Settings.PREF_BIGRAM_PREDICTIONS,
             if (bigramPredictionsEnabled) Settings.PREF_SUGGESTION_BALANCE else null,
             Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
-            if (bigramPredictionsEnabled) Settings.PREF_EXPAND_FINE_TUNE_PREDICTION else null,
-            if (bigramPredictionsEnabled && fineTunePredictionExpanded) Settings.PREF_PRIORITIZE_PERSONAL_SUGGESTIONS else null,
-            if (bigramPredictionsEnabled && fineTunePredictionExpanded) Settings.PREF_NEXT_WORD_STRICT_NGRAM else null,
-            if (suggestionsEnabled && bigramPredictionsEnabled && fineTunePredictionExpanded) Settings.PREF_DISABLE_MULTI_WORD_SUGGESTIONS else null,
+            Settings.PREF_LEARNED_WORDS,
+            if (bigramPredictionsEnabled) Settings.PREF_PRIORITIZE_PERSONAL_SUGGESTIONS else null,
+            if (bigramPredictionsEnabled) Settings.PREF_NEXT_WORD_STRICT_NGRAM else null,
+            if (suggestionsEnabled && bigramPredictionsEnabled) Settings.PREF_DISABLE_MULTI_WORD_SUGGESTIONS else null,
 
             // Smart suggestions & tools
             R.string.settings_category_smart_suggestions,
@@ -101,13 +97,12 @@ fun SuggestionsScreen(
             Settings.PREF_SUGGEST_SCREENSHOTS,
             if (prefs.getBoolean(Settings.PREF_SUGGEST_SCREENSHOTS, Defaults.PREF_SUGGEST_SCREENSHOTS))
                 Settings.PREF_COMPRESS_SCREENSHOTS else null,
-            // Settings.PREF_AUTO_READ_OTP,
             Settings.PREF_INLINE_MATH_CALCULATION,
             Settings.PREF_USE_APPS,
         )
     }
 
-    SearchSettingsScreen(
+    CategorizedSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_suggestions),
         settings = items
@@ -137,17 +132,15 @@ fun createSuggestionsSettings(context: Context) = listOf(
             name = setting.title,
             key = setting.key,
             default = Defaults.PREF_SUGGESTIONS_COUNT_IN_STRIP,
-            range = 2f..6f,
+            range = Defaults.SUGGESTIONS_COUNT_AUTO.toFloat()..6f,
             stepSize = 1,
             onConfirmed = {
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
             },
             description = { value ->
-                if (value.toInt() == Defaults.PREF_SUGGESTIONS_COUNT_IN_STRIP) {
-                    "${value.toInt()} (${stringResource(R.string.button_default)})"
-                } else {
-                    "${value.toInt()}"
-                }
+                val count = if (value.toInt() == Defaults.SUGGESTIONS_COUNT_AUTO) stringResource(R.string.auto) else "${value.toInt()}"
+                if (value.toInt() == Defaults.PREF_SUGGESTIONS_COUNT_IN_STRIP) "$count (${stringResource(R.string.button_default)})"
+                else count
             }
         )
     },
@@ -162,15 +155,27 @@ fun createSuggestionsSettings(context: Context) = listOf(
             }
         )
         if (showConfirmDialog) {
-            val prefs = LocalContext.current.prefs()
-            ConfirmationDialog(
+            val ctx = LocalContext.current
+            // the learned words are kept, so show where they can be deleted
+            ThreeButtonAlertDialog(
+                title = { Text(stringResource(R.string.learned_words)) },
+                content = { Text(stringResource(R.string.learned_words_summary)) },
                 onDismissRequest = { showConfirmDialog = false },
                 onConfirmed = {
-                    prefs.edit { putBoolean(setting.key, false) }
+                    ctx.prefs().edit { putBoolean(setting.key, false) }
+                    SettingsDestination.navigateTo(SettingsDestination.LearnedWords)
                 },
-                content = { Text(stringResource(R.string.disable_personalized_dicts_message)) }
+                cancelButtonText = stringResource(android.R.string.cancel)
             )
         }
+    },
+    Setting(context, Settings.PREF_LEARNED_WORDS, R.string.learned_words, R.string.learned_words_summary) { setting ->
+        Preference(
+            name = setting.title,
+            description = setting.description,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.LearnedWords) },
+            value = { NextScreenIcon() }
+        )
     },
     Setting(context, Settings.PREF_BIGRAM_PREDICTIONS,
         R.string.bigram_prediction, R.string.bigram_prediction_summary
@@ -205,11 +210,6 @@ fun createSuggestionsSettings(context: Context) = listOf(
                 }
             }
         )
-    },
-    Setting(context, Settings.PREF_EXPAND_FINE_TUNE_PREDICTION,
-        R.string.fine_tune_prediction_title, R.string.fine_tune_prediction_summary
-    ) {
-        ExpandablePreference(it, Defaults.PREF_EXPAND_FINE_TUNE_PREDICTION)
     },
     Setting(context, Settings.PREF_NEXT_WORD_STRICT_NGRAM,
         R.string.next_word_strict_ngram, R.string.next_word_strict_ngram_summary
@@ -264,68 +264,6 @@ fun createSuggestionsSettings(context: Context) = listOf(
     ) {
         SwitchPreference(it, Defaults.PREF_COMPRESS_SCREENSHOTS)
     },
-    /*
-    Setting(context, Settings.PREF_AUTO_READ_OTP,
-        R.string.auto_read_otp, R.string.auto_read_otp_summary
-    ) { setting ->
-        val activity = LocalContext.current.getActivity() as? SettingsActivity ?: return@Setting
-        var granted by remember { mutableStateOf(PermissionsUtil.isNotificationListenerEnabled(activity)) }
-        var pendingOtpEnable by rememberSaveable { mutableStateOf(false) }
-
-        val lifecycleOwner = LocalLifecycleOwner.current
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    val currentGranted = PermissionsUtil.isNotificationListenerEnabled(activity)
-                    granted = currentGranted
-                    if (pendingOtpEnable && currentGranted) {
-                        activity.prefs().edit { putBoolean(Settings.PREF_AUTO_READ_OTP, true) }
-                        PermissionsUtil.updateNotificationListenerComponent(activity, true)
-                        pendingOtpEnable = false
-                    } else if (!currentGranted && activity.prefs().getBoolean(Settings.PREF_AUTO_READ_OTP, false)) {
-                        activity.prefs().edit { putBoolean(Settings.PREF_AUTO_READ_OTP, false) }
-                        PermissionsUtil.updateNotificationListenerComponent(activity, false)
-                    }
-                    activity.prefChanged()
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-            }
-        }
-
-        val description = if (!granted && activity.prefs().getBoolean(Settings.PREF_AUTO_READ_OTP, false)) {
-            "${setting.description}\n\n⚠ Notification access required. Tap to grant permission."
-        } else {
-            setting.description
-        }
-
-        SwitchPreference(
-            name = setting.title,
-            key = setting.key,
-            default = Defaults.PREF_AUTO_READ_OTP,
-            description = description,
-            allowCheckedChange = { enable ->
-                if (enable) {
-                    PermissionsUtil.updateNotificationListenerComponent(activity, true)
-                    if (!PermissionsUtil.isNotificationListenerEnabled(activity)) {
-                        pendingOtpEnable = true
-                        PermissionsUtil.openNotificationListenerSettings(activity)
-                        false
-                    } else true
-                } else {
-                    PermissionsUtil.updateNotificationListenerComponent(activity, false)
-                    true
-                }
-            },
-            onCheckedChange = {
-                PermissionsUtil.updateNotificationListenerComponent(activity, it)
-                activity.prefChanged()
-            }
-        )
-    },
-    */
     Setting(context, Settings.PREF_INLINE_MATH_CALCULATION,
         R.string.pref_inline_calculator_suggestions, R.string.pref_inline_calculator_suggestions_summary
     ) {

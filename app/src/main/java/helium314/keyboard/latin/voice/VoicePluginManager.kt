@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.voice
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import com.leanbitlab.leantype.gif.SigningCerts
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -16,30 +20,47 @@ import com.leanbitlab.leantype.voice.VoiceConstants
 import com.leanbitlab.leantype.voice.VoiceEngineInfo
 import com.leanbitlab.leantype.voice.VoiceSessionConfig
 import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient {
+class VoicePluginManager(
+    private val context: Context,
+    // the plugin hears what is dictated: release builds only use the official one. A parameter for tests
+    private val checkSignature: Boolean = !BuildConfig.DEBUG,
+) : IBinder.DeathRecipient {
 
     interface PluginConnectionListener {
         fun onPluginConnected(info: VoiceEngineInfo?)
         fun onPluginDisconnected()
     }
 
+    @Volatile
     private var engine: IVoiceEngine? = null
+    @Volatile
     private var isBound = false
+    @Volatile
     private var isConnecting = false
     private var deathRecipientRegistered = false
     private var connectionListener: PluginConnectionListener? = null
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingUnbindRunnable: Runnable? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             Log.i(TAG, "VoiceEngineService connected: $name")
+            engine = IVoiceEngine.Stub.asInterface(service)
             isConnecting = false
             isBound = true
-            engine = IVoiceEngine.Stub.asInterface(service)
             try {
                 service?.linkToDeath(this@VoicePluginManager, 0)
                 deathRecipientRegistered = true
@@ -64,37 +85,188 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
         this.connectionListener = listener
     }
 
-    fun isPluginInstalled(): Boolean {
-        val intent = Intent().apply { component = resolveServiceComponent() }
-        val list = context.packageManager.queryIntentServices(intent, 0)
-        return list.isNotEmpty()
+    /** Also true while the phone hides the plugin's service, see [serviceIntents]: then [bindIfNeeded] fails */
+    fun isPluginInstalled(): Boolean = try {
+        context.packageManager.getPackageInfo(getPluginPackageName(), 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
     }
+
+    private fun isServiceFound(intent: Intent) = context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
+
+    /**
+     * The ways to reach the plugin service, preferred one first. Some phones report that the service does not exist
+     * when asked for its name, although it is installed (voice plugin issue 12), so also ask by action.
+     */
+    private fun serviceIntents(): List<Intent> {
+        val component = resolveServiceComponent()
+        return listOf(Intent().setComponent(component), Intent(SERVICE_ACTION).setPackage(component.packageName))
+    }
+
+    private fun serviceIntent(): Intent = serviceIntents().let { all -> all.firstOrNull(::isServiceFound) ?: all.first() }
 
     fun isPluginConnected(): Boolean = engine != null && isBound
 
+    fun hasScheduledUnbind(): Boolean = pendingUnbindRunnable != null
+
+    /** Cancels any pending deferred unbind of the voice plugin service. */
+    fun cancelScheduledUnbind() {
+        pendingUnbindRunnable?.let {
+            mainHandler.removeCallbacks(it)
+            pendingUnbindRunnable = null
+        }
+    }
+
+    /**
+     * Unbinds immediately when [delayMs] == 0, schedules an idle unbind when [delayMs] > 0,
+     * or keeps the service bound when [delayMs] < 0 ("Always keep in memory").
+     */
+    fun unbindAfterDelay(delayMs: Long, preserveExistingSchedule: Boolean = false, canUnbind: () -> Boolean = { true }) {
+        if (!isBound && !isConnecting) {
+            cancelScheduledUnbind()
+            return
+        }
+        if (delayMs < 0L) {
+            cancelScheduledUnbind()
+            return
+        }
+        if (delayMs == 0L) {
+            cancelScheduledUnbind()
+            if (canUnbind()) {
+                unbind()
+            }
+            return
+        }
+        if (preserveExistingSchedule && pendingUnbindRunnable != null) {
+            return
+        }
+        cancelScheduledUnbind()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (canUnbind()) {
+                    pendingUnbindRunnable = null
+                    unbind()
+                } else {
+                    // busy (e.g. dictating): look again soon, giving up here would leave the plugin bound
+                    // until the next hide or screen off
+                    mainHandler.postDelayed(this, UNBIND_RETRY_DELAY_MS)
+                }
+            }
+        }
+        pendingUnbindRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    /** Why the last [bindIfNeeded] or [bindAndImport] failed, shown to the user */
+    var bindError = ""
+        private set
+
     fun bindIfNeeded(): Boolean {
+        cancelScheduledUnbind()
         if (isPluginConnected()) return true
-        if (isConnecting) return false
+        // the connection listener is told when the pending bind finishes
+        if (isConnecting) return true
 
         val component = resolveServiceComponent()
-        val intent = Intent().apply { this.component = component }
-
-        Log.i(TAG, "Binding to voice plugin service: $component")
+        if (checkSignature) {
+            // empty if the plugin is not installed
+            val certificates = SigningCerts.sha256Digests(context.packageManager, component.packageName)
+            if (VOICE_PLUGIN_CERTIFICATE !in certificates) {
+                bindError = if (certificates.isEmpty()) context.getString(R.string.voice_plugin_not_installed)
+                    else "Voice plugin rejected: not signed by LeanBitLab"
+                Log.w(TAG, "$bindError (${pluginState(component.packageName)})")
+                return false
+            }
+        }
         isConnecting = true
-        val success = try {
-            context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to bind to voice plugin service", e)
-            false
+        bindError = ""
+        val flags = Context.BIND_AUTO_CREATE or Context.BIND_NOT_FOREGROUND
+        val success = serviceIntents().any { intent ->
+            Log.i(TAG, "Binding to voice plugin service: ${intent.component ?: intent.action}")
+            val bound = try {
+                context.bindService(intent, connection, flags)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to bind to voice plugin service", e)
+                false
+            }
+            // a refused bind still has to be released
+            if (!bound) try { context.unbindService(connection) } catch (e: Exception) { }
+            bound
         }
 
         if (!success) {
             isConnecting = false
+            bindError = when {
+                !isPluginInstalled() -> context.getString(R.string.voice_plugin_not_installed)
+                // voice plugin issue 12: Motorola's battery manager hides the service until it is turned off
+                serviceIntents().none(::isServiceFound) && Build.MANUFACTURER.equals("motorola", ignoreCase = true) ->
+                    "Your phone hides the voice plugin from LeanType. Turn off \"Manage background apps\" in Settings > Battery."
+                else -> "Android refused to start the voice plugin. Restart the phone or reinstall the plugin."
+            }
+            Log.e(TAG, "bindService failed: $bindError (${pluginState(component.packageName)})")
         }
         return success
     }
 
+    /** For the log of a failed connection: what Android says about the plugin */
+    private fun pluginState(packageName: String): String {
+        val app = try {
+            context.packageManager.getApplicationInfo(packageName, 0)
+        } catch (e: Exception) {
+            return "package not found"
+        }
+        val pm = context.packageManager
+        val (byName, byAction) = serviceIntents()
+        val anyState = PackageManager.MATCH_DISABLED_COMPONENTS or
+            PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE
+        val services = try {
+            pm.getPackageInfo(packageName, PackageManager.GET_SERVICES or anyState).services?.map { "${it.name} enabled=${it.enabled}" }
+        } catch (e: Exception) {
+            e.toString()
+        }
+        val state = try {
+            pm.getComponentEnabledSetting(byName.component!!).toString()
+        } catch (e: Exception) {
+            e.toString()
+        }
+        return "service found by name=${isServiceFound(byName)}, by action=${isServiceFound(byAction)}, " +
+            "in any state=${pm.queryIntentServices(byName, anyState).isNotEmpty()}, component state=$state, services=$services, " +
+            "enabled=${app.enabled}, stopped=${app.flags and ApplicationInfo.FLAG_STOPPED != 0}"
+    }
+
+    // The plugin is bound without foreground priority, which saves battery while it waits, but then Android
+    // gives it less CPU and recognition takes about twice as long. While dictating, a second binding with
+    // normal priority raises it (Android uses the higher one); it is removed when the dictation ends.
+    private var isBoosted = false
+    private val boostConnection = HoldConnection()
+
+    /** Only keeps the plugin running, calls go through [connection] */
+    private class HoldConnection : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {}
+        override fun onServiceDisconnected(name: ComponentName?) {}
+    }
+
+    /** Normal priority for the plugin while [active] (recording and recognizing), see [boostConnection] */
+    fun setDictationPriority(active: Boolean) {
+        if (active == isBoosted) return
+        if (active) {
+            if (!isBound) return
+            isBoosted = try {
+                context.bindService(serviceIntent(), boostConnection, Context.BIND_AUTO_CREATE)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not raise the priority of the voice plugin", e)
+                false
+            }
+        } else {
+            isBoosted = false
+            try { context.unbindService(boostConnection) } catch (e: Exception) { }
+        }
+    }
+
     fun unbind() {
+        cancelScheduledUnbind()
+        setDictationPriority(false)
         if (isBound || isConnecting) {
             try {
                 if (deathRecipientRegistered) {
@@ -105,7 +277,7 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
             } catch (e: Exception) {
                 Log.e(TAG, "Error unbinding voice plugin service", e)
             } finally {
-                handleDisconnection()
+                handleDisconnection(releaseBinding = false) // just released above
             }
         }
     }
@@ -115,32 +287,64 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
         handleDisconnection()
     }
 
-    private var lastLoggedModelState: Pair<String, Int?>? = null
+    private val loggedModelStates = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-    private fun handleDisconnection() {
+    private fun handleDisconnection(releaseBinding: Boolean = true) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            val staleBinder = engine?.asBinder() ?: return
+            mainHandler.post {
+                if (engine?.asBinder() === staleBinder) {
+                    handleDisconnection(releaseBinding)
+                }
+            }
+            return
+        }
+        cancelScheduledUnbind()
+        // A dead or failing plugin keeps its bindings, and BIND_AUTO_CREATE lets Android restart it in the
+        // background with nothing to unbind it later. Release them; the next voice input binds again.
+        if (releaseBinding && (isBound || isConnecting)) {
+            try { context.unbindService(connection) } catch (e: Exception) { Log.w(TAG, "Voice plugin was not bound", e) }
+        }
+        if (isBoosted) {
+            isBoosted = false
+            try { context.unbindService(boostConnection) } catch (e: Exception) { }
+        }
         engine = null
         isBound = false
         isConnecting = false
         deathRecipientRegistered = false
-        lastLoggedModelState = null
+        loggedModelStates.clear()
         connectionListener?.onPluginDisconnected()
     }
+
+    fun getPluginPackageName(): String = resolveServiceComponent().packageName
 
     private fun resolveServiceComponent(): ComponentName {
         val useDebugStub = BuildConfig.DEBUG &&
                 context.prefs().getBoolean(VoiceConstants.PREF_USE_DEBUG_VOICE_STUB, false)
 
-        return if (useDebugStub) {
-            ComponentName(
+        if (useDebugStub) {
+            return ComponentName(
                 context.packageName,
                 "helium314.keyboard.latin.voice.DebugVoiceEngineService"
             )
-        } else {
-            ComponentName(
-                "com.leanbitlab.leantype.voice.offline",
+        }
+
+        if (BuildConfig.DEBUG) {
+            val debugComponent = ComponentName(
+                "com.leanbitlab.leantype.voice.offline.debug",
                 "com.leanbitlab.leantype.voice.offline.VoiceEngineService"
             )
+            val debugIntent = Intent().apply { component = debugComponent }
+            if (context.packageManager.queryIntentServices(debugIntent, 0).isNotEmpty()) {
+                return debugComponent
+            }
         }
+
+        return ComponentName(
+            "com.leanbitlab.leantype.voice.offline",
+            "com.leanbitlab.leantype.voice.offline.VoiceEngineService"
+        )
     }
 
     fun getInfo(): VoiceEngineInfo? {
@@ -162,8 +366,7 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
     fun getModelState(engineType: String): ModelState? {
         return try {
             val state = engine?.getModelState(engineType)
-            if (lastLoggedModelState?.first != engineType || lastLoggedModelState?.second != state?.state) {
-                lastLoggedModelState = Pair(engineType, state?.state)
+            if (loggedModelStates.put(engineType, state?.state ?: -1) != (state?.state ?: -1)) {
                 Log.i(TAG, "getModelState for $engineType: ${state?.state} (${state?.message})")
             }
             state
@@ -180,104 +383,107 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
         }
     }
 
+    /** Of the main model, or of one for a language if the main one isn't ready */
+    fun getAnyModelState(): ModelState? {
+        val main = getModelState(VoiceConstants.ENGINE_WHISPER)
+        if (main == null || main.state == ModelState.STATE_READY) return main
+        val packs = VoiceModelRegistry.installedPacks(context.prefs()).mapNotNull { getModelState(it.id) }
+        return packs.firstOrNull { it.state == ModelState.STATE_READY } ?: main
+    }
+
     fun importModelSafely(request: ModelImportRequest) {
-        try {
-            engine?.importModel(request)
-        } catch (e: DeadObjectException) {
-            Log.e(TAG, "Voice plugin service died in importModel", e)
-            handleDisconnection()
-        } catch (e: RemoteException) {
-            Log.e(TAG, "Failed to import model", e)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to import model", e)
-        } finally {
-            try {
-                request.file.close()
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to close PFD for model import", e)
-            }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            bindAndImport(request)
         }
     }
 
-    suspend fun bindAndImport(request: ModelImportRequest): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val appContext = context.applicationContext
+    suspend fun getOrAwaitEngine(timeoutMs: Long = 5000L): IVoiceEngine? {
+        if (isPluginConnected()) return engine
+        if (!isPluginInstalled() || !bindIfNeeded()) return null
 
-        if (isPluginConnected()) {
-            return@withContext try {
-                engine?.importModel(request)
-                true
-            } catch (e: DeadObjectException) {
-                Log.e(TAG, "Voice plugin service died in importModel", e)
-                handleDisconnection()
-                false
-            } catch (e: RemoteException) {
-                Log.e(TAG, "importModel oneway dispatch failed", e)
-                false
-            } catch (e: Exception) {
-                Log.e(TAG, "importModel oneway dispatch failed", e)
-                false
-            } finally {
-                try { request.file.close() } catch (_: Exception) {}
+        return withTimeoutOrNull(timeoutMs) {
+            while (!isPluginConnected()) {
+                delay(50L)
             }
+            engine
+        }
+    }
+
+    /** The bind state belongs to the main thread, the import runs on IO. */
+    private fun scheduleIdleUnbindAfterImport() {
+        // waits while dictating, a dictation may have started during the import
+        mainHandler.post { unbindAfterDelay(IMPORT_UNBIND_DELAY_MS, canUnbind = { !isBoosted }) }
+    }
+
+    /**
+     * Imports a model and waits for the result. The result is only known here: callers should not be cancellable,
+     * or the plugin loses its hold and may be frozen while it copies.
+     */
+    suspend fun bindAndImport(request: ModelImportRequest): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        // a plugin that was already connected stays under the normal keep-loaded policy
+        val wasConnected = isPluginConnected()
+        bindError = ""
+        val eng = getOrAwaitEngine()
+        if (eng == null) {
+            Log.e(TAG, "bindAndImport: unable to connect to voice plugin")
+            try { request.file.close() } catch (_: Exception) {}
+            // the bind may still be in progress, do not leave it open
+            if (!wasConnected) scheduleIdleUnbindAfterImport()
+            return@withContext false
         }
 
-        var conn: ServiceConnection? = null
+        // the normal binding may end during the import, and Android can freeze a plugin without one
+        val importConnection = HoldConnection()
+        val app = context.applicationContext
         try {
-            val service = kotlinx.coroutines.suspendCancellableCoroutine<IVoiceEngine?> { cont ->
-                conn = object : ServiceConnection {
-                    override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                        if (cont.isActive) {
-                            cont.resume(IVoiceEngine.Stub.asInterface(binder), null)
-                        }
-                    }
-
-                    override fun onServiceDisconnected(name: ComponentName?) {
-                        if (cont.isActive) {
-                            cont.resume(null, null)
-                        }
-                    }
-                }
-
-                val component = resolveServiceComponent()
-                val intent = Intent().apply { this.component = component }
-                val sc = conn
-                val bound = try {
-                    if (sc != null) appContext.bindService(intent, sc, Context.BIND_AUTO_CREATE) else false
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to bind to voice plugin", e)
-                    false
-                }
-
-                if (!bound && cont.isActive) {
-                    cont.resume(null, null)
-                }
-
-                cont.invokeOnCancellation {
-                    try {
-                        conn?.let { appContext.unbindService(it) }
-                    } catch (_: Exception) {}
-                }
-            }
-
-            if (service == null) {
-                Log.e(TAG, "bindAndImport: service binding returned null")
-                return@withContext false
-            }
-
-            // oneway AIDL call returns in microseconds
-            service.importModel(request)
+            app.bindService(serviceIntent(), importConnection, Context.BIND_AUTO_CREATE)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not hold the voice plugin for the import", e)
+        }
+        var holdAfterResult = false
+        return@withContext try {
+            // importModel is one-way, so a plugin refusing this keyboard goes unnoticed: ask something that answers first
+            val before = eng.getModelState(request.engineType)
+            eng.importModel(request)
             Log.i(TAG, "bindAndImport: oneway importModel dispatched successfully")
-            true
+            // plugins up to 1.0.7 don't report the import: a result may be about the old model while they still copy
+            val reportsImports = importCount(before) != null
+            holdAfterResult = !reportsImports
+            val imported = withTimeoutOrNull(if (reportsImports) IMPORT_TIMEOUT_MS else IMPORT_TIMEOUT_OLD_PLUGIN_MS) {
+                var result: Boolean? = null
+                while (result == null) {
+                    delay(IMPORT_POLL_DELAY_MS)
+                    result = importResult(before, eng.getModelState(request.engineType))
+                }
+                result
+            }
+            Log.i(TAG, "bindAndImport: imported=$imported")
+            scheduleIdleUnbindAfterImport()
+            imported ?: false
+        } catch (e: CancellationException) {
+            scheduleIdleUnbindAfterImport()
+            throw e
+        } catch (e: DeadObjectException) {
+            Log.e(TAG, "Voice plugin service died in importModel", e)
+            handleDisconnection()
+            false
+        } catch (e: SecurityException) {
+            bindError = "Voice plugin refused this keyboard: the two are not signed to work together"
+            Log.e(TAG, bindError, e)
+            if (!wasConnected) scheduleIdleUnbindAfterImport()
+            false
         } catch (e: RemoteException) {
-            Log.e(TAG, "bindAndImport remote call failed", e)
+            Log.e(TAG, "importModel oneway dispatch failed", e)
+            if (!wasConnected) scheduleIdleUnbindAfterImport()
             false
         } catch (e: Exception) {
-            Log.e(TAG, "bindAndImport failed", e)
+            Log.e(TAG, "importModel failed", e)
+            if (!wasConnected) scheduleIdleUnbindAfterImport()
             false
         } finally {
-            conn?.let {
-                try { appContext.unbindService(it) } catch (_: Exception) {}
-            }
+            mainHandler.postDelayed({
+                try { app.unbindService(importConnection) } catch (e: Exception) { Log.w(TAG, "Import hold was not bound", e) }
+            }, if (holdAfterResult) IMPORT_HOLD_OLD_PLUGIN_MS else 0L)
             try { request.file.close() } catch (_: Exception) {}
         }
     }
@@ -313,8 +519,10 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
         audioInput: android.os.ParcelFileDescriptor,
         callback: IVoiceCallback
     ): Boolean {
+        cancelScheduledUnbind()
+        val engine = engine ?: return false // disconnected meanwhile
         return try {
-            engine?.startSession(config, audioInput, callback)
+            engine.startSession(config, audioInput, callback)
             true
         } catch (e: DeadObjectException) {
             Log.e(TAG, "Voice plugin service died in startSession", e)
@@ -370,6 +578,33 @@ class VoicePluginManager(private val context: Context) : IBinder.DeathRecipient 
     }
 
     companion object {
+        private const val VOICE_PLUGIN_CERTIFICATE = "c537f49420355ff10423355bb7345caf83ca844d6416e364c53ca3db4494f119"
         private const val TAG = "VoicePluginManager"
+        private const val SERVICE_ACTION = "com.leanbitlab.leantype.voice.offline.ENGINE"
+        private const val IMPORT_UNBIND_DELAY_MS = 30_000L
+        private const val UNBIND_RETRY_DELAY_MS = 15_000L
+        private const val IMPORT_POLL_DELAY_MS = 300L
+        private const val IMPORT_TIMEOUT_MS = 10 * 60_000L
+        // these never report a failed first import, and the user waits behind a dialog
+        private const val IMPORT_TIMEOUT_OLD_PLUGIN_MS = 2 * 60_000L
+        private const val IMPORT_HOLD_OLD_PLUGIN_MS = 5 * 60_000L
+
+        /** How many imports the plugin has been sent since it started, null if it does not tell */
+        private fun importCount(state: ModelState?): Int? =
+            state?.message?.substringAfterLast("imports=", "")?.toIntOrNull()
+
+        /** Whether an import worked, from the plugin's state [before] it and [now]; null while there is no result */
+        internal fun importResult(before: ModelState?, now: ModelState?): Boolean? {
+            val count = importCount(now)
+            if (count != null && count == importCount(before)) return null // the import has not arrived yet
+            return when (now?.state) {
+                ModelState.STATE_READY -> true
+                // without a count it may still be the error from before
+                ModelState.STATE_ERROR -> if (count == null && before?.state == ModelState.STATE_ERROR) null else false
+                // with a count: imported and deleted meanwhile
+                ModelState.STATE_MISSING -> if (count == null) null else false
+                else -> null
+            }
+        }
     }
 }

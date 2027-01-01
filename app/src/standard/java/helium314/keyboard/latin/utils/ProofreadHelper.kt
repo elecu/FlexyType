@@ -4,6 +4,7 @@
  */
 package helium314.keyboard.latin.utils
 
+import androidx.annotation.VisibleForTesting
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -13,9 +14,12 @@ import helium314.keyboard.latin.RichInputConnection
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.settings.SettingsWithoutKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
@@ -24,7 +28,7 @@ import kotlinx.coroutines.launch
  */
 object ProofreadHelper {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     
     // Track current operation for cancellation
     private var currentJob: Job? = null
@@ -62,11 +66,14 @@ object ProofreadHelper {
         cancelCurrentOperation()
     }
     
-    private fun performAsyncOperation(
+    @VisibleForTesting
+    internal fun performAsyncOperation(
         context: Context,
         text: String,
         noTextErrorResId: Int,
         errorResId: Int,
+        /** the toolbar key that started the request, it shows an X while the request runs */
+        loadingKey: ToolbarKey = ToolbarKey.PROOFREAD,
         apiCall: suspend (ProofreadService) -> Result<String>,
         onSuccess: (String) -> Unit,
         onError: (String) -> Unit,
@@ -126,7 +133,8 @@ object ProofreadHelper {
             return
         }
 
-        if (!NetworkUtils.isNetworkAvailable(context)) {
+        // on-device translation works without network, a fallback to AI reports its own error
+        if (!skipApiKeyCheck && !NetworkUtils.isNetworkAvailable(context)) {
             mainHandler.post {
                 KeyboardSwitcher.getInstance().showToast(
                     context.getString(R.string.voice_no_internet_warning),
@@ -141,7 +149,7 @@ object ProofreadHelper {
 
         // Show loading animation on suggestion strip
         mainHandler.post {
-            KeyboardSwitcher.getInstance().showLoadingAnimation()
+            KeyboardSwitcher.getInstance().showLoadingAnimation(loadingKey)
             loadingMessageResId?.let { KeyboardSwitcher.getInstance().showToast(context.getString(it), false) }
         }
 
@@ -155,8 +163,11 @@ object ProofreadHelper {
                 Log.e("ProofreadHelper", "AI request failed", e)
                 Result.failure(e)
             }
+            val job = coroutineContext[Job]
 
             mainHandler.post {
+                // cancelled, or another request was started: a plugin can't be stopped and still returns its result
+                if (currentJob !== job) return@post
                 currentJob = null
                 // Hide loading animation
                 KeyboardSwitcher.getInstance().hideLoadingAnimation()
@@ -388,6 +399,7 @@ object ProofreadHelper {
             text = text,
             noTextErrorResId = R.string.translate_no_text,
             errorResId = R.string.translate_error,
+            loadingKey = ToolbarKey.TRANSLATE,
             skipApiKeyCheck = usePlugin || isOfflineOnly,
             apiCall = { service ->
                 val pluginProvider = if (usePlugin) helium314.keyboard.latin.translation.TranslationLoader.getProvider(context) else null
@@ -456,6 +468,7 @@ object ProofreadHelper {
                     try {
                         Log.i("ProofreadHelper", "Translating via Translation Plugin (source: $sourceLangCode, target: $targetLangCode)")
                         val result = pluginProvider.translate(text, targetLangCode, sourceLangCode)
+                        currentCoroutineContext().ensureActive() // no fallback to AI after cancelling
                         if (result.isNotBlank()) {
                             Result.success(result)
                         } else if (isOfflineOnly || !hasAiConfigured) {
@@ -471,6 +484,7 @@ object ProofreadHelper {
                             service.translate(text)
                         }
                     } catch (e: Throwable) {
+                        currentCoroutineContext().ensureActive()
                         val errorMsg = if (e.message?.contains("not installed for en", ignoreCase = true) == true) {
                             val missingCode = if (sourceLangCode != "en") sourceLangCode else targetLangCode
                             val missingName = getLanguageDisplayName(context, missingCode)
@@ -543,6 +557,8 @@ object ProofreadHelper {
         prompt: String,
         hasSelection: Boolean,
         showThinking: Boolean,
+        /** the key that started the request, it shows an X while it runs */
+        toolbarKey: ToolbarKey? = null,
         onSuccess: (String) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -551,6 +567,7 @@ object ProofreadHelper {
             text = text,
             noTextErrorResId = R.string.proofread_no_text,
             errorResId = R.string.proofread_error,
+            loadingKey = toolbarKey ?: ToolbarKey.PROOFREAD,
             apiCall = { service -> service.proofread(text, overridePrompt = prompt, showThinking = showThinking) },
             onSuccess = onSuccess,
             onError = onError,

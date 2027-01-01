@@ -29,8 +29,12 @@ import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.DictionaryStats
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
+import helium314.keyboard.latin.dictionary.WordConsumer
+import helium314.keyboard.latin.gesture.SwipeDecoder
 import helium314.keyboard.latin.permissions.PermissionsUtil
+import helium314.keyboard.latin.personalization.GestureWordBias
 import helium314.keyboard.latin.personalization.SessionWordBoost
+import helium314.keyboard.latin.personalization.PersonalizationHelper
 import helium314.keyboard.latin.personalization.UserHistoryDictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
@@ -41,6 +45,7 @@ import helium314.keyboard.latin.utils.getSecondaryLocales
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
+import helium314.keyboard.latin.utils.invalidateMissingDictCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,9 +137,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
         // Persist session word boost data on input finish
         sessionWordBoost?.flushIfDirty()
+        gestureWordBias?.flushIfDirty()
     }
 
     private var sessionWordBoost: SessionWordBoost? = null
+    private var gestureWordBias: GestureWordBias? = null
 
     /** Lazily initialize SessionWordBoost when context is available */
     private fun getSessionWordBoost(context: Context): SessionWordBoost {
@@ -185,6 +192,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         dictNamePrefix: String,
         listener: DictionaryInitializationListener?
     ) {
+        invalidateMissingDictCache()
         Log.i(TAG, "resetDictionaries, force reloading main dictionary: $forceReloadMainDictionary")
         mContext = context.applicationContext
         val prefs = context.prefs()
@@ -196,6 +204,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // Initialize session word boost with context if not yet done
         if (sessionWordBoost == null) {
             sessionWordBoost = SessionWordBoost.getInstance(context)
+        }
+        if (gestureWordBias == null) {
+            gestureWordBias = GestureWordBias.getInstance(context)
         }
 
         val locales = getUsedLocales(newLocale, context)
@@ -238,6 +249,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             }
         }
 
+        clearSpellingCaches()
+    }
+
+    /** To be called when words were removed. The history removes them in the background, a word checked before that stays valid. */
+    private fun clearSpellingCaches() {
         mValidSpellingWordWriteCache?.evictAll()
         mValidSpellingWordReadCache?.evictAll()
     }
@@ -324,7 +340,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 }
                 synchronized(this@DictionaryFacilitatorImpl) {
                     dictGroupsWithNewMainDict.forEach { (dictGroup, mainDict) ->
-                        dictGroup.setMainDict(mainDict)
+                        // the languages may have changed during the load, then nothing would ever close it
+                        if (dictGroup in dictionaryGroups) dictGroup.setMainDict(mainDict) else mainDict.close()
                     }
                     refreshMainDictionaryReadinessState()
                 }
@@ -333,8 +350,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             } catch (e: Throwable) {
                 Log.e(TAG, "could not initialize main dictionaries for $locales", e)
             } finally {
-                pendingMainDictionaryLoad.set(false)
-                refreshMainDictionaryReadinessState()
+                synchronized(this@DictionaryFacilitatorImpl) {
+                    // a newer load may still be running
+                    if (mLatchForWaitingLoadingMainDictionaries === latchForWaitingLoadingMainDictionary)
+                        pendingMainDictionaryLoad.set(false)
+                    refreshMainDictionaryReadinessState()
+                }
                 latchForWaitingLoadingMainDictionary.countDown()
             }
         }
@@ -347,6 +368,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             dictionaryGroupsToClose = dictionaryGroups
             dictionaryGroups = listOf(DictionaryGroup())
             pendingMainDictionaryLoad.set(false)
+            mLatchForWaitingLoadingMainDictionaries.countDown()
             refreshMainDictionaryReadinessState()
         }
         for (dictionaryGroup in dictionaryGroupsToClose) {
@@ -370,21 +392,23 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     // -------------- actual dictionary stuff like getting suggestions ------------
 
+    /** The "Personalized suggestions" setting: not whether history is loaded, the spell checker never loads it */
+    private val usesPersonalizedDicts get() = Settings.getValues().mUsePersonalizedDicts
+
     override fun addToUserHistory(
         suggestion: String, wasAutoCapitalized: Boolean, ngramContext: NgramContext,
         timeStampInSeconds: Long, blockPotentiallyOffensive: Boolean
     ) {
-        // Update the spelling cache before learning. Words that are not yet added to user history
-        // and appear in no other language model are not considered valid.
-        putWordIntoValidSpellingWordCache("addToUserHistory", suggestion)
-
+        if (isBlacklisted(suggestion)) return
         val preferredGroup = currentlyPreferredDictionaryGroup
         val lowerCasedSuggestion = suggestion.lowercase(preferredGroup.locale)
         val isMainDictWord = preferredGroup.getDict(Dictionary.TYPE_MAIN)?.isValidWord(lowerCasedSuggestion) == true
         val recordAsAutoCap = wasAutoCapitalized || (suggestion != lowerCasedSuggestion && isMainDictWord)
 
         // Record in session boost for personalized ranking across restarts
-        sessionWordBoost?.recordWord(suggestion, recordAsAutoCap)
+        // the auto-add to the personal dictionary counts words here too, and is a separate opt-in
+        if (usesPersonalizedDicts || Settings.getValues().mAddToPersonalDictionary)
+            sessionWordBoost?.recordWord(suggestion, recordAsAutoCap)
 
         val words = suggestion.splitOnWhitespace().dropLastWhile { it.isEmpty() }
         if (words.any { isMalformedWord(it) }) return
@@ -393,13 +417,25 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (words.size == 1) // ignore if more than a single word, which only happens with (badly working) spaceAwareGesture
             adjustConfidences(suggestion, wasAutoCapitalized)
 
+        // A word no dictionary knows is learned the second time, so one typo is not remembered (#1061).
+        // The count above is stored, so the second time may be after a restart.
+        val isNewUnknownWord = words.size == 1 && suggestion.count { it.isLetter() } > 1 // not emoji or symbols
+            && (sessionWordBoost?.getCount(suggestion) ?: 2) < 2
+            && dictionaryGroups.none { group -> listOf(suggestion, lowerCasedSuggestion)
+                .any { isValidWord(it, DictionaryFacilitator.ALL_DICTIONARY_TYPES, group) } }
+        // Update the spelling cache before learning. Words that are not yet added to user history
+        // and appear in no other language model are not considered valid.
+        if (!isNewUnknownWord) putWordIntoValidSpellingWordCache("addToUserHistory", suggestion)
+
         var ngramContextForCurrentWord = ngramContext
         for (i in words.indices) {
+            if (isNewUnknownWord) break
             val currentWord = words[i]
             val wasCurrentWordAutoCapitalized = (i == 0) && wasAutoCapitalized
+            val targetGroup = groupForLearning(currentWord)
             // add to history for preferred dictionary group, to avoid mixing languages in history
             addWordToUserHistory(
-                preferredGroup, ngramContextForCurrentWord, currentWord,
+                targetGroup, ngramContextForCurrentWord, currentWord,
                 wasCurrentWordAutoCapitalized, timeStampInSeconds.toInt(), blockPotentiallyOffensive
             )
             ngramContextForCurrentWord = ngramContextForCurrentWord.getNextNgramContext(WordInfo(currentWord))
@@ -422,13 +458,15 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (dictionaryGroup.isBlacklisted(word)) return
         val userHistoryDictionary = dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY) ?: return
 
-        val mainFreq = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
+        val mainDict = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)
+        val mainFreq = mainDict?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
         if (mainFreq == 0 && blockPotentiallyOffensive)
             return
         if (tryChangingWords)
             tryChangingWords = ngramContext.changeWordIfAfterBeginningOfSentence(changeFrom, changeTo)
 
         val wordToUse: String
+        var freqToUse = mainFreq // of wordToUse
         // Check for isBeginningOfSentenceContext too, because not all text fields auto-capitalize in this case.
         // Even if the user capitalizes manually, they most likely don't want the capitalized form suggested.
         if (wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext) {
@@ -446,6 +484,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 // If however the word is not in the dictionary, or exists as a de-capitalized word
                 // only, then we consider that was a lower-case word that had been auto-capitalized.
                 wordToUse = decapitalizedWord
+                freqToUse = mainDict?.getFrequency(decapitalizedWord) ?: Dictionary.NOT_A_PROBABILITY
+                if (freqToUse == 0 && blockPotentiallyOffensive)
+                    return
                 tryChangingWords = true
                 changeFrom = word
                 changeTo = wordToUse
@@ -456,12 +497,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             // consolidation is done.
             // TODO: Remove this hack when ready.
             val lowerCasedWord = word.lowercase(dictionaryGroup.locale)
-            val lowerCaseFreqInMainDict = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(lowerCasedWord)
-                ?: Dictionary.NOT_A_PROBABILITY
+            val lowerCaseFreqInMainDict = mainDict?.getFrequency(lowerCasedWord) ?: Dictionary.NOT_A_PROBABILITY
             wordToUse = if (mainFreq < lowerCaseFreqInMainDict
                 && lowerCaseFreqInMainDict >= CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT
             ) {
                 // Use lower cased word as the word can be a distracter of the popular word.
+                freqToUse = lowerCaseFreqInMainDict
                 lowerCasedWord
             } else {
                 word
@@ -469,7 +510,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
         // We demote unrecognized words (frequency <= 0) by specifying them as "invalid".
         // We don't add words with 0-frequency (assuming they would be profanity etc.).
-        val isValid = mainFreq > 0
+        val isValid = freqToUse > 0
         UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
     }
 
@@ -484,21 +525,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         val dictionaryGroup = currentlyPreferredDictionaryGroup
         val userDict = dictionaryGroup.getSubDict(Dictionary.TYPE_USER) ?: return
 
-        val wordToUse = if (wasAutoCapitalized) {
-            val decapitalized = word.decapitalize(dictionaryGroup.locale)
-            if (isValidWord(word, DICTIONARY_TYPES_EXCLUDING_HISTORY, dictionaryGroup)
-                && !isValidWord(decapitalized, DICTIONARY_TYPES_EXCLUDING_HISTORY, dictionaryGroup)
-            ) {
-                word
-            } else {
-                decapitalized
-            }
-        } else {
-            word
-        }
-
-        if (isValidWord(wordToUse, DICTIONARY_TYPES_EXCLUDING_HISTORY, dictionaryGroup))
-            return // valid word, no reason to auto-add it to personal dict
+        val wordToUse = unknownWordToLearn(word, wasAutoCapitalized, dictionaryGroup.locale) {
+            isValidWord(it, DICTIONARY_TYPES_EXCLUDING_HISTORY, dictionaryGroup)
+        } ?: return // valid word, no reason to auto-add it to personal dict
         if (userDict.isInDictionary(wordToUse))
             return // already in personal dict
 
@@ -512,9 +541,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     val localeToUse = if (dictionaryGroup.locale.language.isNullOrEmpty()) null else dictionaryGroup.locale
                     UserDictionary.Words.addWord(userDict.mContext, wordToUse, 250, null, localeToUse)
                     userDict.addUnigramEntry(wordToUse, 250, null, 0, false, false, (System.currentTimeMillis() / 1000).toInt())
-                    Log.i(TAG, "Added word '$wordToUse' to personal dictionary for locale $localeToUse (typed $count times, threshold $threshold)")
+                    Log.i(TAG, "Added a word to the personal dictionary for locale $localeToUse (typed $count times, threshold $threshold)")
                 }.onFailure {
-                    Log.w(TAG, "Failed to add word '$wordToUse' to personal dictionary", it)
+                    Log.w(TAG, "Failed to add a word to the personal dictionary", it)
                 }
             }
         }
@@ -569,16 +598,26 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return preferred
     }
 
+    private fun groupForLearning(word: String): DictionaryGroup {
+        val preferred = currentlyPreferredDictionaryGroup
+        if (dictionaryGroups.size <= 1) return preferred
+        fun belongsTo(group: DictionaryGroup): Boolean =
+            isValidWord(word, DICTIONARY_TYPES_EXCLUDING_HISTORY, group)
+                || isValidWord(word.lowercase(group.locale), DICTIONARY_TYPES_EXCLUDING_HISTORY, group)
+        if (belongsTo(preferred)) return preferred
+        return dictionaryGroups.filter { it !== preferred && belongsTo(it) }
+            .maxByOrNull { it.confidence } ?: preferred
+    }
+
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext, timeStampInSeconds: Long, eventType: Int) {
         // TODO: Decide whether or not to remove the word on EVENT_BACKSPACE.
         if (eventType != Constants.EVENT_BACKSPACE) {
-            currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
+            for (group in dictionaryGroups) {
+                group.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
+            }
+            clearSpellingCaches()
         }
         sessionWordBoost?.removeWord(word)
-
-        // Update the spelling cache after unlearning. Words that are removed from user history
-        // and appear in no other language model are not considered valid.
-        putWordIntoValidSpellingWordCache("unlearnFromUserHistory", word.lowercase(Locale.getDefault()))
     }
 
     override fun getAllMainDictionaryWordsWithFrequency(): Map<String, Int> {
@@ -599,14 +638,13 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return result;
     }
 
-    override fun forEachMainDictionaryWord(consumer: java.util.function.BiConsumer<String, Int>) {
-        val dictGroup = dictionaryGroups.firstOrNull() ?: return
-        val mainDict = dictGroup.getDict(Dictionary.TYPE_MAIN)
-        mainDict?.forEachWord(consumer)
-        val userHistoryDict = dictGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)
-        userHistoryDict?.forEachWord(consumer)
-        val userDict = dictGroup.getSubDict(Dictionary.TYPE_USER)
-        userDict?.forEachWord(consumer)
+    override fun forEachWord(dictType: String, consumer: WordConsumer) {
+        dictionaryGroups.forEach { group ->
+            group.getSubDict(dictType)?.let {
+                it.awaitChanges()
+                it.forEachWord(consumer)
+            }
+        }
     }
 
     // TODO: Revise the way to fusion suggestion results.
@@ -644,7 +682,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         val suggestionResults = SuggestionResults(
             SuggestedWords.MAX_SUGGESTIONS, ngramContext.isBeginningOfSentenceContext, false
         )
-        waitForOtherDicts?.await(500, TimeUnit.MILLISECONDS)
+        waitForOtherDicts?.await(120, TimeUnit.MILLISECONDS)
 
         suggestionsArray.forEach {
             if (it == null) return@forEach
@@ -652,10 +690,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             suggestionResults.mRawSuggestions?.addAll(it)
         }
 
-        // Apply session word boost to suggestion scores (for both typing and gesture modes)
-        val boost = sessionWordBoost
-        if (boost != null && (composedData.mTypedWord.isNotEmpty() || composedData.mIsBatchMode)) {
-            applySessionBoost(suggestionResults, boost, ngramContext.isBeginningOfSentenceContext)
+        if (composedData.mIsBatchMode) {
+            personalizeGestureResults(suggestionResults, ngramContext.isBeginningOfSentenceContext)
+        } else if (composedData.mTypedWord.isNotEmpty()) {
+            sessionWordBoost?.takeIf { usesPersonalizedDicts }?.let { applySessionBoost(suggestionResults, it, ngramContext.isBeginningOfSentenceContext) }
         }
 
         includeAtLeastTwoWordSuggestions(suggestionResults, suggestionsArray, composedData.mTypedWord)
@@ -734,7 +772,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 val word = info.word
                 if ((composedData.mIsBatchMode || !Settings.getValues().mSuggestEmojis) && (info.isEmoji || info.mSourceDict?.mDictType == Dictionary.TYPE_EMOJI))
                     continue
-                if (isBlacklisted(word) || SupportedEmojis.isUnsupported(word)) // don't add blacklisted words and unsupported emojis
+                // don't add blacklisted words and unsupported emojis. A blocked main dictionary word is only hidden
+                // from next-word predictions: while typing or gesturing it is still suggested and an auto-correct
+                // target, so removing a common word by accident does not break e.g. "im" -> "I'm" (#861)
+                val isPrediction = composedData.mTypedWord.isEmpty() && !composedData.mIsBatchMode
+                if ((isBlacklisted(word) && (isPrediction || !isMainDictWord(word)))
+                    || SupportedEmojis.isUnsupported(word))
                     continue
                 if (checkForGarbage
                     // consider the user might use custom main dictionary containing shortcuts
@@ -849,34 +892,28 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             val neededHistorySlots = 5 - suggestions.size
             if (neededHistorySlots > 0) {
                 val historyDict = dictGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)
-                val topHistoryWords = try {
-                    historyDict?.getAllWordsWithFrequency()
-                } catch (e: Exception) {
-                    null
-                }
-                if (!topHistoryWords.isNullOrEmpty() && historyDict != null) {
+                if (historyDict != null) {
                     val existingWords = suggestions.map { it.mWord }.toSet()
+                    val topHistoryWords = try {
+                        mostFrequentWords(historyDict, neededHistorySlots) { it !in existingWords && !isBlacklisted(it) }
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
                     var historyFallbackScore = 85
-                    topHistoryWords.entries
-                        .asSequence()
-                        .filter { it.key.length > 1 && !existingWords.contains(it.key) }
-                        .sortedByDescending { it.value }
-                        .filter { !isBlacklisted(it.key) }
-                        .take(neededHistorySlots)
-                        .forEach { entry ->
-                            suggestions.add(
-                                SuggestedWordInfo(
-                                    entry.key,
-                                    "",
-                                    historyFallbackScore,
-                                    SuggestedWordInfo.KIND_PREDICTION,
-                                    historyDict,
-                                    SuggestedWordInfo.NOT_AN_INDEX,
-                                    SuggestedWordInfo.NOT_A_CONFIDENCE
-                                )
+                    topHistoryWords.forEach { word ->
+                        suggestions.add(
+                            SuggestedWordInfo(
+                                word,
+                                "",
+                                historyFallbackScore,
+                                SuggestedWordInfo.KIND_PREDICTION,
+                                historyDict,
+                                SuggestedWordInfo.NOT_AN_INDEX,
+                                SuggestedWordInfo.NOT_A_CONFIDENCE
                             )
-                            historyFallbackScore -= 2
-                        }
+                        )
+                        historyFallbackScore -= 2
+                    }
                 }
             }
         }
@@ -893,8 +930,42 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             "it" -> listOf("è", "di", "la", "il", "che", "in", "e", "un", "per", "non", "una", "sono")
             "pt" -> listOf("de", "a", "o", "que", "e", "do", "da", "em", "um", "para", "com", "não")
             "ru" -> listOf("и", "в", "не", "на", "я", "что", "быть", "с", "он", "как", "это", "по")
-            else -> listOf("the", "is", "to", "and", "you", "are", "in", "it", "that", "have")
+            // no curated list for this language: never fall back to English words
+            else -> emptyList()
         }
+    }
+
+    override fun personalizeGestureResults(results: SuggestionResults, isBeginningOfSentence: Boolean) {
+        if (!usesPersonalizedDicts) return // "Personalized suggestions" is off: rank without learned preferences
+        sessionWordBoost?.let { applySessionBoost(results, it, isBeginningOfSentence) }
+        // Learn from corrections after swipes: close calls go to the word the user picked before, see GestureWordBias
+        gestureWordBias?.takeIf { !it.isEmpty }?.let { applyGestureBias(results, it) }
+    }
+
+    private fun applyGestureBias(results: SuggestionResults, bias: GestureWordBias) {
+        val changed = results.mapNotNull { info ->
+            val adjustment = bias.getAdjustment(info.mWord)
+            if (adjustment == 0f) null
+            else info to SuggestedWordInfo(
+                info.mWord, info.mPrevWordsContext, GestureWordBias.adjustScore(info.mScore, adjustment),
+                info.mKindAndFlags, info.mSourceDict, info.mIndexOfTouchPointOfSecondWord, info.mAutoCommitFirstWordConfidence
+            )
+        }
+        for ((old, new) in changed) {
+            results.remove(old)
+            results.add(new)
+        }
+    }
+
+    override fun recordGestureCorrection(picked: String, replaced: String) {
+        gestureWordBias?.let {
+            it.recordCorrection(picked, replaced)
+            it.flushIfDirty() // corrections are rare and the file is small, so do not wait for onFinishInput
+        }
+    }
+
+    override fun recordGestureAccepted(word: String) {
+        gestureWordBias?.recordAccepted(word)
     }
 
     /**
@@ -916,8 +987,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         for (info in results) {
             val word = info.mWord
             if (!isBeginningOfSentence && word.isNotEmpty() && Character.isUpperCase(word[0])) {
-                val lower = word.lowercase(currentlyPreferredDictionaryGroup.locale)
-                if (lower != word && (results.any { it.mWord == lower } || isValidSpellingWord(lower))) {
+                // lowercase with ROOT too, as e.g. Turkish lowercases "I" to dotless "ı"
+                val lowerForms = setOf(word.lowercase(currentlyPreferredDictionaryGroup.locale), word.lowercase(Locale.ROOT))
+                if (lowerForms.any { lower -> lower != word && (results.any { it.mWord == lower } || isValidSpellingWord(lower)) }) {
                     continue
                 }
             }
@@ -953,6 +1025,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         return result
     }
 
+    override fun isLowercaseFormMainDictWord(word: String): Boolean = dictionaryGroups.any { it.isLowercaseFormMainDictWord(word) }
+
     // this is unused, so leave it for now (redirecting to isValidWord seems to defeat the purpose...)
     override fun isValidSuggestionWord(word: String): Boolean {
         return isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroups[0])
@@ -960,31 +1034,71 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     // todo: move into dictionaryGroup?
     private fun isValidWord(word: String, dictionariesToCheck: Array<String>, dictionaryGroup: DictionaryGroup): Boolean {
-        if (word.isEmpty() || dictionaryGroup.isBlacklisted(word)) return false
+        if (word.isEmpty()) return false
+        // a blocked main dictionary word is only hidden from suggestions, it stays valid when typed
+        if (dictionaryGroup.isBlacklisted(word) && !dictionaryGroup.isMainDictWord(word)) return false
         return dictionariesToCheck.any { dictionaryGroup.getDict(it)?.isValidWord(word) == true }
     }
 
     override fun isBlacklisted(word: String): Boolean =
         if (word.isBlank()) false else dictionaryGroups.any { it.isBlacklisted(word) }
 
+    private fun isMainDictWord(word: String) = dictionaryGroups.any { it.isMainDictWord(word) }
+
     override fun removeWord(word: String) {
         sessionWordBoost?.removeWord(word)
+        gestureWordBias?.removeWord(word)
+        // Decide once for all groups: blacklist matching ignores case and checks every group,
+        // so a word of one language must not get blacklisted through another language's group.
+        // Blocking ignores case, so a capitalized variant of a valid lowercase word ("Of" for "of") is only
+        // removed from history, blocking it would hide "of" too.
+        val block = dictionaryGroups.none { it.isLowercaseFormMainDictWord(word) }
         for (dictionaryGroup in dictionaryGroups) {
-            dictionaryGroup.removeWord(word)
+            dictionaryGroup.removeWord(word, block)
         }
+        SwipeDecoder.personalWordsChanged()
+        clearSpellingCaches()
     }
 
     override fun reloadBlacklist() {
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.reloadBlacklist()
         }
+        clearSpellingCaches()
+    }
+
+    // also with personalized suggestions off, when the history is kept but not loaded for typing
+    private fun learnedHistory(group: DictionaryGroup): ExpandableBinaryDictionary? =
+        group.getSubDict(Dictionary.TYPE_USER_HISTORY)
+            ?: App.getApp()?.let { PersonalizationHelper.getUserHistoryDictionary(it, group.locale) }
+
+    override fun getLearnedWords(): List<LearnedWord> = dictionaryGroups.flatMap { group ->
+        val dict = learnedHistory(group) ?: return@flatMap emptyList()
+        dict.getWordPropertiesForSyncing(LEARNED_WORDS_TIMEOUT_MS)
+            .filter { !it.mIsNotAWord && !it.mIsBeginningOfSentence && it.mWord.isNotEmpty() }
+            .map { LearnedWord(it.mWord, group.locale, it.mProbabilityInfo.mCount, it.mProbabilityInfo.mTimestamp) }
+    }
+
+    override fun removeLearnedWord(word: String, locale: Locale) {
+        for (group in dictionaryGroups) {
+            if (group.locale != locale) continue
+            val dict = learnedHistory(group) ?: continue
+            dict.removeUnigramEntryDynamically(word)
+            dict.onFinishInput() // write it now, a history that is not used for typing is not flushed otherwise
+        }
+        SwipeDecoder.personalWordsChanged()
+        sessionWordBoost?.removeWord(word)
+        clearSpellingCaches()
     }
 
     override fun clearUserHistoryDictionary(context: Context) {
         sessionWordBoost?.clear()
+        gestureWordBias?.clear()
         for (dictionaryGroup in dictionaryGroups) {
             dictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.clear()
         }
+        SwipeDecoder.personalWordsChanged()
+        clearSpellingCaches()
     }
 
     override fun localesAndConfidences(): String? {
@@ -1013,6 +1127,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         // HACK: This threshold is being used when adding a capitalized entry in the User History dictionary.
         private const val CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT = 140
+        // reading a large learning history word by word takes longer than the usual 100 ms
+        private const val LEARNED_WORDS_TIMEOUT_MS = 3000L
 
         // Multiplier to convert session boost values into native score-space (native scores are ~0-255)
         private const val BOOST_SCORE_MULTIPLIER = 1.0f
@@ -1076,7 +1192,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
 
         private fun getUsedLocales(mainLocale: Locale, context: Context): Collection<Locale> {
-            val locales = hashSetOf(mainLocale)
+            val locales = linkedSetOf(mainLocale)
             // adding secondary locales is a bit tricky since they depend on the subtype
             // but usually this is called with the selected subtype locale
             val selectedSubtype = SubtypeSettings.getSelectedSubtype(context.prefs())
@@ -1133,9 +1249,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 /** A group of dictionaries that work together for a single language. */
 private class DictionaryGroup(
     val locale: Locale = Locale(""),
-    private var mainDict: Dictionary? = null,
+    @Volatile private var mainDict: Dictionary? = null,
     subDicts: Map<String, ExpandableBinaryDictionary> = emptyMap(),
-    context: Context? = null
+    private val context: Context? = null
 ) {
     private val subDicts: ConcurrentHashMap<String, ExpandableBinaryDictionary> = ConcurrentHashMap(subDicts)
 
@@ -1143,13 +1259,31 @@ private class DictionaryGroup(
     // `synchronized(this)` inside an `apply { }` and `scope.launch { }` block, which
     // re-bound `this` to the inner receiver (the HashSet / CoroutineScope). Two
     // concurrent blacklist operations could then run without mutual exclusion.
-    private val blacklistLock = Any()
 
-    /** Removes a word from all dictionaries in this group. If the word is in a read-only dictionary, it is blacklisted. */
-    fun removeWord(word: String) {
+    /**
+     * Whether any case variant of [word] is in the main dictionary. Blacklist matching ignores case,
+     * so "i'm" must count as a main dictionary word when the dictionary only has "I'm".
+     */
+    fun isMainDictWord(word: String): Boolean {
+        val mainDict = getDict(Dictionary.TYPE_MAIN) ?: return false
         val lowercase = word.lowercase(locale)
-        val mainDict = getDict(Dictionary.TYPE_MAIN)
-        val isLowercaseInMainDict = mainDict?.isValidWord(lowercase) == true
+        return setOf(word, lowercase, StringUtils.capitalizeFirstCodePoint(lowercase, locale), word.uppercase(locale))
+            .any { mainDict.isValidWord(it) }
+    }
+
+    /** Whether [word] has upper case letters and its lowercase form is in the main dictionary ("Of" for "of"). */
+    fun isLowercaseFormMainDictWord(word: String): Boolean {
+        val lowercase = word.lowercase(locale)
+        return lowercase != word && getDict(Dictionary.TYPE_MAIN)?.isValidWord(lowercase) == true
+    }
+
+    /**
+     * Removes a word from all dictionaries in this group and, if [block], adds it to the blacklist. A blocked main
+     * dictionary word is only hidden from next-word predictions, it stays valid and suggested while typing
+     * (see getSuggestions and isValidWord). Blocked words can be unblocked in the blocked words settings.
+     */
+    fun removeWord(word: String, block: Boolean = !isLowercaseFormMainDictWord(word)) {
+        val lowercase = word.lowercase(locale)
 
         // Remove from user history
         getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
@@ -1163,19 +1297,28 @@ private class DictionaryGroup(
             getSubDict(Dictionary.TYPE_USER)?.removeUnigramEntryDynamically(lowercase)
         }
 
+        context?.let { ctx ->
+            scope.launch {
+                runCatching {
+                    val resolver = ctx.contentResolver
+                    val localeStr = locale.toString()
+                    resolver.delete(
+                        UserDictionary.Words.CONTENT_URI,
+                        "(${UserDictionary.Words.WORD}=? OR ${UserDictionary.Words.WORD}=?) AND (${UserDictionary.Words.LOCALE}=? OR ${UserDictionary.Words.LOCALE} IS NULL)",
+                        arrayOf(word, lowercase, localeStr)
+                    )
+                }
+            }
+        }
+
         val appsDict = getSubDict(Dictionary.TYPE_APPS)
         if (appsDict != null && appsDict.isInDictionary(word)) {
             appsDict.removeUnigramEntryDynamically(word)
         }
 
-        // Only add to blacklist if the word is NOT a standard valid word in the main system dictionary.
-        // Never blacklist core dictionary words (e.g. "in", "is", "me", "ok") when deleting suggestions.
-        if (!isLowercaseInMainDict) {
-            addToBlacklist(lowercase)
-        } else {
-            // If it's a main dict word, un-blacklist it in case it was previously mistakenly blacklisted
-            removeFromBlacklist(lowercase)
-        }
+        // Main dictionary words are blocked too, otherwise they come right back as predictions. This is safe for
+        // core words like "in" or "I'm" (#861): blocking them only affects predictions, not typing.
+        if (block) addToBlacklist(literalPattern(lowercase))
     }
 
     // --------------- Confidence for multilingual typing -------------------
@@ -1206,12 +1349,12 @@ private class DictionaryGroup(
 
     // might need some more tuning
     fun getWeightForLocale(groups: List<DictionaryGroup>, step: Float): Float {
-        if (groups.size == 1) return 1f
-        if (confidence < 2) return 1f - step * (MAX_CONFIDENCE - confidence)
-        for (group in groups) {
-            if (group !== this && group.confidence >= confidence) return 1f - step / 2f
-        }
-        return 1f
+        // The most likely language (the first one when tied) must keep the full weight: below 0.99 the native
+        // decoder doesn't correct a missing space or a letter typed instead of space, and searches less.
+        // Only one: a second dictionary searched fully has so many candidates that it wins over the right ones.
+        if (groups.maxBy { it.confidence } === this) return 1f
+        if (confidence < MAX_CONFIDENCE) return 1f - step * (MAX_CONFIDENCE - confidence)
+        return 1f - step / 2f
     }
 
     // --------------- Blacklist -------------------
@@ -1253,6 +1396,10 @@ private class DictionaryGroup(
         return false
     }
 
+    /** The blacklist entry that blocks only [word]: `us$` read as a regex would block "us". */
+    private fun literalPattern(word: String): String =
+        if (isRegexPattern(word)) word.replace(REGEX_SPECIAL_CHARS) { "\\" + it.value } else word
+
     private fun rebuildCompiledPatterns() {
         rebuildCompiledPatterns(blacklist)
     }
@@ -1280,33 +1427,31 @@ private class DictionaryGroup(
     private val blacklist = hashSetOf<String>().apply {
         val file = blacklistFile
         if (file == null) return@apply
-        scope.launch {
-            synchronized(blacklistLock) {
-                try {
-                    val loadedWords = mutableSetOf<String>()
-                    if (file.isFile) {
+        synchronized(blacklistLock) {
+            try {
+                val loadedWords = mutableSetOf<String>()
+                if (file.isFile) {
+                    loadedWords.addAll(
+                        file.readLines()
+                            .map { it.trim().lowercase(locale) }
+                            .filter { it.isNotEmpty() }
+                    )
+                }
+                val langTag = locale.toLanguageTag()
+                if (locale.language.isNotEmpty() && locale.language != langTag) {
+                    val baseFile = File(file.parentFile, "${locale.language}.txt")
+                    if (baseFile.isFile) {
                         loadedWords.addAll(
-                            file.readLines()
+                            baseFile.readLines()
                                 .map { it.trim().lowercase(locale) }
                                 .filter { it.isNotEmpty() }
                         )
                     }
-                    val langTag = locale.toLanguageTag()
-                    if (locale.language.isNotEmpty() && locale.language != langTag) {
-                        val baseFile = File(file.parentFile, "${locale.language}.txt")
-                        if (baseFile.isFile) {
-                            loadedWords.addAll(
-                                baseFile.readLines()
-                                    .map { it.trim().lowercase(locale) }
-                                    .filter { it.isNotEmpty() }
-                            )
-                        }
-                    }
-                    addAll(loadedWords)
-                    rebuildCompiledPatterns(this@apply)
-                } catch (e: IOException) {
-                    Log.e(TAG, "Exception while trying to read blacklist from ${file.name}", e)
                 }
+                addAll(loadedWords)
+                rebuildCompiledPatterns(this@apply)
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception while trying to read blacklist from ${file.name}", e)
             }
         }
     }
@@ -1314,18 +1459,18 @@ private class DictionaryGroup(
     fun isBlacklisted(word: String): Boolean {
         if (word.isBlank()) return false
         val lowercased = word.lowercase(locale)
+        val exactWords = compiledExactBlacklist
+        val isExactMatch = exactWords.contains(lowercased) || exactWords.contains(word)
+        val patterns = compiledBlacklistPatterns
+        if (!isExactMatch && (patterns.isEmpty() || lowercased.length > 64)) {
+            return false
+        }
+        // a word the user added to the personal dictionary is never blocked, e.g. when added after being removed
         val userDict = getSubDict(Dictionary.TYPE_USER)
         if (userDict != null && (userDict.isInDictionary(word) || userDict.isInDictionary(lowercased))) {
             return false
         }
-        val exactWords = compiledExactBlacklist
-        if (exactWords.contains(lowercased) || exactWords.contains(word)) {
-            return true
-        }
-        val patterns = compiledBlacklistPatterns
-        if (patterns.isEmpty() || lowercased.length > 64) {
-            return false
-        }
+        if (isExactMatch) return true
         return patterns.any { pattern ->
             try {
                 pattern.matches(lowercased)
@@ -1344,7 +1489,7 @@ private class DictionaryGroup(
             rebuildCompiledPatterns()
         }
         val file = blacklistFile ?: return
-        scope.launch {
+        blacklistWriter.launch {
             synchronized(blacklistLock) {
                 try {
                     if (file.isDirectory) file.delete()
@@ -1366,12 +1511,13 @@ private class DictionaryGroup(
         val trimmed = word.trim()
         if (trimmed.isEmpty()) return
         val lowercase = trimmed.lowercase(locale)
+        val entries = setOf(lowercase, literalPattern(lowercase))
         synchronized(blacklistLock) {
-            if (!blacklist.remove(lowercase)) return
+            if (!blacklist.removeAll(entries)) return
             rebuildCompiledPatterns()
         }
         val file = blacklistFile ?: return
-        scope.launch {
+        blacklistWriter.launch {
             synchronized(blacklistLock) {
                 try {
                     val files = mutableListOf(file)
@@ -1384,14 +1530,14 @@ private class DictionaryGroup(
                             val lines = f.readLines()
                             val newLines = lines
                                 .map { it.trim() }
-                                .filter { it.isNotEmpty() && it.lowercase(locale) != lowercase }
+                                .filter { it.isNotEmpty() && it.lowercase(locale) !in entries }
                             if (newLines.size != lines.size) {
                                 f.writeText(newLines.joinToString("\n") + if (newLines.isEmpty()) "" else "\n")
                             }
                         }
                     }
                 } catch (e: IOException) {
-                    Log.e(TAG, "Exception while trying to remove word \"$word\" from blacklist ${file.name}", e)
+                    Log.e(TAG, "Exception while trying to remove a word from blacklist ${file.name}", e)
                 }
             }
         }
@@ -1399,17 +1545,10 @@ private class DictionaryGroup(
 
     fun reloadBlacklist() {
         val file = blacklistFile
-        if (file == null) {
-            synchronized(blacklistLock) {
-                blacklist.clear()
-                rebuildCompiledPatterns()
-            }
-            return
-        }
-        scope.launch {
-            synchronized(blacklistLock) {
+        synchronized(blacklistLock) {
+            blacklist.clear()
+            if (file != null) {
                 try {
-                    blacklist.clear()
                     val loadedWords = mutableSetOf<String>()
                     if (file.isFile) {
                         loadedWords.addAll(
@@ -1430,11 +1569,11 @@ private class DictionaryGroup(
                         }
                     }
                     blacklist.addAll(loadedWords)
-                    rebuildCompiledPatterns()
-                } catch (e: IOException) {
+                } catch (e: Exception) {
                     Log.e(TAG, "Exception while trying to read blacklist from ${file.name}", e)
                 }
             }
+            rebuildCompiledPatterns()
         }
     }
 
@@ -1487,7 +1626,37 @@ private class DictionaryGroup(
     }
 
     companion object {
+        // outlives the group, so a change to the blacklist is still saved when the dictionaries are reset
+        private val blacklistLock = Any() // shared, as an old group may still be writing the file
+        private val blacklistWriter = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
         private val TAG = DictionaryGroup::class.java.simpleName
         const val MAX_CONFIDENCE = 2
+        private val REGEX_SPECIAL_CHARS = Regex("""[\\^$.|?*+()\[\]{}]""")
     }
+}
+
+/**
+ * The form of a typed [word] that may be added to the personal dictionary, or null when the word is known. That includes
+ * a capitalized word whose lowercase form is known: German "Sie" must not be learned from "sie" (#1243).
+ */
+internal fun unknownWordToLearn(word: String, wasAutoCapitalized: Boolean, locale: Locale, isValid: (String) -> Boolean): String? {
+    val decapitalized = word.decapitalize(locale)
+    if (isValid(word) || isValid(decapitalized)) return null
+    return if (wasAutoCapitalized) decapitalized else word
+}
+
+/**
+ * The [count] most frequent words of [dictionary] that have more than one letter and are [accepted], best first.
+ * Reads the dictionary once and keeps only the best words, as the typing history can have thousands of them.
+ */
+internal fun mostFrequentWords(dictionary: Dictionary, count: Int, accepted: (String) -> Boolean): List<String> {
+    val best = ArrayList<Pair<String, Int>>(count + 1)
+    dictionary.forEachWord { word, frequency ->
+        if (word.length > 1 && (best.size < count || frequency > best.last().second) && accepted(word)) {
+            val index = best.indexOfFirst { it.second < frequency }
+            best.add(if (index < 0) best.size else index, word to frequency)
+            if (best.size > count) best.removeAt(count)
+        }
+    }
+    return best.map { it.first }
 }

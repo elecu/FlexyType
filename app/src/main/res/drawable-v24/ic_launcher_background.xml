@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <!-- Dark Squircle Background -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M256,0C114.6,0,0,114.6,0,256S114.6,512,256,512,512,397.4,512,256,397.4,0,256,0Z"/>
+    <!-- continues the gradient of the logo, so its edge can't be seen -->
+    <path android:pathData="M0,0h512v512h-512z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="95"
+                android:startY="94"
+                android:endX="417"
+                android:endY="416"
+                android:startColor="#222229"
+                android:endColor="#08080A" />
+        </aapt:attr>
+    </path>
 </vector>

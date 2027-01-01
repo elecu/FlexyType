@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import helium314.keyboard.settings.importFilePicker
+import helium314.keyboard.settings.importScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import helium314.keyboard.settings.dialogs.CancelDownloadButton
+import kotlinx.coroutines.Job
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -39,7 +46,6 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.translation.TranslationLoader
 import helium314.keyboard.settings.FeedbackManager
 import helium314.keyboard.settings.dialogs.PreferenceDialog
-import helium314.keyboard.settings.filePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -52,8 +58,6 @@ import helium314.keyboard.latin.utils.prefs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 @Composable
 fun LoadTranslationPluginPreference(
@@ -64,7 +68,8 @@ fun LoadTranslationPluginPreference(
     onSuccess: (() -> Unit)? = null,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var isDownloading by rememberSaveable { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var remoteVersion by remember { mutableStateOf<String?>(null) }
     var updateAvailable by remember { mutableStateOf(false) }
@@ -87,44 +92,32 @@ fun LoadTranslationPluginPreference(
         if (!hasInternet) return@LaunchedEffect
         isCheckingUpdate = true
         scope.launch(Dispatchers.IO) {
-            try {
-                val url = URL("https://api.github.com/repos/LeanBitLab/LeanType-Translation-Plugin/releases/latest")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL")
-                conn.connect()
-                if (conn.responseCode == 200) {
-                    val response = conn.inputStream.bufferedReader().use { it.readText() }
-                    val match = tagNameRegex.find(response)
-                    if (match != null) {
-                        val tag = match.groupValues[1]
-                        remoteVersion = tag
-                        if (hasPlugin && localVersion != null) {
-                            updateAvailable = isUpdateAvailable(localVersion, tag)
-                        }
-                    }
+            PluginUpdateHelper.fetchLatestReleaseTag("LeanBitLab/LeanType-Translation-Plugin")?.let { tag ->
+                remoteVersion = tag
+                if (hasPlugin && localVersion != null) {
+                    updateAvailable = PluginUpdateHelper.isUpdateAvailable(localVersion, tag)
                 }
-            } catch (_: Exception) {
-                // ignore network errors
-            } finally {
-                isCheckingUpdate = false
             }
+            isCheckingUpdate = false
         }
     }
 
-    val launcher = filePicker { uri ->
+    val launcher = importFilePicker { uri ->
         val success = TranslationLoader.importPlugin(ctx, uri)
-        showDialog = false
-        if (success) {
-            FeedbackManager.message(ctx, R.string.translation_plugin_loaded_restarting)
-            onSuccess?.invoke()
-            if (restartOnSuccess) {
-                scope.launch {
-                    delay(2000)
-                    Runtime.getRuntime().exit(0)
+        return@importFilePicker {
+            showDialog = false
+            if (success) {
+                FeedbackManager.message(ctx, R.string.translation_plugin_loaded_restarting)
+                onSuccess?.invoke()
+                if (restartOnSuccess) {
+                    importScope.launch {
+                        delay(2000)
+                        Runtime.getRuntime().exit(0)
+                    }
                 }
+            } else {
+                FeedbackManager.message(ctx, R.string.load_translation_plugin_failed)
             }
-        } else {
-            FeedbackManager.message(ctx, R.string.load_translation_plugin_failed)
         }
     }
 
@@ -146,15 +139,22 @@ fun LoadTranslationPluginPreference(
 
         isDownloading = true
         downloadProgress = 0f
-        scope.launch(Dispatchers.IO) {
+        downloadJob = scope.launch(Dispatchers.IO) {
             try {
                 val tag = remoteVersion ?: "latest"
-                val tempFile = File(ctx.cacheDir, "temp_translation_plugin.apk")
+                val tempFile = File(ctx.cacheDir, "temp_translation_plugin_${System.currentTimeMillis()}.apk")
+                coroutineContext.job.invokeOnCompletion { tempFile.delete() } // also after a failed or cancelled download
                 val downloaded = TranslationLoader.downloadPluginApk(ctx, tag, tempFile) { prog ->
+                    ensureActive() // stops the download after Cancel
                     scope.launch(Dispatchers.Main) {
                         downloadProgress = prog
                     }
                 }
+                if (!isActive) {
+                    tempFile.delete()
+                    return@launch
+                }
+                downloadJob = null // too late to cancel, hides the button while installing
                 if (!downloaded) {
                     throw IOException("Failed to download translation plugin APK")
                 }
@@ -170,7 +170,7 @@ fun LoadTranslationPluginPreference(
                         onSuccess?.invoke()
                         showDialog = false
                         if (restartOnSuccess) {
-                            scope.launch {
+                            importScope.launch {
                                 delay(2000)
                                 Runtime.getRuntime().exit(0)
                             }
@@ -235,20 +235,23 @@ fun LoadTranslationPluginPreference(
                                     .padding(top = 8.dp)
                             )
                         }
+                        if (downloadJob != null) CancelDownloadButton {
+                            downloadJob?.cancel()
+                            isDownloading = false
+                            downloadProgress = 0f
+                        }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (!hasPlugin || updateAvailable) {
                             Button(
                                 onClick = { startDownload() },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(if (updateAvailable) stringResource(R.string.updates_badge_update) else stringResource(R.string.button_download))
+                                Text(if (updateAvailable) stringResource(R.string.updates_badge_update) else stringResource(R.string.download))
                             }
                         }
                         if (!hasPlugin) {
@@ -262,9 +265,9 @@ fun LoadTranslationPluginPreference(
                                         launcher.launch(intent)
                                     } catch (_: Exception) { }
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(stringResource(R.string.button_load_from_file))
+                                Text(stringResource(R.string.button_import))
                             }
                         }
                         if (hasPlugin) {
@@ -275,7 +278,7 @@ fun LoadTranslationPluginPreference(
                                     onSuccess?.invoke()
                                     showDialog = false
                                     if (restartOnSuccess) {
-                                        scope.launch {
+                                        importScope.launch {
                                             delay(2000)
                                             Runtime.getRuntime().exit(0)
                                         }
@@ -285,9 +288,9 @@ fun LoadTranslationPluginPreference(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(stringResource(R.string.load_translation_plugin_button_delete))
+                                Text(stringResource(R.string.delete))
                             }
                         }
                     }
@@ -303,26 +306,6 @@ fun LoadTranslationPluginPreference(
         }
     }
 }
-
-private fun isUpdateAvailable(local: String, remote: String): Boolean {
-    val cleanLocal = local.removePrefix("v").trim()
-    val cleanRemote = remote.removePrefix("v").trim()
-    if (cleanLocal == cleanRemote) return false
-
-    val localParts = cleanLocal.split(".").mapNotNull { it.toIntOrNull() }
-    val remoteParts = cleanRemote.split(".").mapNotNull { it.toIntOrNull() }
-
-    val maxLength = maxOf(localParts.size, remoteParts.size)
-    for (i in 0 until maxLength) {
-        val localPart = localParts.getOrElse(i) { 0 }
-        val remotePart = remoteParts.getOrElse(i) { 0 }
-        if (remotePart > localPart) return true
-        if (localPart > remotePart) return false
-    }
-    return false
-}
-
-private val tagNameRegex = "\"tag_name\"\\s*:\\s*\"([^\"]+)\"".toRegex()
 
 @Composable
 fun TranslationModePreference() {

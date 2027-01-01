@@ -99,8 +99,8 @@ class FleksyGestureHandler(
 
     /**
      * Classic Fleksy 2-finger vertical gesture:
-     * Swipe down: one size smaller; from the smallest size: Minimal 30% -> Invisible 0%
-     * Swipe up:   Invisible 0% -> Minimal 30% -> visible, then one size larger
+     * Swipe down: one size smaller; from the smallest size on through [FleksyTransparency.MODES]
+     * Swipe up:   back to visible the same way, then one size larger
      */
     private fun handleTwoFingerVerticalSwipe(isDown: Boolean) {
         val prefs = latinIME.prefs()
@@ -110,7 +110,8 @@ class FleksyGestureHandler(
         val index = sizes.indexOfFirst { it.first == stored }.takeIf { it >= 0 }
             ?: sizes.indexOfFirst { it.first == Defaults.PREF_FLEKSY_SIZE_PRESET }
 
-        fun setInvisibleMode(mode: Int, label: String): String {
+        fun setInvisibleMode(next: Pair<Int, String>): String {
+            val (mode, label) = next
             prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, mode) }
             return label
         }
@@ -120,23 +121,22 @@ class FleksyGestureHandler(
             return "Size: $label"
         }
 
+        val nextMode = FleksyTransparency.next(invMode, isDown)
         val label: String = if (isDown) {
             when {
                 invMode == Settings.FLEKSY_INVISIBLE_OFF && index > 0 -> setSize(index - 1)
-                invMode == Settings.FLEKSY_INVISIBLE_OFF -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_MINIMAL, "Minimal")
-                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_FULL, "Invisible")
+                nextMode != null -> setInvisibleMode(nextMode)
                 else -> "Invisible"
             }
         } else {
             when {
-                invMode == Settings.FLEKSY_INVISIBLE_FULL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_MINIMAL, "Minimal")
-                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_OFF, "Visible")
+                nextMode != null -> setInvisibleMode(nextMode)
                 index < sizes.lastIndex -> setSize(index + 1)
                 else -> "Size: ${sizes[index].second}"
             }
         }
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
-        KeyboardSwitcher.getInstance().updateKeyboardTheme(latinIME)
+        KeyboardSwitcher.getInstance().updateKeyboardTheme(latinIME.displayContext ?: latinIME)
         Toast.makeText(latinIME, label, Toast.LENGTH_SHORT).show()
     }
 

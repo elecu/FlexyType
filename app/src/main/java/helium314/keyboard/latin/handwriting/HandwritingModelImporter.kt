@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.handwriting
 
+import helium314.keyboard.latin.utils.replaceFile
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import helium314.keyboard.compat.contentLengthLongCompat
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.utils.locale
 import java.io.File
@@ -195,58 +197,6 @@ object HandwritingModelImporter {
         return null
     }
 
-    fun importAutoDetectedUris(context: Context, uris: List<Uri>): Set<String> {
-        val importedTags = mutableSetOf<String>()
-        val pendingSharedModels = mutableListOf<Pair<Uri, String>>()
-
-        for (uri in uris) {
-            val filename = getFilename(context, uri) ?: uri.lastPathSegment ?: ""
-            val detectedTag = detectLanguageTag(filename)
-            if (detectedTag != null && detectedTag != "latin") {
-                try {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val ok = importForLanguageFromStream(context, detectedTag, stream, filename)
-                        if (ok) importedTags.add(detectedTag)
-                    }
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Failed auto import for $detectedTag from $uri", e)
-                }
-            } else {
-                pendingSharedModels.add(Pair(uri, filename))
-            }
-        }
-
-        if (importedTags.isNotEmpty()) {
-            for ((uri, filename) in pendingSharedModels) {
-                for (tag in importedTags) {
-                    try {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            importForLanguageFromStream(context, tag, stream, filename)
-                        }
-                    } catch (_: Throwable) {}
-                }
-            }
-        } else if (pendingSharedModels.isNotEmpty()) {
-            val enabledSubtypes = helium314.keyboard.latin.utils.SubtypeSettings.getEnabledSubtypes(true)
-            for (sub in enabledSubtypes) {
-                val tag = sub.locale().toLanguageTag()
-                for ((uri, filename) in pendingSharedModels) {
-                    try {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            val ok = importForLanguageFromStream(context, tag, stream, filename)
-                            if (ok) importedTags.add(tag)
-                        }
-                    } catch (_: Throwable) {}
-                }
-            }
-        }
-
-        if (importedTags.isNotEmpty()) {
-            HandwritingLoader.resetRecognizer()
-        }
-        return importedTags
-    }
-
     fun importForLanguage(context: Context, languageTag: String, uri: Uri): Boolean {
         return importMultipleUrisForLanguage(context, languageTag, listOf(uri))
     }
@@ -311,8 +261,13 @@ object HandwritingModelImporter {
         tempExtractDir.mkdirs()
 
         return try {
-            if (filenameHint.endsWith(".zip", ignoreCase = true)) {
-                ZipInputStream(inputStream.buffered()).use { zipIn ->
+            val input = inputStream.buffered()
+            input.mark(2)
+            // shared files don't always have their name, so look at the content too
+            val isZip = input.read() == 'P'.code && input.read() == 'K'.code
+            input.reset()
+            if (isZip || filenameHint.endsWith(".zip", ignoreCase = true)) {
+                ZipInputStream(input).use { zipIn ->
                     var entry = zipIn.nextEntry
                     while (entry != null) {
                         if (!entry.isDirectory) {
@@ -343,7 +298,7 @@ object HandwritingModelImporter {
                 }
                 val destFile = File(tempExtractDir, destName)
                 FileOutputStream(destFile).use { out ->
-                    inputStream.copyTo(out)
+                    input.copyTo(out)
                 }
             }
 
@@ -356,7 +311,8 @@ object HandwritingModelImporter {
             targetDir.mkdirs()
             for (file in extractedFiles) {
                 val targetFile = File(targetDir, file.name)
-                file.copyTo(targetFile, overwrite = true)
+                // keeps the working model if the copy fails, e.g. when the storage is full
+                check(replaceFile(targetFile, { file.copyTo(it) }) { true }) { "could not install ${file.name}" }
             }
             Log.i(TAG, "Successfully imported handwriting model files for $languageTag (files: ${extractedFiles.map { it.name }} -> $canonicalTag)")
             migrateLegacyModels(context)
@@ -391,7 +347,7 @@ object HandwritingModelImporter {
                     val filename = urlStr.substringAfterLast('/')
                     val baseProgress = index.toFloat() / total
                     val weight = 1f / total
-                    val contentLength = conn.contentLengthLong.takeIf { it > 0 } ?: conn.contentLength.toLong()
+                    val contentLength = conn.contentLengthLongCompat().takeIf { it > 0 } ?: conn.contentLength.toLong()
                     conn.inputStream.use { stream ->
                         FileOutputStream(tempZip).use { fileOut ->
                             FileUtils.copyStreamWithProgress(stream, fileOut, contentLength) { prog ->

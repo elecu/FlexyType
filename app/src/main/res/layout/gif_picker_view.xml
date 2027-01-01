@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <helium314.keyboard.latin.gif.GifPickerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/gif_picker_view"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -20,7 +21,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
             android:contentDescription="@string/action_back"
-            android:tint="?android:attr/textColorPrimary" />
+            app:tint="?android:attr/textColorPrimary" />
 
         <LinearLayout
             android:id="@+id/searchContainer"
@@ -39,7 +40,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/sym_keyboard_search_rounded"
-                android:tint="?android:attr/textColorSecondary"
+                app:tint="?android:attr/textColorSecondary"
                 android:contentDescription="@null" />
 
             <FrameLayout
@@ -91,7 +92,7 @@
                 android:layout_height="28dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_close_rounded"
-                android:tint="?android:attr/textColorSecondary"
+                app:tint="?android:attr/textColorSecondary"
                 android:contentDescription="@string/gif_search_clear"
                 android:visibility="gone" />
         </LinearLayout>
@@ -170,6 +171,24 @@
                 android:layout_marginEnd="6dp" />
         </LinearLayout>
     </HorizontalScrollView>
+
+    <!-- replaces the kind tabs while a pack is open, tapping it closes the pack -->
+    <TextView
+        android:id="@+id/packHeader"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:layout_marginBottom="2dp"
+        android:paddingHorizontal="12dp"
+        android:gravity="center_vertical"
+        android:drawableEnd="@drawable/ic_close_rounded"
+        android:drawablePadding="6dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:contentDescription="@string/gif_pack_close"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 
     <FrameLayout
         android:layout_width="match_parent"

@@ -104,7 +104,7 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
     }
 
     open fun build(): Keyboard {
-        if (!mParams.isHexagonal && mParams.mId.mIsSplitLayout && mParams.mId.isAlphaOrSymbolKeyboard) {
+        if (mParams.mId.isSplit) {
             addSplit()
         }
         addKeysToParams()

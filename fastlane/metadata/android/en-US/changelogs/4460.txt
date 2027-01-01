@@ -1,0 +1,7 @@
+- Added: loading bar for imports, split condition for custom layouts
+- Added: switch for Tasker and other apps that change the layout
+- Changed: less memory use, faster swipe loading (update the swipe plugin to 1.1.1)
+- Changed: color editor in one view with sections
+- Fixed: words typed twice in some forms, deleted words coming back
+- Fixed: Android 6 start crash, downloads on Android 6 to 7.1
+- Fixed: many voice, AI, clipboard, calculator and backup bugs

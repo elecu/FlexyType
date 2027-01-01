@@ -31,7 +31,7 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.CategorizedSettingsScreen
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.Theme
@@ -54,13 +54,12 @@ fun SecondaryLayoutScreen(
 
     val settingsList = remember(customCount, b?.value) {
         val list = mutableListOf<Any?>()
-        // Add non-main and non-custom layouts
-        LayoutType.entries.filter { it != LayoutType.MAIN && !it.name.startsWith("CUSTOM") }.forEach {
-            list.add(Settings.PREF_LAYOUT_PREFIX + it.name)
-            if (it == LayoutType.SYMBOLS) {
-                list.add(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_ARABIC")
-            }
-        }
+        val symbols = listOf(LayoutType.SYMBOLS, LayoutType.MORE_SYMBOLS)
+        val numbers = listOf(LayoutType.NUMBER, LayoutType.NUMBER_ROW, LayoutType.NUMPAD,
+            LayoutType.NUMPAD_LANDSCAPE, LayoutType.PHONE, LayoutType.PHONE_SYMBOLS)
+        // rows before the first title are shown directly, the groups come after them
+        LayoutType.entries.filter { it != LayoutType.MAIN && !it.name.startsWith("CUSTOM") && it !in symbols + numbers }
+            .forEach { list.add(Settings.PREF_LAYOUT_PREFIX + it.name) }
         // Add configured custom layouts
         for (i in 1..customCount) {
             list.add(Settings.PREF_LAYOUT_PREFIX + "CUSTOM$i")
@@ -69,10 +68,17 @@ fun SecondaryLayoutScreen(
             list.add("add_custom_layout")
         }
         list.add("keycodes_reference")
+        list.add(R.string.layout_symbols)
+        list.add(Settings.PREF_LAYOUT_PREFIX + LayoutType.SYMBOLS.name)
+        list.add(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_ARABIC")
+        list.add(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_CJK")
+        list.add(Settings.PREF_LAYOUT_PREFIX + LayoutType.MORE_SYMBOLS.name)
+        list.add(R.string.layout_number)
+        numbers.forEach { list.add(Settings.PREF_LAYOUT_PREFIX + it.name) }
         list
     }
 
-    SearchSettingsScreen(
+    CategorizedSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_secondary_layouts),
         settings = settingsList
@@ -165,7 +171,31 @@ fun createLayoutSettings(context: Context): List<Setting> {
                         defaultLayoutName = "symbols_arabic"
                     )
             }
-            listOf(mainSetting, arabicSetting)
+            val cjkSetting = Setting(context, Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_CJK", R.string.layout_symbols_cjk) { setting ->
+                val ctx = LocalContext.current
+                val prefs = ctx.prefs()
+                val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
+                if ((b?.value ?: 0) < 0)
+                    Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+                var showDialog by rememberSaveable { mutableStateOf(false) }
+                val currentLayout = prefs.getString(Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_CJK", "symbols_cjk") ?: "symbols_cjk"
+                val displayName = if (LayoutUtilsCustom.isCustomLayout(currentLayout)) LayoutUtilsCustom.getDisplayName(currentLayout)
+                    else currentLayout.getStringResourceOrName("layout_", ctx)
+                Preference(
+                    name = setting.title,
+                    description = displayName,
+                    onClick = { showDialog = true }
+                )
+                if (showDialog)
+                    LayoutPickerDialog(
+                        onDismissRequest = { showDialog = false },
+                        setting = setting,
+                        layoutType = LayoutType.SYMBOLS,
+                        prefKey = Settings.PREF_LAYOUT_PREFIX + "SYMBOLS_CJK",
+                        defaultLayoutName = "symbols_cjk"
+                    )
+            }
+            listOf(mainSetting, arabicSetting, cjkSetting)
         } else {
             listOf(mainSetting)
         }

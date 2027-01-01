@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.cjk
 
+import helium314.keyboard.latin.common.Links
 import android.content.Context
 import android.net.Uri
 import android.os.Build
 import dalvik.system.DexClassLoader
+import helium314.keyboard.latin.utils.replaceFile
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.NetworkUtils
 import helium314.keyboard.latin.utils.prefs
 import java.io.File
 import java.util.zip.ZipFile
@@ -27,8 +30,14 @@ object CjkPluginLoader {
     private var activeEngine: ICjkEngine? = null
     private var lastApkModified: Long = 0L
 
+    // A native library (jni_pinyin) can only be loaded by one ClassLoader. The loader must outlive the engine
+    // (release() drops it on every keyboard close), otherwise Pinyin stays unavailable after a re-open.
+    // Keyed by the native lib directory: the conflict is per .so path, and a new plugin APK gets a new directory.
+    private var cachedClassLoader: ClassLoader? = null
+    private var cachedLoaderLibDir: String? = null
+
     fun getTargetAbi(): String {
-        for (abi in Build.SUPPORTED_ABIS) {
+        for (abi in helium314.keyboard.latin.utils.processAbis()) {
             when (abi) {
                 "arm64-v8a" -> return "arm64-v8a"
                 "x86_64" -> return "x86_64"
@@ -67,9 +76,9 @@ object CjkPluginLoader {
         for (urlStr in urlsToTry) {
             try {
                 val url = java.net.URL(urlStr)
-                val conn = url.openConnection() as java.net.HttpURLConnection
+                val conn = NetworkUtils.openDownload(url)
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "HeliboardL")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connect()
 
                 var redirectConn = conn
@@ -80,9 +89,11 @@ object CjkPluginLoader {
                         status == java.net.HttpURLConnection.HTTP_SEE_OTHER) && redirectCount < 5) {
                     val newUrl = redirectConn.getHeaderField("Location")
                     redirectConn.disconnect()
-                    val nextUrl = java.net.URL(newUrl)
-                    redirectConn = nextUrl.openConnection() as java.net.HttpURLConnection
-                    redirectConn.setRequestProperty("User-Agent", "HeliboardL")
+                    val nextUrl = java.net.URL(redirectConn.url, newUrl)
+                    // the downloaded code runs inside the keyboard, never fetch it unencrypted
+                    if (nextUrl.protocol != "https") throw java.io.IOException("Insecure redirect")
+                    redirectConn = NetworkUtils.openDownload(nextUrl)
+                    redirectConn.setRequestProperty("User-Agent", Links.USER_AGENT)
                     redirectConn.connect()
                     status = redirectConn.responseCode
                     redirectCount++
@@ -144,11 +155,15 @@ object CjkPluginLoader {
         context.prefs().edit().putBoolean(PREF_ENABLE_MOCK, enabled).apply()
     }
 
+    @Synchronized
     fun getEngine(context: Context): ICjkEngine? {
         val internalApk = File(context.filesDir, PLUGIN_FILENAME)
         val apkModified = if (internalApk.exists()) internalApk.lastModified() else 0L
         val cached = activeEngine
-        if (cached != null && cached.isAvailable() && (!internalApk.exists() || apkModified == lastApkModified)) {
+        // An accepted engine stays usable until it is released or the plugin changes. isAvailable() only answers for
+        // the language CjkInputManager set last, so checking it here would reload a Japanese-only engine on every key
+        // while a Chinese layout is active.
+        if (cached != null && (!internalApk.exists() || apkModified == lastApkModified)) {
             return cached
         }
         if (cached != null && internalApk.exists() && apkModified != lastApkModified) {
@@ -161,7 +176,7 @@ object CjkPluginLoader {
         if (internalApk.exists() && internalApk.length() > 0L) {
             Log.i(TAG, "Attempting to load CJK engine from internal storage: ${internalApk.absolutePath}")
             val engine = loadEngineInternal(context, internalApk)
-            if (engine != null && engine.isAvailable()) {
+            if (engine != null && isUsable(engine)) {
                 activeEngine = engine
                 lastApkModified = apkModified
                 return engine
@@ -183,20 +198,35 @@ object CjkPluginLoader {
         return null
     }
 
+    /**
+     * Whether a freshly loaded engine supports Chinese or Japanese. A new engine starts in Chinese, so checking only
+     * [ICjkEngine.isAvailable] rejected an engine whose Pinyin library failed although Japanese works. Leaving it set to
+     * Japanese is fine: CjkInputManager sets the subtype's language on the first key for every new engine instance.
+     */
+    private fun isUsable(engine: ICjkEngine): Boolean =
+        engine.isAvailable() || (engine.setLocale("ja") && engine.isAvailable())
+
     private fun loadEngineInternal(context: Context, apkFile: File): ICjkEngine? {
         return try {
             val sharedDir = File(context.filesDir, "cjk/shared").apply { mkdirs() }
             val userDir = File(context.filesDir, "cjk/user").apply { mkdirs() }
+            // first, as getNativeLibDir deletes the libraries of the installed plugin
+            helium314.keyboard.latin.utils.PluginTrust.require(context, apkFile)
             val nativeLibDir = getNativeLibDir(context, apkFile)
+            helium314.keyboard.latin.utils.extractPluginLibs(context, apkFile, nativeLibDir)
+            extractPluginAssets(apkFile, sharedDir)
 
-            extractPluginAssetsAndLibs(apkFile, nativeLibDir, sharedDir)
-
-            val classLoader = PluginClassLoader(
-                apkFile.absolutePath,
-                context.codeCacheDir.absolutePath,
-                nativeLibDir.absolutePath,
-                context.classLoader
-            )
+            val libDirPath = nativeLibDir.absolutePath
+            val classLoader = cachedClassLoader?.takeIf { cachedLoaderLibDir == libDirPath }
+                ?: PluginClassLoader(
+                    apkFile.absolutePath,
+                    context.codeCacheDir.absolutePath,
+                    nativeLibDir.absolutePath,
+                    context.classLoader
+                ).also {
+                    cachedClassLoader = it
+                    cachedLoaderLibDir = libDirPath
+                }
 
             val clazz = classLoader.loadClass(PLUGIN_CLASS_NAME)
             val engine = clazz.getDeclaredConstructor().newInstance() as ICjkEngine
@@ -232,33 +262,13 @@ object CjkPluginLoader {
         return targetDir
     }
 
-    private fun extractPluginAssetsAndLibs(apkFile: File, destLibDir: File, destSharedDir: File) {
-        if (!destLibDir.exists()) destLibDir.mkdirs()
+    private fun extractPluginAssets(apkFile: File, destSharedDir: File) {
         if (!destSharedDir.exists()) destSharedDir.mkdirs()
         try {
-            val zip = ZipFile(apkFile)
+            ZipFile(apkFile).use { zip ->
             val allEntries = zip.entries().asSequence().toList()
-            val targetAbi = Build.SUPPORTED_ABIS.firstOrNull { abi ->
-                allEntries.any { it.name.startsWith("lib/$abi/") && it.name.endsWith(".so") }
-            } ?: getTargetAbi()
             for (entry in allEntries) {
-                if (entry.name.startsWith("lib/$targetAbi/") && entry.name.endsWith(".so")) {
-                    val libName = entry.name.substringAfterLast("/")
-                    val outFile = File(destLibDir, libName)
-                    if (outFile.exists() && outFile.length() != entry.size) {
-                        outFile.delete()
-                    }
-                    if (!outFile.exists()) {
-                        zip.getInputStream(entry).use { input ->
-                            java.io.FileOutputStream(outFile).use { output ->
-                                input.copyTo(output)
-                            }
-                        }
-                    }
-                    outFile.setReadable(true, false)
-                    outFile.setExecutable(true, false)
-                    outFile.setReadOnly()
-                } else if (entry.name.endsWith(".dat") && entry.name.contains("dict")) {
+                if (entry.name.endsWith(".dat") && entry.name.contains("dict")) {
                     val dictName = entry.name.substringAfterLast("/")
                     val outFile = File(destSharedDir, dictName)
                     if (outFile.exists() && outFile.length() != entry.size) {
@@ -275,14 +285,15 @@ object CjkPluginLoader {
                     }
                 }
             }
-            zip.close()
-        } catch (e: Exception) {
+        }
+    } catch (e: Exception) {
             Log.e(TAG, "Error extracting native libs and assets from CJK plugin", e)
         }
     }
 
     fun importPlugin(context: Context, sourceUri: Uri): Boolean = loadPluginFromUri(context, sourceUri)
 
+    @Synchronized
     fun loadPluginFromUri(context: Context, sourceUri: Uri): Boolean {
         return try {
             try {
@@ -290,27 +301,32 @@ object CjkPluginLoader {
             } catch (_: Exception) {}
 
             val targetFile = File(context.filesDir, PLUGIN_FILENAME)
-            if (targetFile.exists()) targetFile.delete()
+            val success = replaceFile(targetFile, write = {
+                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    java.io.FileOutputStream(it).use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: error("the file can't be opened")
+            }) {
+                targetFile.setReadOnly()
+                // a rejected file must not stop the engine in use
+                helium314.keyboard.latin.utils.PluginTrust.require(context, targetFile)
+                activeEngine?.cleanup()
+                activeEngine = null
 
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                java.io.FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
+                val engine = loadEngineInternal(context, targetFile)
+                val accepted = engine != null && isUsable(engine)
+                if (accepted) {
+                    activeEngine = engine
+                    lastApkModified = targetFile.lastModified()
                 }
-            } ?: return false
-
-            targetFile.setReadOnly()
-            activeEngine?.cleanup()
-            activeEngine = null
-
-            val engine = loadEngineInternal(context, targetFile)
-            val success = engine != null && engine.isAvailable()
+                accepted
+            }
             if (success) {
-                activeEngine = engine
                 context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, true).apply()
                 Log.i(TAG, "CJK plugin imported and verified successfully")
             } else {
-                targetFile.delete()
-                context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, false).apply()
+                context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, targetFile.exists()).apply()
                 Log.w(TAG, "CJK plugin verification failed")
             }
             success
@@ -320,6 +336,7 @@ object CjkPluginLoader {
         }
     }
 
+    @Synchronized
     fun importPluginFromTempFile(context: Context, tempFile: File): Boolean {
         return try {
             try {
@@ -327,24 +344,29 @@ object CjkPluginLoader {
             } catch (_: Exception) {}
 
             val targetFile = File(context.filesDir, PLUGIN_FILENAME)
-            if (targetFile.exists()) targetFile.delete()
+            val success = replaceFile(targetFile, write = {
+                tempFile.copyTo(it, overwrite = true)
+                tempFile.delete()
+            }) {
+                targetFile.setReadOnly()
+                // a rejected file must not stop the engine in use
+                helium314.keyboard.latin.utils.PluginTrust.require(context, targetFile)
+                activeEngine?.cleanup()
+                activeEngine = null
 
-            tempFile.copyTo(targetFile, overwrite = true)
-            tempFile.delete()
-
-            targetFile.setReadOnly()
-            activeEngine?.cleanup()
-            activeEngine = null
-
-            val engine = loadEngineInternal(context, targetFile)
-            val success = engine != null && engine.isAvailable()
+                val engine = loadEngineInternal(context, targetFile)
+                val accepted = engine != null && isUsable(engine)
+                if (accepted) {
+                    activeEngine = engine
+                    lastApkModified = targetFile.lastModified()
+                }
+                accepted
+            }
             if (success) {
-                activeEngine = engine
                 context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, true).apply()
                 Log.i(TAG, "CJK plugin imported from temp file and verified successfully")
             } else {
-                targetFile.delete()
-                context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, false).apply()
+                context.prefs().edit().putBoolean(PREF_HAS_PLUGIN, targetFile.exists()).apply()
                 Log.w(TAG, "CJK plugin verification failed")
             }
             success
@@ -354,7 +376,9 @@ object CjkPluginLoader {
         }
     }
 
+    @Synchronized
     fun clearUserDictionaries(context: Context) {
+        release() // a loaded engine still has the words and would write them back
         try {
             val userDir = File(context.filesDir, "cjk/user")
             if (userDir.exists()) {
@@ -368,10 +392,13 @@ object CjkPluginLoader {
         }
     }
 
+    @Synchronized
     fun removePlugin(context: Context) {
         try {
             activeEngine?.cleanup()
             activeEngine = null
+            cachedClassLoader = null
+            cachedLoaderLibDir = null
             val apkFile = File(context.filesDir, PLUGIN_FILENAME)
             if (apkFile.exists()) apkFile.delete()
             val nativeLibBase = File(context.filesDir, "plugin_libs")
@@ -384,6 +411,17 @@ object CjkPluginLoader {
             Log.i(TAG, "CJK plugin removed successfully")
         } catch (e: Exception) {
             Log.e(TAG, "Error removing CJK plugin", e)
+        }
+    }
+
+    @Synchronized
+    fun release() {
+        try {
+            activeEngine?.cleanup()
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to clean up active CJK engine", e)
+        } finally {
+            activeEngine = null
         }
     }
 

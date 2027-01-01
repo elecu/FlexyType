@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.voice
 
-import android.content.BroadcastReceiver
+import helium314.keyboard.latin.common.Links
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,17 +16,20 @@ import android.widget.Toast
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.leanbitlab.leantype.voice.ModelImportRequest
+import helium314.keyboard.compat.contentLengthLongCompat
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.NetworkUtils
 import helium314.keyboard.latin.utils.prefs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 object VoiceDownloadDispatcher {
     private const val TAG = "VoiceDownloadDispatcher"
@@ -37,16 +45,42 @@ object VoiceDownloadDispatcher {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    suspend fun downloadAndInstall(
+    // not tied to the dialog, so closing it keeps the download running
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var job: Job? = null
+
+    fun start(context: Context, model: VoiceModelItem, onSuccess: () -> Unit) {
+        val app = context.applicationContext
+        val previous = job
+        downloadingModelId.value = model.id
+        job = scope.launch {
+            try {
+                previous?.join() // a cancelled download uses the same temp file and state until it ends
+                // its own connection: the settings screen closes its one when it is left
+                downloadAndInstall(app, model, VoicePluginManager(app), onSuccess) {
+                    Toast.makeText(app, it, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                if (job === coroutineContext[Job]) downloadingModelId.value = null
+            }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+    }
+
+    private suspend fun downloadAndInstall(
         context: Context,
         model: VoiceModelItem,
         pluginManager: VoicePluginManager,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) = withContext(Dispatchers.IO) {
-        if (!pluginManager.isPluginInstalled()) {
+        // before the download: without the plugin the model cannot be imported
+        if (!pluginManager.bindIfNeeded()) {
             withContext(Dispatchers.Main) {
-                onError(context.getString(R.string.voice_plugin_not_installed))
+                onError(pluginManager.bindError)
             }
             return@withContext
         }
@@ -80,7 +114,7 @@ object VoiceDownloadDispatcher {
             var currentUrl = URL(model.downloadUrl)
             var conn = currentUrl.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", "LeanType-Android")
+            conn.setRequestProperty("User-Agent", Links.USER_AGENT)
             conn.connectTimeout = 15000
             conn.readTimeout = 60000
             conn.connect()
@@ -90,10 +124,11 @@ object VoiceDownloadDispatcher {
                         conn.responseCode == HttpURLConnection.HTTP_MOVED_TEMP ||
                         conn.responseCode == 307 || conn.responseCode == 308) && redirectCount < 8) {
                 val location = conn.getHeaderField("Location") ?: break
-                currentUrl = URL(location)
+                currentUrl = URL(currentUrl, location) // the header may be relative
+                conn.disconnect()
                 conn = currentUrl.openConnection() as HttpURLConnection
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "LeanType-Android")
+                conn.setRequestProperty("User-Agent", Links.USER_AGENT)
                 conn.connectTimeout = 15000
                 conn.readTimeout = 60000
                 conn.connect()
@@ -104,8 +139,9 @@ object VoiceDownloadDispatcher {
                 throw Exception("Server returned HTTP ${conn.responseCode}")
             }
 
-            val totalBytes = conn.contentLengthLong
+            val totalBytes = conn.contentLengthLongCompat()
             var downloadedBytes = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
 
             conn.inputStream.use { input ->
                 FileOutputStream(tempFile).use { output ->
@@ -113,52 +149,65 @@ object VoiceDownloadDispatcher {
                     var bytesRead: Int
                     while (input.read(buffer).also { bytesRead = it } != -1) {
                         output.write(buffer, 0, bytesRead)
+                        digest.update(buffer, 0, bytesRead)
                         downloadedBytes += bytesRead
                         if (totalBytes > 0L) {
                             val prog = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                            withContext(Dispatchers.Main) {
-                                downloadProgress.floatValue = prog
-                            }
+                            ensureActive()
+                            downloadProgress.floatValue = prog // read once per frame, no need to switch threads
                         }
                     }
                 }
             }
 
+            if (!checksumMatches(model.sha256, digest.digest())) {
+                // the catch below deletes the file and reports the failure
+                Log.e(TAG, "Checksum mismatch for ${model.id}")
+                throw Exception(context.getString(R.string.download_failed))
+            }
+
             Log.i(TAG, "Download complete (${tempFile.length()} bytes). Dispatching import to voice plugin...")
 
-            val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            val imported = try {
-                val request = ModelImportRequest(
-                    engineType = model.engineType,
-                    language = model.language,
-                    sha256 = null,
-                    sizeBytes = tempFile.length(),
-                    file = pfd
-                )
-                withTimeoutOrNull(15000L) {
+            ensureActive()
+            // too late to cancel: the plugin goes on importing, so the result must still be recorded
+            withContext(NonCancellable) {
+                val pfd = ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                pluginManager.getOrAwaitEngine()
+                val slot = VoiceModelRegistry.slotOf(model, pluginManager.getInfo()?.contractVersion)
+                val imported = try {
+                    val request = ModelImportRequest(
+                        engineType = slot,
+                        language = model.language,
+                        sha256 = null,
+                        sizeBytes = tempFile.length(),
+                        file = pfd
+                    )
                     pluginManager.bindAndImport(request)
-                } ?: false
-            } finally {
-                try { pfd.close() } catch (_: Exception) {}
-                try { tempFile.delete() } catch (_: Exception) {}
-            }
+                } finally {
+                    try { pfd.close() } catch (_: Exception) {}
+                    try { tempFile.delete() } catch (_: Exception) {}
+                }
 
-            withContext(Dispatchers.Main) {
-                downloadingModelId.value = null
-                downloadProgress.floatValue = 0f
-                if (imported) {
-                    context.prefs().edit().putString("installed_model_${model.engineType}", model.id).apply()
-                    Toast.makeText(context, context.getString(R.string.voice_model_installed_success, model.displayName), Toast.LENGTH_SHORT).show()
-                    onSuccess()
-                } else {
-                    val msg = if (!pluginManager.isPluginInstalled()) {
-                        context.getString(R.string.voice_plugin_not_installed)
+                withContext(Dispatchers.Main) {
+                    downloadingModelId.value = null
+                    downloadProgress.floatValue = 0f
+                    if (imported) {
+                        context.prefs().edit().putString(VoiceModelRegistry.installedModelKey(slot), model.id).apply()
+                        Toast.makeText(context, context.getString(R.string.voice_model_installed_success, model.displayName), Toast.LENGTH_SHORT).show()
+                        onSuccess()
                     } else {
-                        context.getString(R.string.voice_plugin_import_failed)
+                        val msg = if (!pluginManager.isPluginInstalled()) {
+                            context.getString(R.string.voice_plugin_not_installed)
+                        } else {
+                            pluginManager.bindError.ifEmpty { context.getString(R.string.voice_plugin_import_failed) }
+                        }
+                        onError(msg)
                     }
-                    onError(msg)
                 }
             }
+        } catch (e: CancellationException) {
+            tempFile.delete()
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Model download failed", e)
             try { tempFile.delete() } catch (_: Exception) {}
@@ -167,8 +216,16 @@ object VoiceDownloadDispatcher {
                 downloadProgress.floatValue = 0f
                 onError(e.localizedMessage ?: context.getString(R.string.download_failed))
             }
+        } finally {
+            // a cancelled download would otherwise keep all download buttons disabled
+            downloadingModelId.value = null
+            downloadProgress.floatValue = 0f
         }
     }
+
+    /** True if [expected] (hex) is the SHA-256 [actual] */
+    internal fun checksumMatches(expected: String, actual: ByteArray): Boolean =
+        actual.joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
 
     fun fallbackToBrowser(context: Context, model: VoiceModelItem) {
         try {
@@ -182,11 +239,3 @@ object VoiceDownloadDispatcher {
         }
     }
 }
-
-// Retained for backward-compatibility if any pending system downloads exist
-class DownloadCompleteReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        // No-op in modern in-app download architecture
-    }
-}
-

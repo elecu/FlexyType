@@ -34,12 +34,12 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleStandardDebug --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleStandardOptimized --stacktrace 2>&1 | tee build.log
 
       - name: Rename APK
         run: |
           mkdir -p out
-          cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" out/FlexyType.apk
+          cp "$(find app/build/outputs/apk/standard/optimized -name '*.apk' | head -1)" out/FlexyType.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

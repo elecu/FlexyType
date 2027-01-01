@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import helium314.keyboard.keyboard.FleksyTransparency
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.PopupShapeDrawable
 import helium314.keyboard.latin.R
@@ -545,13 +546,9 @@ fun FleksySettingsScreen(
                         prefs.edit { putString(Settings.PREF_EMOJI_SKIN_TONE, tone) }
                         reloadKeyboard()
                     }
-                    FleksyLabel("Invisible mode")
+                    FleksyLabel("Invisible mode (swipe up with two fingers to bring the keyboard back)")
                     FleksyChips(
-                        options = listOf(
-                            Settings.FLEKSY_INVISIBLE_OFF to "Visible",
-                            Settings.FLEKSY_INVISIBLE_MINIMAL to "Minimal",
-                            Settings.FLEKSY_INVISIBLE_FULL to "Invisible"
-                        ),
+                        options = FleksyTransparency.MODES,
                         selected = invisibleMode,
                     ) { mode ->
                         invisibleMode = mode

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import helium314.keyboard.settings.importFilePicker
+import helium314.keyboard.settings.importScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import helium314.keyboard.settings.dialogs.CancelDownloadButton
+import kotlinx.coroutines.Job
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -34,14 +41,11 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.cjk.CjkPluginLoader
 import helium314.keyboard.settings.FeedbackManager
 import helium314.keyboard.settings.dialogs.PreferenceDialog
-import helium314.keyboard.settings.filePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 @Composable
 fun LoadCjkPluginPreference(
@@ -52,7 +56,8 @@ fun LoadCjkPluginPreference(
     onSuccess: (() -> Unit)? = null,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var isDownloading by rememberSaveable { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var remoteVersion by remember { mutableStateOf<String?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
@@ -82,7 +87,7 @@ fun LoadCjkPluginPreference(
     val updateAvailable = remember(localVersion, remoteVersion) {
         val remVersion = remoteVersion
         if (localVersion != null && remVersion != null) {
-            isUpdateAvailable(localVersion, remVersion)
+            PluginUpdateHelper.isUpdateAvailable(localVersion, remVersion)
         } else {
             false
         }
@@ -92,41 +97,30 @@ fun LoadCjkPluginPreference(
         if (!hasInternet) return@LaunchedEffect
         isCheckingUpdate = true
         scope.launch(Dispatchers.IO) {
-            try {
-                val url = URL("https://api.github.com/repos/LeanBitLab/LeanType-CJK-Plugin/releases/latest")
-                val conn = url.openConnection() as HttpURLConnection
-                conn.setRequestProperty("User-Agent", "HeliboardL")
-                conn.connect()
-                if (conn.responseCode == 200) {
-                    val response = conn.inputStream.bufferedReader().use { it.readText() }
-                    val match = tagNameRegex.find(response)
-                    if (match != null) {
-                        remoteVersion = match.groupValues[1]
-                    }
-                }
-            } catch (_: Exception) {
-                // Ignore network errors on background version check
-            } finally {
-                isCheckingUpdate = false
+            PluginUpdateHelper.fetchLatestReleaseTag("LeanBitLab/LeanType-CJK-Plugin")?.let {
+                remoteVersion = it
             }
+            isCheckingUpdate = false
         }
     }
 
-    val launcher = filePicker { uri ->
+    val launcher = importFilePicker { uri ->
         val success = CjkPluginLoader.loadPluginFromUri(ctx, uri)
-        showDialog = false
-        if (success) {
-            FeedbackManager.message(ctx, R.string.cjk_plugin_loaded_restarting)
-            hasPlugin = true
-            onSuccess?.invoke()
-            if (restartOnSuccess) {
-                scope.launch {
-                    delay(2000)
-                    Runtime.getRuntime().exit(0)
+        return@importFilePicker {
+            showDialog = false
+            if (success) {
+                FeedbackManager.message(ctx, R.string.cjk_plugin_loaded_restarting)
+                hasPlugin = true
+                onSuccess?.invoke()
+                if (restartOnSuccess) {
+                    importScope.launch {
+                        delay(2000)
+                        Runtime.getRuntime().exit(0)
+                    }
                 }
+            } else {
+                FeedbackManager.message(ctx, R.string.load_cjk_plugin_failed)
             }
-        } else {
-            FeedbackManager.message(ctx, R.string.load_cjk_plugin_failed)
         }
     }
 
@@ -148,31 +142,34 @@ fun LoadCjkPluginPreference(
 
         isDownloading = true
         downloadProgress = 0f
-        scope.launch(Dispatchers.IO) {
-            val tempFile = File(ctx.cacheDir, "cjk_plugin_download.apk")
-            if (tempFile.exists()) tempFile.delete()
+        downloadJob = scope.launch(Dispatchers.IO) {
+            val tempFile = File(ctx.cacheDir, "cjk_plugin_download_${System.currentTimeMillis()}.apk")
+            coroutineContext.job.invokeOnCompletion { tempFile.delete() } // also after a failed or cancelled download
 
             val downloaded = CjkPluginLoader.downloadPluginApk(ctx, remoteVersion, tempFile) { progress ->
+                ensureActive() // stops the download after Cancel
                 downloadProgress = progress
             }
 
+            if (!isActive) {
+                tempFile.delete()
+                return@launch
+            }
+            downloadJob = null // too late to cancel, hides the button while installing
+
+            val success = downloaded && CjkPluginLoader.importPluginFromTempFile(ctx, tempFile)
             withContext(Dispatchers.Main) {
                 isDownloading = false
                 downloadProgress = 0f
                 showDialog = false
-                if (downloaded) {
-                    val success = CjkPluginLoader.importPluginFromTempFile(ctx, tempFile)
-                    if (success) {
-                        FeedbackManager.message(ctx, R.string.load_cjk_plugin_success)
-                        onSuccess?.invoke()
-                        if (restartOnSuccess) {
-                            scope.launch {
-                                delay(2000)
-                                Runtime.getRuntime().exit(0)
-                            }
+                if (success) {
+                    FeedbackManager.message(ctx, R.string.load_cjk_plugin_success)
+                    onSuccess?.invoke()
+                    if (restartOnSuccess) {
+                        importScope.launch {
+                            delay(2000)
+                            Runtime.getRuntime().exit(0)
                         }
-                    } else {
-                        FeedbackManager.message(ctx, R.string.load_cjk_plugin_failed)
                     }
                 } else {
                     FeedbackManager.message(ctx, R.string.load_cjk_plugin_failed)
@@ -226,23 +223,26 @@ fun LoadCjkPluginPreference(
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
                         )
+                        if (downloadJob != null) CancelDownloadButton {
+                            downloadJob?.cancel()
+                            isDownloading = false
+                            downloadProgress = 0f
+                        }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (!hasPlugin || updateAvailable) {
                             Button(
                                 onClick = { startDownload() },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
                                 val buttonText = when {
                                     updateAvailable -> stringResource(R.string.cjk_plugin_button_update_version, remoteVersion ?: "")
                                     remoteVersion != null -> stringResource(R.string.cjk_plugin_button_download_version, remoteVersion ?: "")
-                                    else -> stringResource(R.string.cjk_plugin_button_download)
+                                    else -> stringResource(R.string.download)
                                 }
                                 Text(buttonText)
                             }
@@ -260,9 +260,9 @@ fun LoadCjkPluginPreference(
                                         launcher.launch(intent)
                                     } catch (_: Exception) {}
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(stringResource(R.string.cjk_plugin_button_load_storage))
+                                Text(stringResource(R.string.button_import))
                             }
                         }
 
@@ -275,7 +275,7 @@ fun LoadCjkPluginPreference(
                                     onSuccess?.invoke()
                                     showDialog = false
                                     if (restartOnSuccess) {
-                                        scope.launch {
+                                        importScope.launch {
                                             delay(2000)
                                             Runtime.getRuntime().exit(0)
                                         }
@@ -285,9 +285,9 @@ fun LoadCjkPluginPreference(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(stringResource(R.string.load_cjk_plugin_button_delete))
+                                Text(stringResource(R.string.delete))
                             }
                         }
                     }
@@ -304,23 +304,3 @@ fun LoadCjkPluginPreference(
         }
     }
 }
-
-private fun isUpdateAvailable(local: String, remote: String): Boolean {
-    val cleanLocal = local.removePrefix("v").trim()
-    val cleanRemote = remote.removePrefix("v").trim()
-    if (cleanLocal == cleanRemote) return false
-
-    val localParts = cleanLocal.split(".").mapNotNull { it.toIntOrNull() }
-    val remoteParts = cleanRemote.split(".").mapNotNull { it.toIntOrNull() }
-
-    val maxLength = maxOf(localParts.size, remoteParts.size)
-    for (i in 0 until maxLength) {
-        val localPart = localParts.getOrElse(i) { 0 }
-        val remotePart = remoteParts.getOrElse(i) { 0 }
-        if (remotePart > localPart) return true
-        if (localPart > remotePart) return false
-    }
-    return false
-}
-
-private val tagNameRegex = "\"tag_name\"\\s*:\\s*\"([^\"]+)\"".toRegex()

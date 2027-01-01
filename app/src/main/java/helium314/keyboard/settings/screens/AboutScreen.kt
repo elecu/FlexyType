@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -66,10 +68,13 @@ fun AboutScreen(
 ) {
     val items = listOf(
         SettingsWithoutKey.APP,
+        SettingsWithoutKey.SETUP_WIZARD,
         SettingsWithoutKey.VERSION,
+        SettingsWithoutKey.RESTART_IME,
         SettingsWithoutKey.LICENSE,
         SettingsWithoutKey.GITHUB,
         SettingsWithoutKey.SAVE_LOG,
+        SettingsWithoutKey.SOCIAL_LINKS,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -79,6 +84,13 @@ fun AboutScreen(
 }
 
 fun createAboutSettings(context: Context) = listOf(
+    Setting(context, SettingsWithoutKey.SOCIAL_LINKS, R.string.updates_community_title) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = it.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(12.dp))
+            SocialLinksRow()
+        }
+    },
     Setting(context, SettingsWithoutKey.APP, R.string.english_ime_name, R.string.app_slogan) {
         Preference(
             name = "FlexyType",
@@ -87,11 +99,22 @@ fun createAboutSettings(context: Context) = listOf(
             icon = R.mipmap.ic_launcher_round
         )
     },
+    Setting(context, SettingsWithoutKey.SETUP_WIZARD, R.string.setup_wizard_title, R.string.setup_welcome_summary) {
+        val ctx = LocalContext.current
+        Preference(
+            name = it.title,
+            description = it.description,
+            onClick = {
+                (ctx.getActivity() as? SettingsActivity)?.reopenWelcomeWizard()
+            },
+            icon = R.drawable.ic_ime_switcher
+        )
+    },
     Setting(context, SettingsWithoutKey.VERSION, R.string.version) {
         var count by rememberSaveable { mutableIntStateOf(0) }
         val ctx = LocalContext.current
         val prefs = ctx.prefs()
-        val versionDescription = stringResource(R.string.version_text, BuildConfig.VERSION_NAME)
+        val versionDescription = stringResource(R.string.version_text, BuildConfig.VERSION_NAME + BuildConfig.BETA_SUFFIX) + " ($buildName)"
         Preference(
             name = it.title,
             description = versionDescription,
@@ -105,6 +128,34 @@ fun createAboutSettings(context: Context) = listOf(
             },
             icon = R.drawable.ic_settings_about
         )
+    },
+    Setting(context, SettingsWithoutKey.RESTART_IME, R.string.restart_ime_title, R.string.restart_ime_summary) {
+        val ctx = LocalContext.current
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        Preference(
+            name = it.title,
+            description = it.description,
+            onClick = { showDialog = true },
+            icon = R.drawable.ic_redo
+        )
+        if (showDialog) {
+            ThreeButtonAlertDialog(
+                onDismissRequest = { showDialog = false },
+                onConfirmed = {
+                    showDialog = false
+                    val intent = Intent(ctx, SettingsActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    }
+                    ctx.startActivity(intent)
+                    Runtime.getRuntime().exit(0)
+                },
+                title = { Text(stringResource(R.string.restart_ime_dialog_title)) },
+                icon = { Icon(painterResource(R.drawable.ic_redo), null) },
+                content = { Text(stringResource(R.string.restart_ime_dialog_message)) },
+                confirmButtonText = stringResource(R.string.restart_ime_confirm),
+                cancelButtonText = stringResource(android.R.string.cancel)
+            )
+        }
     },
     Setting(context, SettingsWithoutKey.LICENSE, R.string.license, R.string.gnu_gpl) {
         val ctx = LocalContext.current
@@ -346,4 +397,10 @@ private fun Preview() {
             AboutScreen {  }
         }
     }
+}
+
+/** Which of the release APKs this is, e.g. "Standard" or "Offline Lite" */
+internal val buildName = BuildConfig.FLAVOR.replaceFirstChar { it.uppercase() } + when {
+    BuildConfig.LITE -> " Lite"
+    else -> ""
 }

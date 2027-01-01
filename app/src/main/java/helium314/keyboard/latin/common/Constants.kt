@@ -10,15 +10,19 @@ object Links {
     const val DICTIONARY_NORMAL_SUFFIX = "dictionaries/"
     const val DICTIONARY_EXPERIMENTAL_SUFFIX = "dictionaries_experimental/"
     const val DICTIONARY_EMOJI_CLDR_SUFFIX = "emoji_cldr_signal_dictionaries/"
+    // beta builds add their suffix (-beta1) so a server can tell them from the stable release
+    val USER_AGENT = "LeanType/${BuildConfig.VERSION_NAME}${BuildConfig.BETA_SUFFIX} (Android)"
     // LeanBitBoard fork repo
-    const val GITHUB = "https://github.com/LeanBitLab/HeliboardL"
+    const val GITHUB = "https://github.com/LeanBitLab/LeanType"
     const val LICENSE = "$GITHUB/blob/main/LICENSE"
-    const val SPONSOR = "https://github.com/sponsors/LeanBitLab"
-    const val OPEN_COLLECTIVE = "https://opencollective.com/leanbitlab-org"
-    const val GITHUB_RELEASES_API = "https://api.github.com/repos/LeanBitLab/HeliboardL/releases/latest"
-    const val GITHUB_RELEASES_PAGE = "https://github.com/LeanBitLab/HeliboardL/releases"
+    const val SPONSOR = "https://github.com/sponsors/LeanBitLab?frequency=recurring"
+    const val OPEN_COLLECTIVE = "https://opencollective.com/leanbitlab-org/donate/5/month"
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType/releases/latest"
+    const val GITHUB_RELEASES_PAGE = "$GITHUB/releases"
     const val FEATURES_URL = "$GITHUB/blob/main/docs/FEATURES.md"
     const val KEYCODES_URL = "$FEATURES_URL#30-comprehensive-keycodes--actions-reference"
+    const val TEXT_EXPANDER_GUIDE_URL = "$FEATURES_URL#12-versatile-text-expander--modifiers"
+    const val CUSTOM_TEXT_STYLES_GUIDE_URL = "$FEATURES_URL#46-custom-text-styles"
     // Original HeliBoard wiki and community links
     const val ORIGINAL_GITHUB = "https://github.com/Helium314/HeliBoard"
     const val LAYOUT_WIKI_URL = "$ORIGINAL_GITHUB/wiki/2.-Layouts"
@@ -28,6 +32,7 @@ object Links {
     // Voice Plugin Links
     const val VOICE_PLUGIN_REPO = "https://github.com/LeanBitLab/LeanType-Voice-Plugin"
     const val VOICE_PLUGIN_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType-Voice-Plugin/releases/latest"
+    const val VOICE_PLUGIN_MODELS_URL = "$VOICE_PLUGIN_REPO/blob/master/docs/MODELS.md"
     // GIF Plugin Links
     const val GIF_PLUGIN_REPO = "https://github.com/LeanBitLab/LeanType-Gif-Plugin"
     const val GIF_PLUGIN_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType-Gif-Plugin/releases/latest"
@@ -37,6 +42,7 @@ object Links {
     const val REDDIT = "https://www.reddit.com/r/LeanBitLab_/"
     const val X_TWITTER = "https://x.com/LeanBitLab"
     const val YOUTUBE = "https://www.youtube.com/@LeanBitLab"
+    const val DISCORD = "https://discord.gg/StrXS7PZqm"
 }
 
 val combiningRange = 0x300..0x35b
@@ -64,6 +70,12 @@ object Constants {
          * [helium314.keyboard.latin.settings.SettingsValues.mGestureFloatingPreviewTextEnabled]
          */
         const val NO_FLOATING_GESTURE_PREVIEW = "noGestureFloatingPreview"
+
+        /**
+         * The private IME option used to stop the keyboard from learning what is typed into a given
+         * text field, like the incognito mode. Set on the search fields of the settings.
+         */
+        const val NO_LEARNING = "noLearning"
     }
 
     object Subtype {
@@ -115,8 +127,12 @@ object Constants {
             /** Overrides the general "more popups" setting */
             const val MORE_POPUPS = "MorePopups"
 
+
             /** Overrides the general "localized number row" setting */
             const val LOCALIZED_NUMBER_ROW = "LocalizedNumberRow"
+
+            /** Overrides the general "localized numbers in popups" setting */
+            const val LOCALIZED_NUMBERS_IN_POPUPS = "LocalizedNumbersInPopups"
         }
     }
 
@@ -163,6 +179,8 @@ object Constants {
     }
 
     const val CUSTOM_CODE_SHOW_INPUT_METHOD_PICKER = 1
+    /** like the language switch key, following "Language switch key behavior" */
+    const val CUSTOM_CODE_SWITCH_LANGUAGE = 2
 
     const val CODE_ENTER = '\n'.code
     const val CODE_TAB = '\t'.code

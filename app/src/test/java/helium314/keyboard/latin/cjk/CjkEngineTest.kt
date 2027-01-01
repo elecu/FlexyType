@@ -36,6 +36,23 @@ class CjkEngineTest {
     }
 
     @Test
+    fun testOnlyLatinCommaAndPeriodOfJapaneseOnesAreKeptLatin() {
+        fun picked(parent: Char?, char: Char): Boolean {
+            var result = false
+            CjkInputManager.sendPopupKey(parent?.code, char.code) { result = CjkInputManager.pickedLatinPunctuation == char.code }
+            assertFalse(CjkInputManager.pickedLatinPunctuation == char.code) // only while the key is sent
+            return result
+        }
+        assertTrue(picked('、', ','))
+        assertTrue(picked('。', '.'))
+        assertFalse(picked('、', '.'))
+        assertFalse(picked('。', ','))
+        assertFalse(picked('@', ','))
+        assertFalse(picked('n', '!'))
+        assertFalse(picked(null, '.'))
+    }
+
+    @Test
     fun testMockPinyinEngineComposition() {
         val engine = MockPinyinEngine()
         engine.init(androidx.test.core.app.ApplicationProvider.getApplicationContext(), "", "")
@@ -88,6 +105,48 @@ class CjkEngineTest {
     }
 
     @Test
+    fun testMockPinyinEnginePreservesUppercaseLetters() {
+        val engine = MockPinyinEngine()
+        engine.init(androidx.test.core.app.ApplicationProvider.getApplicationContext(), "", "")
+
+        // Type "WiFi" (Shift + W, i, Shift + F, i)
+        assertTrue(engine.processKey('W'.code))
+        assertTrue(engine.processKey('i'.code))
+        assertTrue(engine.processKey('F'.code))
+        assertTrue(engine.processKey('i'.code))
+
+        val ctx = engine.getContext()
+        assertNotNull(ctx)
+        assertEquals("WiFi", ctx?.preedit)
+        assertEquals("WiFi", ctx?.candidates?.firstOrNull()?.text)
+
+        // Enter commits "WiFi"
+        assertTrue(engine.processKey(KeycodeTranslator.XK_RETURN))
+        assertEquals("WiFi", engine.getCommit())
+        assertNull(engine.getContext())
+    }
+
+    @Test
+    fun testMockPinyinEngineShiftCapitalizedPinyin() {
+        val engine = MockPinyinEngine()
+        engine.init(androidx.test.core.app.ApplicationProvider.getApplicationContext(), "", "")
+
+        // Type "Ni" (Shift + N, i)
+        assertTrue(engine.processKey('N'.code))
+        assertTrue(engine.processKey('i'.code))
+
+        val ctx = engine.getContext()
+        assertNotNull(ctx)
+        assertEquals("Ni", ctx?.preedit)
+        // Candidates for "ni" are matched case-insensitively
+        assertTrue(ctx?.candidates?.any { it.text == "你" } == true)
+
+        // Enter commits raw Latin text "Ni"
+        assertTrue(engine.processKey(KeycodeTranslator.XK_RETURN))
+        assertEquals("Ni", engine.getCommit())
+    }
+
+    @Test
     fun testMockPinyinEngineNumberCandidateSelection() {
         val engine = MockPinyinEngine()
         engine.init(androidx.test.core.app.ApplicationProvider.getApplicationContext(), "", "")
@@ -123,6 +182,48 @@ class CjkEngineTest {
     }
 
     @Test
+    fun testTextClearedByTheAppDoesNotComeBack() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        CjkPluginLoader.setMockEnabled(context, true)
+        val manager = CjkInputManager.getInstance(context)
+        val zhSubtype = helium314.keyboard.latin.RichInputMethodSubtype.get(
+            android.view.inputmethod.InputMethodSubtype.InputMethodSubtypeBuilder()
+                .setSubtypeLocale("zh_CN")
+                .setSubtypeExtraValue("KeyboardLayoutSet=MAIN:qwerty,CjkEngine")
+                .build()
+        )
+        val ic = android.view.inputmethod.BaseInputConnection(android.view.View(context), true)
+        val text = ic.editable!!
+        fun type(char: Char) = manager.onEvent(Event.createSoftwareKeypressEvent(char.code, 0, 0, 0, false), ic, zhSubtype, false)
+        try {
+            type('n')
+            val afterOneKey = text.toString()
+            type('i')
+            // a late update from before the composition: the text is still there
+            manager.onUpdateSelection(1, 1, 0, 0, -1, -1, ic)
+            assertTrue(manager.isComposing)
+
+            text.clear()
+            manager.onUpdateSelection(2, 2, 0, 0, -1, -1, ic)
+            assertFalse(manager.isComposing)
+            type('n')
+            assertEquals(afterOneKey, text.toString())
+
+            // setText() restarts the input, a restart with the text still there changes nothing
+            manager.onStartInputView(null, true, ic)
+            assertTrue(manager.isComposing)
+            text.clear()
+            manager.onStartInputView(null, true, ic)
+            assertFalse(manager.isComposing)
+            type('n')
+            assertEquals(afterOneKey, text.toString())
+        } finally {
+            manager.clearComposition()
+            CjkPluginLoader.release()
+        }
+    }
+
+    @Test
     fun testOnUpdateSelectionClearsWhenCursorMovesOutsideSpan() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val manager = CjkInputManager.getInstance(context)
@@ -150,6 +251,57 @@ class CjkEngineTest {
             composingSpanStart = 2, composingSpanEnd = 5
         )
         assertFalse(manager.isComposing)
+    }
+
+    @Test
+    fun testPasswordsAreNotSentToTheEngine() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        CjkPluginLoader.setMockEnabled(context, true)
+        val manager = CjkInputManager.getInstance(context)
+        val zhSubtype = helium314.keyboard.latin.RichInputMethodSubtype.get(
+            android.view.inputmethod.InputMethodSubtype.InputMethodSubtypeBuilder()
+                .setSubtypeLocale("zh_CN")
+                .setSubtypeExtraValue("KeyboardLayoutSet=MAIN:qwerty,CjkEngine")
+                .build()
+        )
+        val key = Event.createSoftwareKeypressEvent('n'.code, 0, 0, 0, false)
+        try {
+            assertTrue(manager.onEvent(key, null, zhSubtype, isPasswordField = false))
+            assertTrue(manager.isComposing)
+            // also ends what was started before
+            assertFalse(manager.onEvent(key, null, zhSubtype, isPasswordField = true))
+            assertFalse(manager.isComposing)
+        } finally {
+            manager.clearComposition()
+            CjkPluginLoader.release()
+        }
+    }
+
+    @Test
+    fun testKeyForTheEditorEndsTheComposition() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        CjkPluginLoader.setMockEnabled(context, true)
+        val manager = CjkInputManager.getInstance(context)
+        val zhSubtype = helium314.keyboard.latin.RichInputMethodSubtype.get(
+            android.view.inputmethod.InputMethodSubtype.InputMethodSubtypeBuilder()
+                .setSubtypeLocale("zh_CN")
+                .setSubtypeExtraValue("KeyboardLayoutSet=MAIN:qwerty,CjkEngine")
+                .build()
+        )
+        fun type(code: Int, keyCode: Int = 0) =
+            manager.onEvent(Event.createSoftwareKeypressEvent(code, keyCode, 0, 0, false), null, zhSubtype, false)
+        try {
+            assertTrue(type('n'.code))
+            // shift is not text, the composition goes on
+            assertFalse(type(Event.NOT_A_CODE_POINT, helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.SHIFT))
+            assertTrue(manager.isComposing)
+            assertFalse(type('@'.code))
+            assertFalse(manager.isComposing)
+            assertNull(CjkPluginLoader.getEngine(context)?.getContext())
+        } finally {
+            manager.clearComposition()
+            CjkPluginLoader.release()
+        }
     }
 
     @Test

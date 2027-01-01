@@ -187,6 +187,7 @@ object AppUpgrade {
             // rename other custom layouts
             LayoutUtilsCustom.onLayoutFileChanged()
             File(DeviceProtectedUtils.getFilesDir(context), "layouts").listFiles()?.forEach {
+                if (it.isDirectory) return@forEach // already the newer folders, from a backup without a version
                 val newFile = getCustomLayoutFile(it.name.substringBeforeLast(".") + ".", context)
                 if (newFile.name == it.name) return@forEach
                 if (newFile.exists()) newFile.delete() // should never happen
@@ -616,7 +617,7 @@ object AppUpgrade {
                 } else if (key == "one_handed_mode_gravity_p_false") {
                     e.putInt(createPrefKeyForBooleanSettings(Settings.PREF_ONE_HANDED_GRAVITY_PREFIX, 1, 2), value as Int)
                 } else if (key == "keyboard_height_scale") {
-                    e.putFloat(createPrefKeyForBooleanSettings(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, 1, 1), value as Float)
+                    e.putFloat(createPrefKeyForBooleanSettings(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, 0, 1), value as Float)
                     e.putFloat(createPrefKeyForBooleanSettings(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, 1, 1), value)
                 } else {
                     if (key == Settings.PREF_ADDITIONAL_SUBTYPES || key == Settings.PREF_ENABLED_SUBTYPES) {
@@ -642,6 +643,17 @@ object AppUpgrade {
                 putBoolean(Settings.PREF_SUGGEST_PUNCTUATION,
                     !prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS))
             }
+        }
+        if (oldVersion < 4311) {
+            val oldDefaultOrder = "language_priority:true|number:true|symbols:true|layout:true|language:true"
+            if (prefs.getString(Settings.PREF_POPUP_KEYS_ORDER, null) == oldDefaultOrder) {
+                prefs.edit { remove(Settings.PREF_POPUP_KEYS_ORDER) }
+            }
+        }
+        // switching by other apps used to be always on, whoever updates may rely on it
+        // a new install (version 0) saves "off", so its next update does not switch it on
+        if (oldVersion <= 4460 && !prefs.contains(Settings.PREF_AUTOMATION_BROADCASTS)) {
+            prefs.edit { putBoolean(Settings.PREF_AUTOMATION_BROADCASTS, oldVersion > 0) }
         }
         upgradeToolbarPrefs(prefs)
         LayoutUtilsCustom.onLayoutFileChanged() // just to be sure

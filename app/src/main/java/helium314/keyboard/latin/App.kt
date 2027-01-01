@@ -5,11 +5,12 @@ import android.app.Application
 import androidx.emoji2.text.EmojiCompat
 import androidx.emoji2.text.DefaultEmojiCompatConfig
 import androidx.work.Configuration
+import helium314.keyboard.compat.trustLetsEncryptOnAndroid6
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.permissions.PermissionsUtil
+import helium314.keyboard.latin.utils.LanguagePacks
 import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -31,6 +32,8 @@ class App : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        trustLetsEncryptOnAndroid6(this)
+        LanguagePacks.init(this)
         DebugFlags.init(this)
         Settings.init(this)
         val useSystemEmoji = Settings.getInstance().useSystemEmoji()
@@ -49,8 +52,6 @@ class App : Application(), Configuration.Provider {
         Defaults.initDynamicDefaults(this)
         LayoutUtilsCustom.removeMissingLayouts(this) // only after version upgrade
         SupportedEmojis.load(this)
-        // Disabled: OtpNotificationListenerService removed to prevent Play Protect installation blocks
-        // PermissionsUtil.updateNotificationListenerComponent(this, prefs().getBoolean(Settings.PREF_AUTO_READ_OTP, false))
         helium314.keyboard.latin.gif.GifPluginManager.get(this).start()
 
         val packageInfo = packageManager.getPackageInfo(packageName, 0)
@@ -59,6 +60,11 @@ class App : Application(), Configuration.Provider {
             "startup", "Starting ${applicationInfo.processName} version ${packageInfo.versionName} (${
                 packageInfo.versionCode
             }) on Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
+        )
+        val config = resources.configuration
+        Log.i(
+            "startup", "Device ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, screen ${config.screenWidthDp}x${config.screenHeightDp}dp " +
+                "(smallest ${config.smallestScreenWidthDp}dp, density ${resources.displayMetrics.densityDpi}dpi)"
         )
     }
 

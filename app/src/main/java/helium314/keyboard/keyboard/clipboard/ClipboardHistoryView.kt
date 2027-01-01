@@ -2,26 +2,32 @@
 
 package helium314.keyboard.keyboard.clipboard
 
+import helium314.keyboard.latin.utils.keyboardPillBackground
+import helium314.keyboard.latin.utils.keyboardSearchBarBackground
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.text.method.ScrollingMovementMethod
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import kotlin.math.abs
 import android.widget.ImageButton
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.drawable.GradientDrawable
-import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.keyboard.InlineCursorTextView
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardId
 import helium314.keyboard.keyboard.KeyboardLayoutSet
@@ -38,6 +44,9 @@ import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.common.moveByCharacters
+import helium314.keyboard.latin.common.startOfLastCharacter
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
@@ -49,11 +58,12 @@ import helium314.keyboard.latin.utils.getCodeForToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKeyLongClick
 import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
 import helium314.keyboard.latin.utils.dpToPx
-import helium314.keyboard.latin.utils.isDarkColor
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.setToolbarButtonsActivatedStateOnPrefChange
 
 @SuppressLint("CustomViewStyleable")
+private const val UNPIN_ICON_ROTATION = 45f
+
 class ClipboardHistoryView @JvmOverloads constructor(
         context: Context,
         attrs: AttributeSet?,
@@ -111,14 +121,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
         setMeasuredDimension(width, height)
     }
 
-    private lateinit var searchBar: android.widget.EditText
-    private lateinit var clearSearch: android.widget.ImageButton
-    private lateinit var backSearch: android.widget.ImageButton
-    private lateinit var searchOverlay: android.view.View
     private lateinit var emptyViewIcon: android.widget.ImageView
     private lateinit var emptyViewText: android.widget.TextView
     private lateinit var emptyViewContainer: View
-    private lateinit var listContainer: View
 
     private var actionPillOverlay: View? = null
     private var actionPill: View? = null
@@ -128,32 +133,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private var actionSelectButton: ImageButton? = null
     private var activeAnchorView: View? = null
 
-    private var confirmationBar: View? = null
-    private val confirmationDismissRunnable = Runnable { dismissConfirmationBar() }
-    private val confirmationHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var editorInfo: EditorInfo? = null
     // We already have keyboardActionListener property
-
-    private val searchWatcher = object : android.text.TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: android.text.Editable?) {
-            val query = s?.toString() ?: ""
-            clearSearch.visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
-            clipboardAdapter.filter(query)
-            // Empty view logic likely needs adjustment for "search mode" vs "list mode"? 
-            // Actually, if we filter, the list updates. 
-            // In Search Mode, do we see the list? 
-            // "Type query -> Hit Enter -> View returns to filtered list"
-            // So while typing, maybe we DON'T see list?
-            // "redirected to keyboard key page ... indicator showing we are typing"
-            // Let's assume while typing, we just see the input. 
-            // BUT live filtering is nice. I will keep list visible if overlay allows (it sits on top?).
-            // If overlay covers everything, then we don't see it.
-            // Let's follow "redirected to keyboard key page" -> Overlay covers list.
-        }
-    }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun initialize() { // needs to be delayed for access to ClipboardStrip, which is not a child of this view
@@ -176,44 +159,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
             }
         }
         
-        // Search & Empty View init
-        searchOverlay = findViewById(R.id.clipboard_search_overlay)
-        searchBar = findViewById(R.id.clipboard_search_bar)
-        searchBar.isFocusable = false
-        searchBar.isFocusableInTouchMode = false
-        searchBar.showSoftInputOnFocus = false
-        clearSearch = findViewById(R.id.clipboard_clear_search)
-        backSearch = findViewById(R.id.clipboard_search_back)
         emptyViewContainer = findViewById(R.id.clipboard_empty_view)
         emptyViewIcon = findViewById(R.id.clipboard_empty_icon)
         emptyViewText = findViewById(R.id.clipboard_empty_text)
-        
-        // Locate the list container if possible, or just the RecyclerView
-        // Our XML has FrameLayout around list/empty. 
-        // We might want to toggle visibility of that FrameLayout vs Overlay?
-        // Let's assume RecyclerView is enough if Overlay is "match_parent" and on top.
-
-        searchBar.addTextChangedListener(searchWatcher)
-        clearSearch.setOnClickListener { searchBar.setText("") }
-        backSearch.setOnClickListener { stopSearchMode() }
-        
-        // Make sure Enter key submits search
-        searchBar.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                stopSearchMode()
-                return@setOnEditorActionListener true
-            }
-            false
-        }
-        
-        // Coloring
-        colors.setBackground(searchOverlay, ColorType.MAIN_BACKGROUND) // Overlay background
-        searchBar.setTextColor(colors.get(ColorType.KEY_TEXT))
-        val hintColor = colors.get(ColorType.KEY_TEXT)
-        searchBar.setHintTextColor((hintColor and 0x00FFFFFF) or 0x80000000.toInt()) // semi-transparent
-        colors.setColor(clearSearch, ColorType.KEY_ICON)
-        colors.setColor(backSearch, ColorType.KEY_ICON)
-        // Tint empty icon
         val iconColor = colors.get(ColorType.KEY_ICON)
         emptyViewIcon.setColorFilter(iconColor)
         emptyViewText.setTextColor(iconColor)
@@ -233,19 +181,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
                     }
                 }
             })
-        }
-
-        confirmationBar = findViewById(R.id.clipboard_confirmation_bar)
-        confirmationBar?.let { bar ->
-            try {
-                colors.setBackground(bar, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
-                bar.findViewById<TextView>(R.id.clipboard_confirmation_text)?.setTextColor(colors.get(ColorType.KEY_TEXT))
-                bar.findViewById<TextView>(R.id.clipboard_confirmation_button)?.setTextColor(colors.get(ColorType.ACTION_KEY_BACKGROUND))
-            } catch (_: Exception) {}
-            bar.findViewById<View>(R.id.clipboard_confirmation_button)?.setOnClickListener {
-                clipboardHistoryManager.clearHistory()
-                dismissConfirmationBar()
-            }
         }
 
         actionPillOverlay = findViewById(R.id.clipboard_action_pill_overlay)
@@ -306,33 +241,120 @@ class ClipboardHistoryView @JvmOverloads constructor(
         textView.overScrollMode = View.OVER_SCROLL_ALWAYS
     }
 
+    @SuppressLint("WrongConstant")
+    private fun configureEditTextView(textView: TextView) {
+        textView.minLines = 1
+        textView.maxLines = 4
+        textView.setHorizontallyScrolling(false)
+        textView.isVerticalScrollBarEnabled = true
+        textView.movementMethod = ScrollingMovementMethod.getInstance()
+        textView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        textView.isFocusable = false
+        textView.isFocusableInTouchMode = false
+        textView.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+        textView.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+    }
+
+    private var pendingCursorListener: Pair<TextView, View.OnLayoutChangeListener>? = null
+
+    private fun clearPendingCursorVisibility() {
+        pendingCursorListener?.let { (tv, listener) ->
+            tv.removeOnLayoutChangeListener(listener)
+        }
+        pendingCursorListener = null
+    }
+
     private fun ensureCursorVisible(textView: TextView, cursorPos: Int) {
-        if (textView.layout == null) {
-            textView.post { ensureCursorVisible(textView, cursorPos) }
+        clearPendingCursorVisibility()
+        val layout = textView.layout
+        if (layout == null) {
+            if (!textView.isAttachedToWindow || !textView.isShown || textView.windowVisibility != VISIBLE) return
+            val listener = object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    v: View,
+                    left: Int,
+                    top: Int,
+                    right: Int,
+                    bottom: Int,
+                    oldLeft: Int,
+                    oldTop: Int,
+                    oldRight: Int,
+                    oldBottom: Int
+                ) {
+                    textView.removeOnLayoutChangeListener(this)
+                    if (pendingCursorListener?.second === this) {
+                        pendingCursorListener = null
+                    }
+                    if (!textView.isAttachedToWindow || !textView.isShown || textView.windowVisibility != VISIBLE) return
+                    if (textView.layout != null) {
+                        ensureCursorVisible(textView, cursorPos)
+                    }
+                }
+            }
+            pendingCursorListener = textView to listener
+            textView.addOnLayoutChangeListener(listener)
             return
         }
-        val safePos = cursorPos.coerceIn(0, textView.text.length)
-        textView.bringPointIntoView(safePos)
+        val safePos = cursorPos.coerceIn(0, layout.text.length)
+        val density = textView.resources.displayMetrics.density
+        val padH = (32 * density).toInt()
+        val availableWidth = textView.width - textView.totalPaddingLeft - textView.totalPaddingRight
+        if (availableWidth > 0 && layout.lineCount > 0) {
+            val x = layout.getPrimaryHorizontal(safePos).toInt()
+            val scrollX = textView.scrollX
+            if (x - scrollX < padH) {
+                textView.scrollTo((x - padH).coerceAtLeast(0), textView.scrollY)
+            } else if (x - scrollX > availableWidth - padH) {
+                textView.scrollTo(x - availableWidth + padH, textView.scrollY)
+            }
+        }
+        val availableHeight = textView.height - textView.totalPaddingTop - textView.totalPaddingBottom
+        if (availableHeight > 0 && layout.lineCount > 0) {
+            val line = layout.getLineForOffset(safePos)
+            val lineTop = layout.getLineTop(line)
+            val lineBottom = layout.getLineBottom(line)
+            val scrollY = textView.scrollY
+            if (lineTop < scrollY) {
+                textView.scrollTo(textView.scrollX, lineTop)
+            } else if (lineBottom > scrollY + availableHeight) {
+                textView.scrollTo(textView.scrollX, lineBottom - availableHeight)
+            }
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                textView.bringPointIntoView(safePos)
+            } catch (_: Throwable) {}
+        }
     }
     
+    @SuppressLint("ClickableViewAccessibility") // touch listeners handle caret placement, not clicks
     private fun startSearchMode() {
+        if (inEditMode) {
+            stopEditMode(save = false)
+        }
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip ?: return
         clipboardStrip.removeAllViews()
         isSearchModeActive = true
         
         searchBarTextView = InlineCursorTextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                val margin = (4 * resources.displayMetrics.density).toInt()
+                setMargins(margin, margin, margin, margin)
+            }
+            background = keyboardSearchBarBackground(resources)
             gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
             textSize = 16f
             val textColor = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
             setTextColor(textColor)
             cursorColor = textColor
+            isCursorVisible = false
             hint = context.getString(R.string.clipboard_search_hint)
             setHintTextColor(textColor and 0x00FFFFFF or 0x80000000.toInt())
-            setPadding(32, 0, 0, 0)
+            val density = resources.displayMetrics.density
+            setPadding((12 * density).toInt(), 0, 0, 0)
             setOnTouchListener { _, event ->
                 if (event.action == android.view.MotionEvent.ACTION_UP) {
-                    val l = getLayout()
+                    val l = layout
                     if (l != null) {
                         val x = event.x - totalPaddingLeft + scrollX
                         val y = event.y - totalPaddingTop + scrollY
@@ -349,15 +371,15 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.addView(searchBarTextView)
         
         backButton = ImageButton(context).apply {
-             layoutParams = LinearLayout.LayoutParams(
-                 resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width), 
-                 LinearLayout.LayoutParams.MATCH_PARENT
-             )
+             layoutParams = stripKeyLayoutParams()
              setImageResource(R.drawable.ic_close)
              setBackgroundResource(R.drawable.toolbar_key_background)
              setColorFilter(Settings.getValues().mColors.get(ColorType.KEY_ICON))
              Settings.getValues().mColors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-             setOnClickListener { stopSearchMode() }
+             setOnClickListener {
+                 searchQuery.clear()
+                 stopSearchMode()
+             }
         }
         clipboardStrip.addView(backButton)
         
@@ -418,6 +440,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private var editEntry: ClipboardHistoryEntry? = null
     private var editText = StringBuilder()
     private var editCursorPos = 0
+    private var editSelectionStart = -1
+    private var editSelectionEnd = -1
+    private var editCharCountView: TextView? = null
     private var deleteSwipeStartPos = -1
     private var currentDeleteSwipePos = -1
     private lateinit var editTextView: InlineCursorTextView
@@ -425,12 +450,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private var isCursorBlinkVisible = true
     private val cursorBlinkRunnable = object : Runnable {
         override fun run() {
-            if (!inEditMode && !inSearchMode) return
+            if ((!inEditMode && !inSearchMode) || !isAttachedToWindow || windowVisibility != VISIBLE || !isShown) return
             isCursorBlinkVisible = !isCursorBlinkVisible
             if (inEditMode && this@ClipboardHistoryView::editTextView.isInitialized) {
-                editTextView.isCursorVisible = isCursorBlinkVisible
+                editTextView.showInlineCursor = isCursorBlinkVisible
             } else if (inSearchMode && this@ClipboardHistoryView::searchBarTextView.isInitialized) {
-                searchBarTextView.isCursorVisible = isCursorBlinkVisible
+                searchBarTextView.showInlineCursor = isCursorBlinkVisible
             }
             postDelayed(this, 500)
         }
@@ -439,9 +464,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private fun resetCursorBlink() {
         isCursorBlinkVisible = true
         if (inEditMode && this::editTextView.isInitialized) {
-            editTextView.isCursorVisible = true
+            editTextView.showInlineCursor = true
         } else if (inSearchMode && this::searchBarTextView.isInitialized) {
-            searchBarTextView.isCursorVisible = true
+            searchBarTextView.showInlineCursor = true
         }
         removeCallbacks(cursorBlinkRunnable)
         postDelayed(cursorBlinkRunnable, 500)
@@ -450,10 +475,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
     val inEditMode: Boolean
         get() = editEntry != null
 
+    @SuppressLint("ClickableViewAccessibility") // touch listeners handle caret placement, not clicks
     fun startEditMode(entry: ClipboardHistoryEntry) {
-        clipboardRecyclerView.dismissUndoBar()
-        dismissConfirmationBar()
-        val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip ?: return
+        val clipboardStripScrollView = KeyboardSwitcher.getInstance().clipboardStripScrollView
+        val editStrip = KeyboardSwitcher.getInstance().clipboardEditStrip ?: return
         if (inSearchMode) {
             stopSearchMode()
         }
@@ -461,57 +486,66 @@ class ClipboardHistoryView @JvmOverloads constructor(
         editEntry = entry
         editText = StringBuilder(entry.text)
         editCursorPos = editText.length
-
-        clipboardStrip.removeAllViews()
+        editSelectionStart = -1
+        editSelectionEnd = -1
 
         val colors = Settings.getValues().mColors
-        val btnWidth = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width)
+        clipboardStripScrollView?.visibility = View.GONE
+        editStrip.visibility = View.VISIBLE
+        colors.setBackground(editStrip, ColorType.STRIP_BACKGROUND)
 
-        editTextView = InlineCursorTextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            textSize = 16f
-            val textColor = colors.get(ColorType.KEY_TEXT)
-            setTextColor(textColor)
-            cursorColor = textColor
-            setPadding(32, 0, 0, 0)
-            setOnTouchListener { _, event ->
-                if (event.action == android.view.MotionEvent.ACTION_UP) {
-                    val l = getLayout()
-                    if (l != null) {
-                        val x = event.x - totalPaddingLeft + scrollX
-                        val y = event.y - totalPaddingTop + scrollY
-                        val line = l.getLineForVertical(y.toInt().coerceIn(0, (l.height - 1).coerceAtLeast(0)))
-                        val offset = l.getOffsetForHorizontal(line, x)
-                        editCursorPos = offset.coerceIn(0, editText.length)
-                        updateEditDisplay()
+        editTextView = editStrip.findViewById(R.id.clipboard_edit_text)
+        editCharCountView = editStrip.findViewById(R.id.clipboard_edit_char_count)
+        val saveButton = editStrip.findViewById<ImageButton>(R.id.clipboard_edit_save)
+        val cancelButton = editStrip.findViewById<ImageButton>(R.id.clipboard_edit_cancel)
+
+        colors.setColor(saveButton, ColorType.KEY_ICON)
+        colors.setColor(saveButton.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+        saveButton.setOnClickListener { stopEditMode(save = true) }
+
+        colors.setColor(cancelButton, ColorType.KEY_ICON)
+        colors.setColor(cancelButton.background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
+        cancelButton.setOnClickListener { stopEditMode(save = false) }
+
+        val textColor = colors.get(ColorType.KEY_TEXT)
+        editTextView.setTextColor(textColor)
+        editTextView.cursorColor = textColor
+        editTextView.isCursorVisible = false
+
+        editCharCountView?.apply {
+            visibility = View.VISIBLE
+            setTextColor((textColor and 0x00FFFFFF) or 0x80000000.toInt())
+        }
+
+        var touchDownX = 0f
+        var touchDownY = 0f
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        editTextView.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchDownX = event.x
+                    touchDownY = event.y
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (abs(event.x - touchDownX) < slop && abs(event.y - touchDownY) < slop) {
+                        val l = editTextView.layout
+                        if (l != null) {
+                            val x = event.x - editTextView.totalPaddingLeft + editTextView.scrollX
+                            val y = event.y - editTextView.totalPaddingTop + editTextView.scrollY
+                            val line = l.getLineForVertical(y.toInt().coerceIn(0, (l.height - 1).coerceAtLeast(0)))
+                            val offset = l.getOffsetForHorizontal(line, x)
+                            editCursorPos = offset.coerceIn(0, editText.length)
+                            editSelectionStart = -1
+                            editSelectionEnd = -1
+                            updateEditDisplay()
+                        }
                     }
                 }
-                true
             }
+            false
         }
-        configureInlineTextView(editTextView)
-        clipboardStrip.addView(editTextView)
-
-        val saveButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
-            setImageResource(R.drawable.ic_setup_check)
-            setBackgroundResource(R.drawable.toolbar_key_background)
-            setColorFilter(colors.get(ColorType.KEY_ICON))
-            colors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-            setOnClickListener { stopEditMode(save = true) }
-        }
-        clipboardStrip.addView(saveButton)
-
-        val cancelButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
-            setImageResource(R.drawable.ic_close)
-            setBackgroundResource(R.drawable.toolbar_key_background)
-            setColorFilter(colors.get(ColorType.KEY_ICON))
-            colors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-            setOnClickListener { stopEditMode(save = false) }
-        }
-        clipboardStrip.addView(cancelButton)
+        configureEditTextView(editTextView)
 
         findViewById<View>(R.id.clipboard_content_container)?.visibility = View.GONE
         clipboardRecyclerView.visibility = View.GONE
@@ -538,14 +572,16 @@ class ClipboardHistoryView @JvmOverloads constructor(
         editEntry = null
         deleteSwipeStartPos = -1
         currentDeleteSwipePos = -1
+        editSelectionStart = -1
+        editSelectionEnd = -1
+        editCharCountView?.visibility = View.GONE
+        editCharCountView = null
 
-        val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip
-        if (clipboardStrip != null) {
-            clipboardStrip.removeAllViews()
-            toolbarKeys.forEach { clipboardStrip.addView(it) }
-            applyClipboardToolbarKeyLayoutParams()
-            clipboardStrip.post { applyClipboardToolbarKeyLayoutParams() }
-        }
+        val editStrip = KeyboardSwitcher.getInstance().clipboardEditStrip
+        editStrip?.visibility = View.GONE
+
+        val clipboardStripScrollView = KeyboardSwitcher.getInstance().clipboardStripScrollView
+        clipboardStripScrollView?.visibility = View.VISIBLE
 
         setBottomRowLayout(KeyboardId.ELEMENT_CLIPBOARD_BOTTOM_ROW)
 
@@ -564,6 +600,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     private fun updateEditDisplay() {
+        resetCursorBlink()
         updateEditDisplayWithSelection(-1, -1)
     }
 
@@ -572,6 +609,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val colors = Settings.getValues().mColors
         val textColor = colors.get(ColorType.KEY_TEXT)
         editTextView.cursorColor = textColor
+
+        val charCount = editText.length
+        val charCountText = if (selStart >= 0 && selEnd > selStart && selEnd <= charCount) {
+            "${selEnd - selStart}/$charCount"
+        } else {
+            "$charCount"
+        }
+        editCharCountView?.text = charCountText
 
         if (selStart >= 0 && selEnd > selStart && selEnd <= editText.length) {
             val sb = android.text.SpannableStringBuilder(editText)
@@ -582,18 +627,20 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 selEnd,
                 android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
-            editTextView.text = sb
+            editTextView.setText(sb)
             editTextView.showInlineCursor = false
+            removeCallbacks(cursorBlinkRunnable)
             ensureCursorVisible(editTextView, selEnd)
         } else {
-            editTextView.text = editText
+            editTextView.setText(editText.toString())
             editTextView.cursorPos = editCursorPos
-            editTextView.showInlineCursor = isCursorBlinkVisible
+            editTextView.showInlineCursor = true
             ensureCursorVisible(editTextView, editCursorPos)
         }
     }
 
     private fun updateSearchDisplay() {
+        resetCursorBlink()
         updateSearchDisplayWithSelection(-1, -1)
     }
 
@@ -612,13 +659,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 selEnd,
                 android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
-            searchBarTextView.text = sb
+            searchBarTextView.setText(sb)
             searchBarTextView.showInlineCursor = false
+            removeCallbacks(cursorBlinkRunnable)
             ensureCursorVisible(searchBarTextView, selEnd)
         } else {
-            searchBarTextView.text = searchQuery
+            searchBarTextView.setText(searchQuery.toString())
             searchBarTextView.cursorPos = searchCursorPos
-            searchBarTextView.showInlineCursor = isCursorBlinkVisible
+            searchBarTextView.showInlineCursor = true
             ensureCursorVisible(searchBarTextView, searchCursorPos)
         }
     }
@@ -633,8 +681,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     fun startSelectionMode(initialSelectedId: Long? = null) {
         if (!this::clipboardAdapter.isInitialized) return
-        clipboardRecyclerView.dismissUndoBar()
-        dismissConfirmationBar()
         dismissActionPill()
         if (inEditMode) {
             stopEditMode(save = false)
@@ -648,15 +694,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.removeAllViews()
 
         val colors = Settings.getValues().mColors
-        val btnWidth = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width)
 
         val closeButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = stripKeyLayoutParams()
             setImageResource(R.drawable.ic_close)
             setBackgroundResource(R.drawable.toolbar_key_background)
             setColorFilter(colors.get(ColorType.KEY_ICON))
             colors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-            contentDescription = context.getString(R.string.voice_action_cancel)
+            contentDescription = context.getString(android.R.string.cancel)
             setOnClickListener { stopSelectionMode() }
         }
         clipboardStrip.addView(closeButton)
@@ -673,7 +718,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.addView(countTextView)
 
         val selectAllButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = stripKeyLayoutParams()
             setImageResource(R.drawable.ic_select_all_rounded)
             setBackgroundResource(R.drawable.toolbar_key_background)
             setColorFilter(colors.get(ColorType.KEY_ICON))
@@ -692,7 +737,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.addView(selectAllButton)
 
         val pinButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = stripKeyLayoutParams()
             setImageResource(R.drawable.ic_clipboard_pin_rounded)
             setBackgroundResource(R.drawable.toolbar_key_background)
             setColorFilter(colors.get(ColorType.KEY_ICON))
@@ -712,21 +757,18 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardStrip.addView(pinButton)
 
         val deleteButton = ImageButton(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnWidth, LinearLayout.LayoutParams.MATCH_PARENT)
+            layoutParams = stripKeyLayoutParams()
             setImageResource(R.drawable.ic_bin_rounded)
             setBackgroundResource(R.drawable.toolbar_key_background)
             setColorFilter(colors.get(ColorType.KEY_ICON))
             colors.setColor(background, ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-            contentDescription = context.getString(R.string.clipboard_action_delete)
+            contentDescription = context.getString(R.string.delete)
             setOnClickListener {
                 val selected = clipboardAdapter.getSelectedEntries()
                 if (selected.isNotEmpty()) {
                     val deletedList = clipboardHistoryManager.deleteEntries(selected.map { it.id })
+                    if (deletedList.isNotEmpty()) clipboardAdapter.showUndo(deletedList)
                     stopSelectionMode()
-                    if (deletedList.isNotEmpty()) {
-                        clipboardAdapter.refresh()
-                        clipboardRecyclerView.showUndoBar(deletedList)
-                    }
                 }
             }
         }
@@ -788,7 +830,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             btn.contentDescription = context.getString(
                 if (allPinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin
             )
-            btn.setColorFilter(if (allPinned) colors.get(ColorType.CLIPBOARD_PIN) else colors.get(ColorType.KEY_ICON))
+            btn.setColorFilter(colors.get(ColorType.KEY_ICON))
+            btn.rotation = if (allPinned) UNPIN_ICON_ROTATION else 0f
         }
 
         selectionDeleteButton?.let { btn ->
@@ -809,9 +852,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
                     ?.scaleY(1.0f)
                     ?.setDuration(140)
                     ?.setInterpolator(android.view.animation.DecelerateInterpolator())
-                    ?.withEndAction {
-                        anchor.translationZ = 0f
-                    }
                     ?.start()
             }
 
@@ -824,7 +864,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
                     ?.setInterpolator(android.view.animation.AccelerateInterpolator())
                     ?.withEndAction {
                         overlay.visibility = View.GONE
-                        overlay.background = null
                         pill.alpha = 1f
                         pill.scaleX = 1f
                         pill.scaleY = 1f
@@ -832,7 +871,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
                     ?.start()
             } else {
                 overlay.visibility = View.GONE
-                overlay.background = null
             }
             return true
         }
@@ -852,7 +890,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
         activeAnchorView = anchorView
 
         // Animate anchor view lift
-        anchorView.translationZ = 4.dpToPx(resources).toFloat()
         anchorView.animate()
             ?.scaleX(1.025f)
             ?.scaleY(1.025f)
@@ -861,38 +898,16 @@ class ClipboardHistoryView @JvmOverloads constructor(
             ?.start()
 
         val colors = Settings.getValues().mColors
-        val cardBg = colors.get(ColorType.POPUP_KEYS_BACKGROUND)
-        val mainBg = colors.get(ColorType.MAIN_BACKGROUND)
-        val isDark = isDarkColor(mainBg) || isDarkColor(cardBg)
-
-        val pillFillColor = if (isDark) {
-            colors.get(ColorType.TOOL_BAR_EXPAND_KEY_BACKGROUND)
-        } else {
-            Color.WHITE
-        }
-
-        val pillRadius = 24.dpToPx(resources).toFloat()
-        val pillDrawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = pillRadius
-            setColor(pillFillColor)
-        }
-        pill.background = pillDrawable
+        pill.background = keyboardPillBackground(resources)
         pill.clipToOutline = true
         pill.elevation = 8.dpToPx(resources).toFloat()
-
-        overlay.setBackgroundColor(if (isDark) 0x44000000.toInt() else 0x22000000)
 
         // Configure Pin button
         val pinIconRes = if (pinIconId != 0) pinIconId else R.drawable.ic_clipboard_pin_rounded
         pinBtn.setImageResource(pinIconRes)
-        if (entry.isPinned) {
-            pinBtn.contentDescription = context.getString(R.string.clipboard_action_unpin)
-            colors.setColor(pinBtn, ColorType.CLIPBOARD_PIN)
-        } else {
-            pinBtn.contentDescription = context.getString(R.string.clipboard_action_pin)
-            colors.setColor(pinBtn, ColorType.KEY_ICON)
-        }
+        pinBtn.contentDescription = context.getString(if (entry.isPinned) R.string.clipboard_action_unpin else R.string.clipboard_action_pin)
+        colors.setColor(pinBtn, ColorType.KEY_ICON)
+        pinBtn.rotation = if (entry.isPinned) UNPIN_ICON_ROTATION else 0f // the pin icon tilted means unpin
         pinBtn.setOnClickListener {
             dismissActionPill()
             clipboardHistoryManager.toggleClipPinned(entry.id)
@@ -976,13 +991,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     private fun deleteSingleEntry(entry: ClipboardHistoryEntry) {
-        clipboardRecyclerView.dismissUndoBar()
-        dismissConfirmationBar()
         val deleted = clipboardHistoryManager.deleteEntryById(entry.id)
-        if (deleted != null) {
-            clipboardAdapter.refresh()
-            clipboardRecyclerView.showUndoBar(listOf(deleted))
-        }
+        if (deleted != null) clipboardAdapter.showUndo(listOf(deleted))
     }
 
     private val currentBottomRowLayout: Int
@@ -1047,11 +1057,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             val selected = clipboardAdapter.getSelectedEntries()
             if (selected.isNotEmpty()) {
                 val deletedList = clipboardHistoryManager.deleteEntries(selected.map { it.id })
+                if (deletedList.isNotEmpty()) clipboardAdapter.showUndo(deletedList)
                 stopSelectionMode()
-                if (deletedList.isNotEmpty()) {
-                    clipboardAdapter.refresh()
-                    clipboardRecyclerView.showUndoBar(deletedList)
-                }
                 return
             }
         }
@@ -1061,47 +1068,217 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 return
             }
 
-            val char = if (primaryCode > 0) primaryCode.toChar() else null
+            val hasSelection = editSelectionStart >= 0 && editSelectionEnd > editSelectionStart && editSelectionEnd <= editText.length
 
-            if (primaryCode == KeyCode.DELETE) {
-                if (editCursorPos > 0) {
-                    editText.deleteCharAt(editCursorPos - 1)
-                    editCursorPos--
-                    resetCursorBlink()
-                    updateEditDisplay()
+            fun clearSelection() {
+                editSelectionStart = -1
+                editSelectionEnd = -1
+            }
+
+            fun deleteSelection() {
+                if (hasSelection) {
+                    editText.delete(editSelectionStart, editSelectionEnd)
+                    editCursorPos = editSelectionStart
+                    clearSelection()
                 }
-            } else if (primaryCode == Constants.CODE_ENTER) {
-                editText.insert(editCursorPos, "\n")
-                editCursorPos++
-                resetCursorBlink()
-                updateEditDisplay()
-            } else if (primaryCode == Constants.CODE_SPACE) {
-                editText.insert(editCursorPos, " ")
-                editCursorPos++
-                resetCursorBlink()
-                updateEditDisplay()
-            } else if (primaryCode == KeyCode.ARROW_LEFT) {
-                if (editCursorPos > 0) {
-                    editCursorPos--
-                    resetCursorBlink()
-                    updateEditDisplay()
+            }
+
+            val typed = StringUtils.newSingleCodePointString(primaryCode)
+
+            when (primaryCode) {
+                KeyCode.DELETE -> {
+                    if (hasSelection) {
+                        deleteSelection()
+                        updateEditDisplay()
+                    } else if (editCursorPos > 0) {
+                        val start = startOfLastCharacter(editText, editCursorPos)
+                        editText.delete(start, editCursorPos)
+                        editCursorPos = start
+                        updateEditDisplay()
+                    }
                 }
-            } else if (primaryCode == KeyCode.ARROW_RIGHT) {
-                if (editCursorPos < editText.length) {
+                KeyCode.FORWARD_DELETE -> {
+                    if (hasSelection) {
+                        deleteSelection()
+                        updateEditDisplay()
+                    } else if (editCursorPos < editText.length) {
+                        editText.delete(editCursorPos, moveByCharacters(editText, editCursorPos, 1))
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.DELETE_WORD -> {
+                    if (hasSelection) {
+                        deleteSelection()
+                        updateEditDisplay()
+                    } else if (editCursorPos > 0) {
+                        var i = editCursorPos - 1
+                        while (i > 0 && editText[i].isWhitespace()) i--
+                        while (i > 0 && !editText[i - 1].isWhitespace()) i--
+                        editText.delete(i, editCursorPos)
+                        editCursorPos = i
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.FORWARD_DELETE_WORD -> {
+                    if (hasSelection) {
+                        deleteSelection()
+                        updateEditDisplay()
+                    } else if (editCursorPos < editText.length) {
+                        var i = editCursorPos
+                        while (i < editText.length && !editText[i].isWhitespace()) i++
+                        while (i < editText.length && editText[i].isWhitespace()) i++
+                        editText.delete(editCursorPos, i)
+                        updateEditDisplay()
+                    }
+                }
+                Constants.CODE_ENTER -> {
+                    deleteSelection()
+                    editText.insert(editCursorPos, "\n")
                     editCursorPos++
-                    resetCursorBlink()
                     updateEditDisplay()
                 }
-            } else if (char != null) {
-                editText.insert(editCursorPos, char.toString())
-                editCursorPos++
-                resetCursorBlink()
-                updateEditDisplay()
-                if (currentBottomRowLayout == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
-                    setBottomRowLayout(KeyboardId.ELEMENT_ALPHABET)
+                Constants.CODE_SPACE -> {
+                    deleteSelection()
+                    editText.insert(editCursorPos, " ")
+                    editCursorPos++
+                    updateEditDisplay()
                 }
-            } else {
-                keyboardActionListener.onCodeInput(primaryCode, x, y, isKeyRepeat)
+                KeyCode.ARROW_LEFT -> {
+                    clearSelection()
+                    if (editCursorPos > 0) {
+                        editCursorPos = moveByCharacters(editText, editCursorPos, -1)
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.ARROW_RIGHT -> {
+                    clearSelection()
+                    if (editCursorPos < editText.length) {
+                        editCursorPos = moveByCharacters(editText, editCursorPos, 1)
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.ARROW_UP -> {
+                    clearSelection()
+                    val l = editTextView.layout
+                    if (l != null) {
+                        val line = l.getLineForOffset(editCursorPos)
+                        if (line > 0) {
+                            val x = l.getPrimaryHorizontal(editCursorPos)
+                            editCursorPos = l.getOffsetForHorizontal(line - 1, x).coerceIn(0, editText.length)
+                            updateEditDisplay()
+                        }
+                    }
+                }
+                KeyCode.ARROW_DOWN -> {
+                    clearSelection()
+                    val l = editTextView.layout
+                    if (l != null) {
+                        val line = l.getLineForOffset(editCursorPos)
+                        if (line < l.lineCount - 1) {
+                            val x = l.getPrimaryHorizontal(editCursorPos)
+                            editCursorPos = l.getOffsetForHorizontal(line + 1, x).coerceIn(0, editText.length)
+                            updateEditDisplay()
+                        }
+                    }
+                }
+                KeyCode.WORD_LEFT -> {
+                    clearSelection()
+                    if (editCursorPos > 0) {
+                        var i = editCursorPos - 1
+                        while (i > 0 && editText[i].isWhitespace()) i--
+                        while (i > 0 && !editText[i - 1].isWhitespace()) i--
+                        editCursorPos = i
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.WORD_RIGHT -> {
+                    clearSelection()
+                    if (editCursorPos < editText.length) {
+                        var i = editCursorPos
+                        while (i < editText.length && !editText[i].isWhitespace()) i++
+                        while (i < editText.length && editText[i].isWhitespace()) i++
+                        editCursorPos = i
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_START_OF_PAGE -> {
+                    clearSelection()
+                    val l = editTextView.layout
+                    if (l != null && primaryCode == KeyCode.MOVE_START_OF_LINE) {
+                        val line = l.getLineForOffset(editCursorPos)
+                        editCursorPos = l.getLineStart(line).coerceIn(0, editText.length)
+                    } else {
+                        editCursorPos = 0
+                    }
+                    updateEditDisplay()
+                }
+                KeyCode.MOVE_END_OF_LINE, KeyCode.MOVE_END_OF_PAGE -> {
+                    clearSelection()
+                    val l = editTextView.layout
+                    if (l != null && primaryCode == KeyCode.MOVE_END_OF_LINE) {
+                        val line = l.getLineForOffset(editCursorPos)
+                        editCursorPos = l.getLineEnd(line).coerceIn(0, editText.length)
+                    } else {
+                        editCursorPos = editText.length
+                    }
+                    updateEditDisplay()
+                }
+                KeyCode.CLIPBOARD_SELECT_ALL -> {
+                    editSelectionStart = 0
+                    editSelectionEnd = editText.length
+                    editCursorPos = editText.length
+                    updateEditDisplayWithSelection(0, editText.length)
+                }
+                KeyCode.CLIPBOARD_COPY -> {
+                    val textToCopy = if (hasSelection) {
+                        editText.substring(editSelectionStart, editSelectionEnd)
+                    } else {
+                        editText.toString()
+                    }
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("LeanType", textToCopy))
+                }
+                KeyCode.CLIPBOARD_CUT -> {
+                    val textToCopy = if (hasSelection) {
+                        val sub = editText.substring(editSelectionStart, editSelectionEnd)
+                        deleteSelection()
+                        updateEditDisplay()
+                        sub
+                    } else {
+                        val all = editText.toString()
+                        editText.setLength(0)
+                        editCursorPos = 0
+                        clearSelection()
+                        updateEditDisplay()
+                        all
+                    }
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("LeanType", textToCopy))
+                }
+                KeyCode.CLIPBOARD_PASTE -> {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val pasteText = cm?.primaryClip?.getItemAt(0)?.text?.toString()
+                    if (!pasteText.isNullOrEmpty()) {
+                        deleteSelection()
+                        editText.insert(editCursorPos, pasteText)
+                        editCursorPos += pasteText.length
+                        updateEditDisplay()
+                    }
+                }
+                KeyCode.ESCAPE -> {
+                    stopEditMode(save = false)
+                }
+                else -> {
+                    if (typed.isNotEmpty()) {
+                        deleteSelection()
+                        editText.insert(editCursorPos, typed)
+                        editCursorPos += typed.length
+                        updateEditDisplay()
+                        if (currentBottomRowLayout == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
+                            setBottomRowLayout(KeyboardId.ELEMENT_ALPHABET)
+                        }
+                    }
+                }
             }
             return
         }
@@ -1111,13 +1288,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 return
             }
 
-            val char = if (primaryCode > 0) primaryCode.toChar() else null
+            val typed = StringUtils.newSingleCodePointString(primaryCode)
             
             if (primaryCode == KeyCode.DELETE) {
                 if (searchCursorPos > 0) {
-                    searchQuery.deleteCharAt(searchCursorPos - 1)
-                    searchCursorPos--
-                    resetCursorBlink()
+                    val start = startOfLastCharacter(searchQuery, searchCursorPos)
+                    searchQuery.delete(start, searchCursorPos)
+                    searchCursorPos = start
                     updateSearchDisplay()
                     clipboardAdapter.filter(searchQuery.toString()) 
                 }
@@ -1126,25 +1303,21 @@ class ClipboardHistoryView @JvmOverloads constructor(
             } else if (primaryCode == Constants.CODE_SPACE) {
                 searchQuery.insert(searchCursorPos, " ")
                 searchCursorPos++
-                resetCursorBlink()
                 updateSearchDisplay()
                 clipboardAdapter.filter(searchQuery.toString())
             } else if (primaryCode == KeyCode.ARROW_LEFT) {
                 if (searchCursorPos > 0) {
-                    searchCursorPos--
-                    resetCursorBlink()
+                    searchCursorPos = moveByCharacters(searchQuery, searchCursorPos, -1)
                     updateSearchDisplay()
                 }
             } else if (primaryCode == KeyCode.ARROW_RIGHT) {
                 if (searchCursorPos < searchQuery.length) {
-                    searchCursorPos++
-                    resetCursorBlink()
+                    searchCursorPos = moveByCharacters(searchQuery, searchCursorPos, 1)
                     updateSearchDisplay()
                 }
-            } else if (char != null) {
-                searchQuery.insert(searchCursorPos, char.toString())
-                searchCursorPos++
-                resetCursorBlink()
+            } else if (typed.isNotEmpty()) {
+                searchQuery.insert(searchCursorPos, typed)
+                searchCursorPos += typed.length
                 updateSearchDisplay()
                 clipboardAdapter.filter(searchQuery.toString())
                 if (currentBottomRowLayout == KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) {
@@ -1163,6 +1336,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onTextInput(text: String?) {
          if (text == null) return
          if (inEditMode) {
+              if (editSelectionStart >= 0 && editSelectionEnd > editSelectionStart && editSelectionEnd <= editText.length) {
+                  editText.delete(editSelectionStart, editSelectionEnd)
+                  editCursorPos = editSelectionStart
+                  editSelectionStart = -1
+                  editSelectionEnd = -1
+              }
               editText.insert(editCursorPos, text)
               editCursorPos += text.length
               updateEditDisplay()
@@ -1205,6 +1384,15 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onKeyDown(keyCode: Int, keyEvent: android.view.KeyEvent): Boolean {
         if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
             if (dismissActionPill()) return true
+            if (inEditMode) {
+                stopEditMode(save = false)
+                return true
+            }
+            if (inSearchMode) {
+                searchQuery.clear()
+                stopSearchMode()
+                return true
+            }
             if (inSelectionMode) {
                 stopSelectionMode()
                 return true
@@ -1224,7 +1412,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onCustomRequest(requestCode: Int): Boolean { return keyboardActionListener.onCustomRequest(requestCode) }
     override fun onHorizontalSpaceSwipe(steps: Int): Boolean {
         if (inEditMode) {
-            val newPos = (editCursorPos + steps).coerceIn(0, editText.length)
+            editSelectionStart = -1
+            editSelectionEnd = -1
+            val newPos = moveByCharacters(editText, editCursorPos, steps)
             if (newPos != editCursorPos) {
                 editCursorPos = newPos
                 updateEditDisplay()
@@ -1232,7 +1422,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             return true
         }
         if (inSearchMode) {
-            val newPos = (searchCursorPos + steps).coerceIn(0, searchQuery.length)
+            val newPos = moveByCharacters(searchQuery, searchCursorPos, steps)
             if (newPos != searchCursorPos) {
                 searchCursorPos = newPos
                 updateSearchDisplay()
@@ -1266,10 +1456,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 deleteSwipeStartPos = editCursorPos
                 currentDeleteSwipePos = editCursorPos
             }
-            currentDeleteSwipePos = (currentDeleteSwipePos + steps).coerceIn(0, editText.length)
+            currentDeleteSwipePos = moveByCharacters(editText, currentDeleteSwipePos, steps)
+            editSelectionStart = minOf(deleteSwipeStartPos, currentDeleteSwipePos)
+            editSelectionEnd = maxOf(deleteSwipeStartPos, currentDeleteSwipePos)
             updateEditDisplayWithSelection(
-                minOf(deleteSwipeStartPos, currentDeleteSwipePos),
-                maxOf(deleteSwipeStartPos, currentDeleteSwipePos)
+                editSelectionStart,
+                editSelectionEnd
             )
             return
         }
@@ -1280,7 +1472,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 deleteSwipeStartPos = searchCursorPos
                 currentDeleteSwipePos = searchCursorPos
             }
-            currentDeleteSwipePos = (currentDeleteSwipePos + steps).coerceIn(0, searchQuery.length)
+            currentDeleteSwipePos = moveByCharacters(searchQuery, currentDeleteSwipePos, steps)
             updateSearchDisplayWithSelection(
                 minOf(deleteSwipeStartPos, currentDeleteSwipePos),
                 maxOf(deleteSwipeStartPos, currentDeleteSwipePos)
@@ -1301,6 +1493,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             }
             deleteSwipeStartPos = -1
             currentDeleteSwipePos = -1
+            editSelectionStart = -1
+            editSelectionEnd = -1
             updateEditDisplay()
             return
         }
@@ -1390,9 +1584,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
 
         // Clear search on start
-        searchQuery.clear() // Explicitly clear query builder
-        searchBar.setText("")
-        searchBar.clearFocus() // ensure focus is lost
+        searchQuery.clear()
         clipboardAdapter.filter("")
         stopSearchMode()
 
@@ -1415,12 +1607,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         setupClipKey(params)
         setupBottomRowKeyboard(editorInfo, keyboardActionListener)
 
-        // Typeface for search and empty text
+        // Typeface for empty text
         params.mTypeface?.let { tf ->
-            searchBar.typeface = tf
             emptyViewText.typeface = tf
         }
-        searchBar.setTextColor(params.mTextColor)
 
         val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)
         val keyboardAttr = context.obtainStyledAttributes(
@@ -1461,6 +1651,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
  
 
 
+    fun clearUndo() {
+        if (this::clipboardAdapter.isInitialized) clipboardAdapter.clearUndo()
+    }
+
     fun stopClipboardHistory(force: Boolean = false) {
         removeCallbacks(cursorBlinkRunnable)
         if (!this::clipboardAdapter.isInitialized) return
@@ -1485,9 +1679,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
             stopSelectionMode()
         }
 
-        // Dismiss any active undo bar
-        clipboardRecyclerView.dismissUndoBar()
-        dismissConfirmationBar()
         
         clipboardRecyclerView.adapter = null
         clipboardHistoryManager.setHistoryChangeListener(null)
@@ -1496,31 +1687,20 @@ class ClipboardHistoryView @JvmOverloads constructor(
         PointerTracker.setClipboardInlineInputActive(false)
     }
 
-    fun showClearAllConfirmationBar() {
-        clipboardRecyclerView.dismissUndoBar()
-        val bar = confirmationBar ?: return
-        confirmationHandler.removeCallbacks(confirmationDismissRunnable)
-        bar.visibility = View.VISIBLE
-        confirmationHandler.postDelayed(confirmationDismissRunnable, 5000)
-    }
-
-    fun dismissConfirmationBar() {
-        confirmationHandler.removeCallbacks(confirmationDismissRunnable)
-        confirmationBar?.visibility = View.GONE
-    }
-
     override fun onClick(view: View) {
         val tag = view.tag
         if (tag is ToolbarKey) {
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
             val code = getCodeForToolbarKey(tag)
             if (code == KeyCode.CLIPBOARD_SEARCH) {
-                 startSearchMode()
+                 if (clipboardAdapter.isFiltering) {
+                     searchQuery.clear()
+                     clipboardAdapter.filter("")
+                     updateEmptyView(false)
+                 } else {
+                     startSearchMode()
+                 }
                  return
-            }
-            if (code == KeyCode.CLIPBOARD_CLEAR_HISTORY) {
-                showClearAllConfirmationBar()
-                return
             }
             if (code != KeyCode.UNSPECIFIED) {
                 keyboardActionListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
@@ -1535,7 +1715,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_LONG_PRESS)
             val code = getCodeForToolbarKey(tag)
             if (code == KeyCode.CLIPBOARD_CLEAR_HISTORY) {
-                dismissConfirmationBar()
                 clipboardHistoryManager.clearHistory()
                 return true
             }
@@ -1556,7 +1735,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
 
     override fun onClipInserted(position: Int) {
-        confirmationHandler.post {
+        uiHandler.post {
             clipboardAdapter.refresh()
             if (!clipboardAdapter.isFiltering) {
                  clipboardRecyclerView.smoothScrollToPosition(0)
@@ -1565,21 +1744,21 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
     }
 
-    override fun onClipsRemoved(position: Int, count: Int) {
-        confirmationHandler.post {
-            clipboardAdapter.refresh()
+    override fun onClipsRemoved(removed: List<ClipboardHistoryEntry>) {
+        uiHandler.post {
+            clipboardAdapter.showUndo(removed)
             updateEmptyView(clipboardAdapter.isFiltering)
         }
     }
 
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
-        confirmationHandler.post {
+        uiHandler.post {
             clipboardAdapter.refresh()
         }
     }
 
     override fun onClipChanged(position: Int) {
-        confirmationHandler.post {
+        uiHandler.post {
             clipboardAdapter.refresh()
         }
     }
@@ -1597,10 +1776,19 @@ class ClipboardHistoryView @JvmOverloads constructor(
             // Ensure settings are reloaded first
             Settings.getInstance().onSharedPreferenceChanged(prefs, key)
             clipboardHistoryManager.sortHistoryEntries()
-            confirmationHandler.post {
+            uiHandler.post {
                 clipboardAdapter.refresh()
             }
         }
+    }
+
+    // square and centered like the other keys of the strip, filling its height would make their background taller
+    private fun stripKeyLayoutParams(): LinearLayout.LayoutParams {
+        val size = kotlin.math.min(
+            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
+            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height)
+        )
+        return LinearLayout.LayoutParams(size, size).apply { gravity = Gravity.CENTER_VERTICAL }
     }
 
     private fun applyClipboardToolbarKeyLayoutParams() {
@@ -1632,7 +1820,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val canSpan = containerWidth > 0 && (containerWidth >= visibleCount * singleKeyWidth)
         val useEqualSpacing = isAutoSpan && canSpan
 
-        val alignmentGravity = when (Settings.getValues().mToolbarKeysAlignment) {
+        val alignmentGravity = when (Settings.getValues().mClipboardKeysAlignment) {
             "left" -> Gravity.START or Gravity.CENTER_VERTICAL
             "center" -> Gravity.CENTER
             else -> Gravity.END or Gravity.CENTER_VERTICAL
@@ -1673,7 +1861,20 @@ class ClipboardHistoryView @JvmOverloads constructor(
         PointerTracker.setClipboardInlineInputActive(false)
     }
 
+    private fun stopActiveCursorAndOverlayOnHide() {
+        removeCallbacks(cursorBlinkRunnable)
+        clearPendingCursorVisibility()
+        dismissActionPill()
+        PointerTracker.setClipboardInlineInputActive(false)
+    }
+
     override fun onDetachedFromWindow() {
+        if (inEditMode) {
+            stopEditMode(save = false)
+        } else if (inSearchMode) {
+            stopSearchMode()
+        }
+        clearPendingCursorVisibility()
         dismissActionPill()
         PointerTracker.setClipboardInlineInputActive(false)
         super.onDetachedFromWindow()
@@ -1682,66 +1883,18 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
         if (!isShown) {
-            dismissActionPill()
-            PointerTracker.setClipboardInlineInputActive(false)
+            stopActiveCursorAndOverlayOnHide()
         } else {
             updateClipboardGestureSuppression()
         }
     }
-}
 
-private class InlineCursorTextView(context: Context) : TextView(context) {
-    var showInlineCursor: Boolean = true
-        set(value) {
-            if (field != value) {
-                field = value
-                invalidate()
-            }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) {
+            stopActiveCursorAndOverlayOnHide()
+        } else if ((inEditMode || inSearchMode) && isShown && isAttachedToWindow) {
+            resetCursorBlink()
         }
-
-    var cursorPos: Int = 0
-        set(value) {
-            if (field != value) {
-                field = value
-                invalidate()
-            }
-        }
-
-    var cursorColor: Int = Color.WHITE
-        set(value) {
-            if (field != value) {
-                field = value
-                cursorPaint.color = value
-                invalidate()
-            }
-        }
-
-    private val cursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val cursorWidth = (2 * resources.displayMetrics.density).coerceAtLeast(2f)
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (!showInlineCursor) return
-        val l = getLayout()
-        val safePos = cursorPos.coerceIn(0, text.length)
-        val cursorX = totalPaddingLeft + (if (text.isNotEmpty() && l != null) l.getPrimaryHorizontal(safePos) else 0f)
-        val lineTop: Float
-        val lineBottom: Float
-        if (l != null && l.lineCount > 0) {
-            val line = l.getLineForOffset(safePos)
-            lineTop = totalPaddingTop + l.getLineTop(line).toFloat()
-            lineBottom = totalPaddingTop + l.getLineBottom(line).toFloat()
-        } else {
-            val midY = height / 2f
-            val halfH = textSize * 0.6f
-            lineTop = midY - halfH
-            lineBottom = midY + halfH
-        }
-        val inset = (lineBottom - lineTop) * 0.15f
-        val top = lineTop + inset
-        val bottom = lineBottom - inset
-        canvas.drawRect(cursorX, top, cursorX + cursorWidth, bottom, cursorPaint)
     }
 }

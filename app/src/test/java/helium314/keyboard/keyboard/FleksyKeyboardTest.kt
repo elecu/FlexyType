@@ -127,6 +127,39 @@ class FleksyKeyboardTest {
         }
     }
 
+    @Test fun appShowsThroughInTransparentModes() {
+        // something like an app behind the keyboard: light and dark areas with text
+        fun app() = Bitmap.createBitmap(800, 520, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 34f }
+            canvas.drawColor(0xFFFFFFFF.toInt())
+            for (i in 0..12) canvas.drawText("Some text of the app behind the keyboard", 20f, 40f * i, paint)
+            paint.color = 0xFF0B3D2E.toInt()
+            canvas.drawRect(400f, 0f, 800f, 520f, paint)
+            paint.color = 0xFFE0E0E0.toInt()
+            for (i in 0..12) canvas.drawText("Dark chat", 440f, 40f * i, paint)
+        }
+        val modes = mapOf("crystal" to Settings.FLEKSY_INVISIBLE_CRYSTAL, "shadow" to Settings.FLEKSY_INVISIBLE_SHADOW, "invisible" to Settings.FLEKSY_INVISIBLE_FULL)
+        for ((name, mode) in modes) {
+            val view = loadView { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, mode) }
+            ime.settings.loadSettings(ime)
+            FleksyTransparency.setFrameBackground(view)
+            val result = app()
+            view.draw(Canvas(result))
+            System.getenv("FLEKSY_SCREENSHOTS")?.let { folder ->
+                File(folder, "through_$name.png").outputStream().use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            assertEquals(mode == Settings.FLEKSY_INVISIBLE_FULL, result.sameAs(app()), name)
+            assertEquals(mode == Settings.FLEKSY_INVISIBLE_FULL, Settings.getValues().mStripHidden)
+        }
+    }
+
+    @Test fun twoFingerSwipeGoesThroughAllModesAndBack() {
+        val down = generateSequence(Settings.FLEKSY_INVISIBLE_OFF) { FleksyTransparency.next(it, true)?.first }.toList()
+        assertEquals(FleksyTransparency.MODES.map { it.first }, down)
+        assertEquals(down.reversed(), generateSequence(Settings.FLEKSY_INVISIBLE_FULL) { FleksyTransparency.next(it, false)?.first }.toList())
+    }
+
     @Test fun allFontsLoad() {
         FleksyFonts.FONTS.filter { it.first.isNotEmpty() }.forEach { assertNotNull(FleksyFonts.load(ime, it.first), it.second) }
     }

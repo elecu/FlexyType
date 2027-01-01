@@ -19,7 +19,13 @@ object TextExpanderUtils {
     const val PREF_PREFIX = "pref_text_expander_prefix"
     const val PREF_IMMEDIATE = "pref_text_expander_immediate"
     const val PREF_BACKSPACE_REVERTS = "pref_text_expander_backspace_reverts"
+    const val PREF_SUGGESTIONS = "pref_text_expander_suggestions"
+    const val PREF_PREFIX_AUTOCOMPLETE = "pref_text_expander_prefix_autocomplete"
+    const val PREF_SUGGESTIONS_ONLY = "pref_text_expander_suggestions_only"
     const val PREF_DATA = "pref_text_expander_data"
+    const val PREF_DATA_PREVIOUS = "pref_text_expander_data_previous"
+    /** order of the shortcut list in settings only, a UserDictSortOrder name */
+    const val PREF_SORT_ORDER = "pref_text_expander_sort_order"
     const val REGEX_PREFIX = "__regex__:"
 
     // Pre-compiled regexes for performance
@@ -48,6 +54,9 @@ object TextExpanderUtils {
 
     @Volatile private var cachedEnabled: Boolean? = null
     @Volatile private var cachedImmediateEnabled: Boolean? = null
+    @Volatile private var cachedSuggestionsEnabled: Boolean? = null
+    @Volatile private var cachedPrefixAutocompleteEnabled: Boolean? = null
+    @Volatile private var cachedSuggestionsOnly: Boolean? = null
     @Volatile private var cachedRawJson: String? = null
     @Volatile private var cachedShortcuts: Map<String, ShortcutEntry>? = null
     @Volatile private var cachedCompiledList: List<CompiledShortcut>? = null
@@ -57,6 +66,9 @@ object TextExpanderUtils {
         if (key == null) {
             cachedEnabled = prefs.getBoolean(PREF_ENABLED, false)
             cachedImmediateEnabled = prefs.getBoolean(PREF_IMMEDIATE, false)
+            cachedSuggestionsEnabled = prefs.getBoolean(PREF_SUGGESTIONS, true)
+            cachedPrefixAutocompleteEnabled = prefs.getBoolean(PREF_PREFIX_AUTOCOMPLETE, false)
+            cachedSuggestionsOnly = prefs.getBoolean(PREF_SUGGESTIONS_ONLY, false)
             cachedRawJson = null
             cachedShortcuts = null
             cachedCompiledList = null
@@ -65,6 +77,9 @@ object TextExpanderUtils {
         when (key) {
             PREF_ENABLED -> cachedEnabled = prefs.getBoolean(PREF_ENABLED, false)
             PREF_IMMEDIATE -> cachedImmediateEnabled = prefs.getBoolean(PREF_IMMEDIATE, false)
+            PREF_SUGGESTIONS -> cachedSuggestionsEnabled = prefs.getBoolean(PREF_SUGGESTIONS, true)
+            PREF_PREFIX_AUTOCOMPLETE -> cachedPrefixAutocompleteEnabled = prefs.getBoolean(PREF_PREFIX_AUTOCOMPLETE, false)
+            PREF_SUGGESTIONS_ONLY -> cachedSuggestionsOnly = prefs.getBoolean(PREF_SUGGESTIONS_ONLY, false)
             PREF_DATA -> {
                 cachedRawJson = null
                 cachedShortcuts = null
@@ -81,6 +96,9 @@ object TextExpanderUtils {
                     cachedPrefs = prefs
                     cachedEnabled = prefs.getBoolean(PREF_ENABLED, false)
                     cachedImmediateEnabled = prefs.getBoolean(PREF_IMMEDIATE, false)
+                    cachedSuggestionsEnabled = prefs.getBoolean(PREF_SUGGESTIONS, true)
+                    cachedPrefixAutocompleteEnabled = prefs.getBoolean(PREF_PREFIX_AUTOCOMPLETE, false)
+                    cachedSuggestionsOnly = prefs.getBoolean(PREF_SUGGESTIONS_ONLY, false)
                     cachedRawJson = null
                     cachedShortcuts = null
                     cachedCompiledList = null
@@ -101,19 +119,39 @@ object TextExpanderUtils {
         return cachedImmediateEnabled ?: prefs.getBoolean(PREF_IMMEDIATE, false).also { cachedImmediateEnabled = it }
     }
 
+    fun isSuggestionsEnabled(context: Context): Boolean {
+        val prefs = context.prefs()
+        ensureListener(prefs)
+        return cachedSuggestionsEnabled ?: prefs.getBoolean(PREF_SUGGESTIONS, true).also { cachedSuggestionsEnabled = it }
+    }
+
+    fun isPrefixAutocompleteEnabled(context: Context): Boolean {
+        val prefs = context.prefs()
+        ensureListener(prefs)
+        return cachedPrefixAutocompleteEnabled ?: prefs.getBoolean(PREF_PREFIX_AUTOCOMPLETE, false).also { cachedPrefixAutocompleteEnabled = it }
+    }
+
+    fun isSuggestionsOnly(context: Context): Boolean {
+        val prefs = context.prefs()
+        ensureListener(prefs)
+        return cachedSuggestionsOnly ?: prefs.getBoolean(PREF_SUGGESTIONS_ONLY, false).also { cachedSuggestionsOnly = it }
+    }
+
     fun isBackspaceRevertsEnabled(context: Context): Boolean {
         return context.prefs().getBoolean(PREF_BACKSPACE_REVERTS, false)
     }
 
     data class ShortcutEntry(
         val template: String,
-        val prefix: String = ""
+        val prefix: String = "",
+        val imageUri: String? = null
     )
 
     data class ExpandedResult(
         val expandedText: String,
         val prefixLength: Int,
-        val matchedString: String
+        val matchedString: String,
+        val imageUri: String? = null
     )
 
     private data class CompiledShortcut(
@@ -124,26 +162,36 @@ object TextExpanderUtils {
         val entry: ShortcutEntry
     )
 
+    data class SuggestionMatch(
+        val template: String,
+        val previewLabel: String,
+        val prefixLength: Int,
+        val key: String,
+        val imageUri: String? = null
+    )
+
+    private data class RankedSuggestion(
+        val isExact: Boolean,
+        val specificity: Int,
+        val shortcutLength: Int,
+        val match: SuggestionMatch
+    )
+
     fun clearCache() {
-        cachedEnabled = null
-        cachedImmediateEnabled = null
-        cachedRawJson = null
-        cachedShortcuts = null
-        cachedCompiledList = null
-        cachedPrefs = null
+        synchronized(this) {
+            cachedEnabled = null
+            cachedImmediateEnabled = null
+            cachedSuggestionsEnabled = null
+            cachedPrefixAutocompleteEnabled = null
+            cachedSuggestionsOnly = null
+            cachedRawJson = null
+            cachedShortcuts = null
+            cachedCompiledList = null
+            cachedPrefs = null
+        }
     }
 
-    fun getShortcuts(context: Context): Map<String, ShortcutEntry> {
-        val prefs = context.prefs()
-        ensureListener(prefs)
-        val currentShortcuts = cachedShortcuts
-        if (currentShortcuts != null) {
-            return currentShortcuts
-        }
-        val jsonStr = prefs.getString(PREF_DATA, "{}") ?: "{}"
-        if (cachedRawJson != null && cachedRawJson == jsonStr && cachedShortcuts != null) {
-            return cachedShortcuts!!
-        }
+    internal fun parseShortcutsJson(jsonStr: String): MutableMap<String, ShortcutEntry> {
         val map = mutableMapOf<String, ShortcutEntry>()
         try {
             val json = JSONObject(jsonStr)
@@ -154,30 +202,51 @@ object TextExpanderUtils {
                 if (valueObj is JSONObject) {
                     val template = valueObj.optString("template", "")
                     val prefix = valueObj.optString("prefix", "")
-                    map[key] = ShortcutEntry(template, prefix)
+                    val imageUri = valueObj.optString("imageUri", "").takeIf { it.isNotBlank() }
+                    map[key] = ShortcutEntry(template, prefix, imageUri)
                 } else {
                     map[key] = ShortcutEntry(valueObj.toString(), "")
                 }
             }
-        } catch (e: java.lang.Exception) {
+        } catch (_: java.lang.Exception) {
             // fallback
         }
-        val compiled = map.map { (key, entry) ->
-            val isRegex = key.startsWith(REGEX_PREFIX)
-            val cleanKey = if (isRegex) key.substring(REGEX_PREFIX.length) else key
-            val regex = if (isRegex) {
-                try {
-                    Regex(cleanKey, RegexOption.IGNORE_CASE)
-                } catch (e: Exception) {
-                    null
-                }
-            } else null
-            CompiledShortcut(key, cleanKey, isRegex, regex, entry)
-        }
-        cachedRawJson = jsonStr
-        cachedShortcuts = map
-        cachedCompiledList = compiled
         return map
+    }
+
+    private fun getSnapshotLocked(context: Context): Pair<Map<String, ShortcutEntry>, List<CompiledShortcut>> {
+        val prefs = context.prefs()
+        ensureListener(prefs)
+        cachedShortcuts?.let { shortcuts ->
+            cachedCompiledList?.let { compiled -> return shortcuts to compiled }
+        }
+        synchronized(this) {
+            cachedShortcuts?.let { shortcuts ->
+                cachedCompiledList?.let { compiled -> return shortcuts to compiled }
+            }
+            val jsonStr = prefs.getString(PREF_DATA, "{}") ?: "{}"
+            val map = parseShortcutsJson(jsonStr)
+            val compiled = map.map { (key, entry) ->
+                val isRegex = key.startsWith(REGEX_PREFIX)
+                val cleanKey = if (isRegex) key.substring(REGEX_PREFIX.length) else key
+                val regex = if (isRegex) {
+                    try {
+                        Regex(cleanKey, RegexOption.IGNORE_CASE)
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+                CompiledShortcut(key, cleanKey, isRegex, regex, entry)
+            }
+            cachedRawJson = jsonStr
+            cachedShortcuts = map
+            cachedCompiledList = compiled
+            return map to compiled
+        }
+    }
+
+    fun getShortcuts(context: Context): Map<String, ShortcutEntry> {
+        return getSnapshotLocked(context).first
     }
 
     fun saveShortcuts(context: Context, map: Map<String, ShortcutEntry>) {
@@ -187,6 +256,9 @@ object TextExpanderUtils {
                 val obj = JSONObject()
                 obj.put("template", entry.template)
                 obj.put("prefix", entry.prefix)
+                if (!entry.imageUri.isNullOrBlank()) {
+                    obj.put("imageUri", entry.imageUri)
+                }
                 json.put(key, obj)
             }
             val jsonStr = json.toString()
@@ -331,7 +403,7 @@ object TextExpanderUtils {
                 }
                 mod.equals("unquote", ignoreCase = true) -> {
                     var trimmed = text.trim()
-                    if ((trimmed.startsWith("\"") && trimmed.endsWith("\"")) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+                    if (trimmed.length >= 2 && trimmed.first() == trimmed.last() && trimmed.first() in "\"'") {
                         trimmed = trimmed.substring(1, trimmed.length - 1)
                     }
                     trimmed
@@ -356,12 +428,18 @@ object TextExpanderUtils {
         return text
     }
 
+    /** like take, but does not keep half of a surrogate pair (emoji) at the end */
+    internal fun takeWholeCharacters(text: String, maxLength: Int): String {
+        val cutsPair = text.length > maxLength && Character.isSurrogatePair(text[maxLength - 1], text[maxLength])
+        return text.take(if (cutsPair) maxLength - 1 else maxLength)
+    }
+
     private fun getClipboardText(context: Context): String {
         return try {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             if (clipboard?.hasPrimaryClip() == true) {
                 val rawText = clipboard.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                if (rawText.length > 5000) rawText.substring(0, 5000) else rawText
+                takeWholeCharacters(rawText, 5000)
             } else ""
         } catch (_: Exception) {
             ""
@@ -370,6 +448,9 @@ object TextExpanderUtils {
 
     fun expand(template: String, context: Context): String {
         var result = template
+
+        // tab character, e.g. for columns in a table
+        if (result.contains("%tab%")) result = result.replace("%tab%", "\t")
 
         // Resolve %date[:modifiers]%
         if (result.contains("%date")) {
@@ -383,21 +464,6 @@ object TextExpanderUtils {
         if (result.contains("%time%")) {
             val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
             result = result.replace("%time%", timeStr)
-        }
-
-        // Resolve %clipboard_clean% / %clipboard_nocite% aliases
-        if (result.contains("%clipboard_clean%") || result.contains("%clipboard_nocite%")) {
-            val cleanClip = cleanCitations(getClipboardText(context))
-            result = result.replace("%clipboard_clean%", cleanClip).replace("%clipboard_nocite%", cleanClip)
-        }
-
-        // Resolve %clipboard[:modifiers]%
-        if (result.contains("%clipboard")) {
-            result = CLIPBOARD_REGEX.replace(result) { match ->
-                val mods = match.groups[1]?.value
-                val rawClip = getClipboardText(context)
-                if (mods != null) applyModifiers(rawClip, mods) else rawClip
-            }
         }
 
         // Resolve %day%
@@ -504,6 +570,22 @@ object TextExpanderUtils {
             }
         }
 
+        // Clipboard text goes in last, so it isn't searched for placeholders
+        // Resolve %clipboard_clean% / %clipboard_nocite% aliases
+        if (result.contains("%clipboard_clean%") || result.contains("%clipboard_nocite%")) {
+            val cleanClip = cleanCitations(getClipboardText(context))
+            result = result.replace("%clipboard_clean%", cleanClip).replace("%clipboard_nocite%", cleanClip)
+        }
+
+        // Resolve %clipboard[:modifiers]%
+        if (result.contains("%clipboard")) {
+            result = CLIPBOARD_REGEX.replace(result) { match ->
+                val mods = match.groups[1]?.value
+                val rawClip = getClipboardText(context)
+                if (mods != null) applyModifiers(rawClip, mods) else rawClip
+            }
+        }
+
         return result
     }
 
@@ -523,10 +605,21 @@ object TextExpanderUtils {
             }
         }
 
+    private val TEMPLATE_REFERENCE_REGEX = Regex("""\\[\s\S]?|\$[{0-9]?""")
+
+    /** Keeps the `$1` of existing groups, and makes any other `$` (like in "$50") plain text instead of an error. */
+    private fun safeTemplate(regex: Regex, template: String): String {
+        val groups = regex.toPattern().matcher("").groupCount()
+        return TEMPLATE_REFERENCE_REGEX.replace(template) {
+            val reference = it.value
+            val isValid = reference.length == 2 && (reference[0] == '\\' || (reference[1].digitToIntOrNull() ?: 0) <= groups)
+            if (isValid) reference else "\\" + reference
+        }
+    }
+
     fun getExpandedWordForTyped(word: String?, textBeforeCursor: String?, context: Context): ExpandedResult? {
         if (textBeforeCursor == null || !isEnabled(context)) return null
-        getShortcuts(context)
-        val compiledList = cachedCompiledList ?: return null
+        val compiledList = getSnapshotLocked(context).second
         val fullText = if (word != null && !textBeforeCursor.endsWith(word, ignoreCase = true)) {
             textBeforeCursor + word
         } else {
@@ -541,9 +634,9 @@ object TextExpanderUtils {
                 if (word != null) {
                     if (regex.matches(fullText)) {
                         try {
-                            val replaced = regex.replace(fullText, entry.template)
+                            val replaced = regex.replace(fullText, safeTemplate(regex, entry.template))
                             val prefixLength = if (fullText.length > word.length) fullText.length - word.length else prefix.length
-                            return ExpandedResult(expand(replaced, context), prefixLength, fullText)
+                            return ExpandedResult(expand(replaced, context), prefixLength, fullText, entry.imageUri?.takeIf { it.isNotBlank() })
                         } catch (e: java.lang.Exception) {
                             // ignore
                         }
@@ -553,12 +646,17 @@ object TextExpanderUtils {
                     val match = regex.findAll(fullText).lastOrNull { it.range.last == fullText.length - 1 }
                     if (match != null && match.value.isNotEmpty()) {
                         val matchedString = match.value
-                        val replaced = regex.replace(matchedString, entry.template)
+                        val replaced = regex.replace(matchedString, safeTemplate(regex, entry.template))
+                        // a match on only the end of the word keeps the start, as the whole word gets replaced
+                        if (word != null && word.length > matchedString.length) {
+                            val head = word.dropLast(matchedString.length)
+                            return ExpandedResult(head + expand(replaced, context), 0, word, entry.imageUri?.takeIf { it.isNotBlank() })
+                        }
                         val extraPrefix = if (word != null && matchedString.endsWith(word, ignoreCase = true)) {
                             matchedString.length - word.length
                         } else 0
                         val effectivePrefixLength = maxOf(prefix.length, extraPrefix)
-                        return ExpandedResult(expand(replaced, context), effectivePrefixLength, matchedString)
+                        return ExpandedResult(expand(replaced, context), effectivePrefixLength, matchedString, entry.imageUri?.takeIf { it.isNotBlank() })
                     }
                 } catch (e: java.lang.Exception) {
                     // ignore
@@ -581,7 +679,7 @@ object TextExpanderUtils {
                     } else {
                         prefix.length
                     }
-                    return ExpandedResult(expand(entry.template, context), effectivePrefixLength, expectedSuffix)
+                    return ExpandedResult(expand(entry.template, context), effectivePrefixLength, expectedSuffix, entry.imageUri?.takeIf { it.isNotBlank() })
                 }
             }
         }
@@ -596,5 +694,153 @@ object TextExpanderUtils {
             return expand(entry.template, context)
         }
         return null
+    }
+
+    private const val MIN_SUGGESTION_MATCHES = 3
+
+    fun getMatchingSuggestions(
+        typedWord: String,
+        textBeforeCursor: String,
+        context: Context,
+        suggestionsInStrip: Int = MIN_SUGGESTION_MATCHES
+    ): List<SuggestionMatch> {
+        if (!isEnabled(context) || !isSuggestionsEnabled(context) || typedWord.isEmpty()) {
+            return emptyList()
+        }
+        val prefixAutocomplete = isPrefixAutocompleteEnabled(context)
+        val compiledList = getSnapshotLocked(context).second
+        val matches = mutableListOf<RankedSuggestion>()
+
+        for (item in compiledList) {
+            val entry = item.entry
+            if (item.isRegex) {
+                val regex = item.regex ?: continue
+                try {
+                    val match = regex.findAll(textBeforeCursor).lastOrNull { it.range.last == textBeforeCursor.length - 1 }
+                    if (match != null && match.value.isNotEmpty()) {
+                        val isImage = !entry.imageUri.isNullOrBlank()
+                        val label = if (isImage) {
+                            if (entry.template.isNotBlank()) formatPreview(entry.template) else ""
+                        } else {
+                            formatPreview(regex.replace(match.value, safeTemplate(regex, entry.template)))
+                        }
+                        // picking replaces the typed word: keep what's before the match, and remove what's before the word
+                        val head = if (isImage) "" else typedWord.dropLast(match.value.length)
+                        val template = if (isImage) entry.template else head + regex.replace(match.value, safeTemplate(regex, entry.template))
+                        val prefixLength = maxOf(0, match.value.length - typedWord.length)
+                        matches.add(
+                            RankedSuggestion(
+                                isExact = true,
+                                specificity = match.value.length,
+                                shortcutLength = item.cleanKey.length,
+                                match = SuggestionMatch(template, label, prefixLength, item.cleanKey, entry.imageUri?.takeIf { it.isNotBlank() })
+                            )
+                        )
+                    }
+                } catch (_: Exception) {}
+            } else {
+                val prefix = entry.prefix
+                val hasStoredPrefix = prefix.isNotEmpty() && item.cleanKey.startsWith(prefix)
+                val shortcut = if (hasStoredPrefix) item.cleanKey.substring(prefix.length) else item.cleanKey
+                val fullTrigger = if (hasStoredPrefix) item.cleanKey else prefix + item.cleanKey
+                val matchesWithPrefix = prefix.isNotEmpty() &&
+                    typedWord.startsWith(prefix, ignoreCase = true) &&
+                    textBeforeCursor.endsWith(typedWord, ignoreCase = true)
+                val matchesWithoutPrefix = if (prefix.isEmpty()) {
+                    true
+                } else {
+                    textBeforeCursor.endsWith(prefix + typedWord, ignoreCase = true)
+                }
+                if (matchesWithPrefix || matchesWithoutPrefix) {
+                    val target = if (matchesWithPrefix) fullTrigger else shortcut
+                    val isImage = !entry.imageUri.isNullOrBlank()
+
+                    val symbolPrefixLen = if (prefix.isEmpty() && shortcut.length > typedWord.length) {
+                        val nonWordPrefix = shortcut.takeWhile { !Character.isLetterOrDigit(it) }
+                        if (nonWordPrefix.isNotEmpty() &&
+                            textBeforeCursor.endsWith(nonWordPrefix + typedWord, ignoreCase = true) &&
+                            shortcut.startsWith(nonWordPrefix + typedWord, ignoreCase = true)
+                        ) {
+                            nonWordPrefix.length
+                        } else 0
+                    } else 0
+
+                    val isExactMatch = target.equals(typedWord, ignoreCase = true) ||
+                        (prefix.isEmpty() && textBeforeCursor.endsWith(shortcut, ignoreCase = true)
+                            && !isEndOfLongerWord(textBeforeCursor, shortcut))
+
+                    val isMatch = when {
+                        isExactMatch -> true
+                        // Explicitly prefixed text shortcuts always autocomplete; prefixed images autocomplete when enabled.
+                        prefix.isNotEmpty() -> (!isImage || prefixAutocomplete) &&
+                            target.length >= typedWord.length &&
+                            target.startsWith(typedWord, ignoreCase = true)
+                        // Symbol-prefixed unprefixed shortcuts (e.g. "@gmail" when typing "@gm")
+                        symbolPrefixLen > 0 -> prefixAutocomplete &&
+                            (typedWord.length + symbolPrefixLen) >= 2 &&
+                            shortcut.length >= (typedWord.length + symbolPrefixLen) &&
+                            shortcut.startsWith(shortcut.take(symbolPrefixLen) + typedWord, ignoreCase = true)
+                        // Unprefixed text and image shortcuts autocomplete after 2+ chars only when the setting toggle is enabled.
+                        else -> prefixAutocomplete && typedWord.length >= 2 && target.startsWith(typedWord, ignoreCase = true)
+                    }
+                    if (isMatch) {
+                        val prefixLen = if (!matchesWithPrefix && prefix.isNotEmpty()) {
+                            prefix.length
+                        } else if (symbolPrefixLen > 0) {
+                            symbolPrefixLen
+                        } else {
+                            0
+                        }
+                        val label = if (isImage) {
+                            if (entry.template.isNotBlank()) formatPreview(entry.template) else ""
+                        } else {
+                            // a blank expansion (e.g. only a line break) would give an empty chip
+                            formatPreview(entry.template).ifEmpty { shortcut }
+                        }
+                        matches.add(
+                            RankedSuggestion(
+                                isExact = isExactMatch,
+                                // Prefer prefixed exact matches (e.g. ";addr") over unprefixed ones when the prefix was typed.
+                                specificity = if (isExactMatch) fullTrigger.length else prefix.length,
+                                shortcutLength = shortcut.length,
+                                match = SuggestionMatch(entry.template, label, prefixLen, shortcut, entry.imageUri?.takeIf { it.isNotBlank() })
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        matches.sortWith(
+            compareByDescending<RankedSuggestion> { it.isExact }
+                .thenByDescending { it.specificity }
+                .thenBy { it.shortcutLength }
+        )
+        // with fewer slots in the strip, the remaining matches are still reachable in more suggestions
+        return matches.take(maxOf(suggestionsInStrip, MIN_SUGGESTION_MATCHES)).map { it.match }
+    }
+
+    /** Whether [shortcut] at the end of [text] is only the last part of a word, like "ok" in "book" */
+    private fun isEndOfLongerWord(text: String, shortcut: String): Boolean {
+        val start = text.length - shortcut.length
+        if (start <= 0 || !Character.isLetterOrDigit(shortcut.codePointAt(0))) return false
+        val previous = text.codePointBefore(start)
+        val type = Character.getType(previous)
+        if (!Character.isLetterOrDigit(previous) && type != Character.NON_SPACING_MARK.toInt()
+            && type != Character.COMBINING_SPACING_MARK.toInt()) return false
+        // scripts without spaces between words
+        return !Character.isIdeographic(previous) && previous !in 0x3040..0x30FF // Hiragana, Katakana
+            && noSpaceScripts.none { ScriptUtils.isLetterPartOfScript(previous, it) }
+    }
+
+    private val noSpaceScripts =
+        listOf(ScriptUtils.SCRIPT_THAI, ScriptUtils.SCRIPT_LAO, ScriptUtils.SCRIPT_KHMER, ScriptUtils.SCRIPT_MYANMAR)
+
+    private fun formatPreview(template: String): String {
+        var preview = template.replace('\n', ' ').replace('\r', ' ').trim()
+        preview = preview.replace("%cursor%", "").replace(Regex("""%cursor_\d+?%"""), "")
+        if (preview.length > 28) {
+            preview = takeWholeCharacters(preview, 27) + "…"
+        }
+        return preview
     }
 }

@@ -5,12 +5,10 @@
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="use_contacts_dict">"Look up contact names"</string>
     <string name="vibrate_on_keypress">"Vibrate on keypress"</string>
     <string name="sound_on_keypress">"Sound on keypress"</string>
     <string name="popup_on_keypress">"Pop-up on key press"</string>
     <string name="settings_screen_preferences">"Preferences"</string>
-    <string name="settings_screen_gesture">"Gesture Typing"</string>
     <string name="settings_screen_correction">"Text correction"</string>
     <string name="settings_screen_advanced">"Advanced"</string>
     <string name="settings_screen_theme">"Theme"</string>
@@ -19,7 +17,6 @@
     <string name="show_language_switch_key">"Language switch key"</string>
     <string name="abbreviation_unit_milliseconds">"%sms"</string>
     <string name="settings_system_default">"System default"</string>
-    <string name="use_contacts_dict_summary">"Use names from Contacts for suggestions and corrections"</string>
     <string name="use_personalized_dicts">"Personalised suggestions"</string>
     <string name="use_double_space_period">"Double-space full stop"</string>
     <string name="use_double_space_period_summary">"Double tap on spacebar inserts a full stop followed by a space"</string>
@@ -38,8 +35,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Very aggressive"</string>
     <string name="bigram_prediction">"Next-word suggestions"</string>
     <string name="bigram_prediction_summary">"Use the previous word when making suggestions"</string>
-    <string name="gesture_input">"Enable gesture typing"</string>
-    <string name="gesture_input_summary">"Input a word by sliding through the letters"</string>
     <string name="gesture_preview_trail">"Show gesture trail"</string>
     <string name="gesture_floating_preview_text">"Dynamic floating preview"</string>
     <string name="gesture_space_aware">"Phrase gesture"</string>
@@ -55,7 +50,6 @@
     <string name="subtype_no_language">"No language"</string>
     <string name="subtype_emoji">"Emoji"</string>
     <string name="add">"Add"</string>
-    <string name="remove">"Remove"</string>
     <string name="save">"Save"</string>
     <string name="subtype_locale">"Language"</string>
     <string name="keyboard_layout_set">"Layout"</string>
@@ -66,7 +60,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">"Physical Alt key shows the emoji palette"</string>
     <string name="button_default">"Default"</string>
     <string name="setup_welcome_title">"Welcome to %s"</string>
-    <string name="setup_welcome_additional_description">"with Gesture Typing"</string>
     <string name="setup_start_action">"Get started"</string>
     <string name="setup_steps_title">"Setting up %s"</string>
     <string name="setup_step1_title">"Enable %s"</string>
@@ -78,8 +71,6 @@
     <string name="setup_step3_title">"Congratulations, you\'re all set!"</string>
     <string name="setup_step3_instruction">"Now you can type in all your favourite apps with %s."</string>
     <string name="setup_finish_action">"Finished"</string>
-    <string name="show_setup_wizard_icon">"Show app icon"</string>
-    <string name="show_setup_wizard_icon_summary">"Display application icon in the launcher"</string>
     <string name="dictionary_category_title">"Add-on dictionaries"</string>
     <string name="dictionary_available">"Dictionary available"</string>
     <string name="settings">"Settings"</string>
@@ -91,7 +82,6 @@
     <string name="user_dict_settings_add_shortcut_hint">"Optional shortcut"</string>
     <string name="user_dict_settings_edit_dialog_title">"Edit word"</string>
     <string name="user_dict_settings_all_languages">"For all languages"</string>
-    <string name="user_dict_settings_more_languages">"More languages…"</string>
     <string name="select_input_method">"Choose input method"</string>
     <string name="settings_screen_appearance">"Appearance"</string>
     <string name="undo">"Undo"</string>

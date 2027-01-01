@@ -6,7 +6,9 @@
 
 package helium314.keyboard.latin.personalization
 
+import helium314.keyboard.latin.utils.RevertedCorrectionHistory
 import android.content.Context
+import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.common.FileUtils
 import java.io.File
@@ -36,13 +38,14 @@ object PersonalizationHelper {
                 dict.reloadDictionaryIfRequired()
                 return dict
             }
-            val newDict = UserHistoryDictionary(context, locale)
+            val newDict = UserHistoryDictionary(context.applicationContext, locale) // kept longer than the service
             sLangUserHistoryDictCache[lookupStr] = SoftReference(newDict)
             return newDict
         }
     }
 
     fun removeAllUserHistoryDictionaries(context: Context) {
+        RevertedCorrectionHistory.forgetAccentSwaps(context)
         synchronized(sLangUserHistoryDictCache) {
             for (ref in sLangUserHistoryDictCache.values) {
                 ref?.get()?.clear()
@@ -58,6 +61,15 @@ object PersonalizationHelper {
             if (!filesDeleted) {
                 Log.e(TAG, "Cannot remove dictionary files. filesDir: ${filesDir.absolutePath}" +
                         ", dictNamePrefix: ${UserHistoryDictionary.NAME}")
+            }
+        }
+    }
+
+    fun clearUserHistory(context: Context) {
+        removeAllUserHistoryDictionaries(context)
+        LatinIME.getInstance()?.let { ime ->
+            runCatching {
+                ime.clearUserHistory()
             }
         }
     }

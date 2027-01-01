@@ -19,7 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import helium314.keyboard.latin.common.Links
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -34,6 +37,9 @@ import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.style.UnicodeStyleEngine
+import helium314.keyboard.settings.CategorizedSettingsScreen
+import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.dpToPx
@@ -42,13 +48,11 @@ import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.isCustomAiKeyConfigured
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
-import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.dialogs.ToolbarKeysCustomizer
 import helium314.keyboard.settings.initPreview
-import helium314.keyboard.settings.preferences.ExpandablePreference
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.ReorderSwitchPreference
@@ -71,46 +75,48 @@ fun ToolbarScreen(
 
     val toolbarMode = Settings.readToolbarMode(prefs)
     val isSplitToolbar = prefs.getBoolean(Settings.PREF_SPLIT_TOOLBAR, Defaults.PREF_SPLIT_TOOLBAR)
-    val fineTuneToolbarExpanded = prefs.getBoolean(Settings.PREF_EXPAND_FINE_TUNE_TOOLBAR, Defaults.PREF_EXPAND_FINE_TUNE_TOOLBAR)
 
-    val items = remember(toolbarMode, isSplitToolbar, fineTuneToolbarExpanded, prefChanged.value) {
+    val items = remember(toolbarMode, isSplitToolbar, prefChanged.value) {
         listOf(
-            // Primary
+            R.string.settings_category_configuration,
             if (!isSplitToolbar) Settings.PREF_TOOLBAR_MODE else null,
             Settings.PREF_SPLIT_TOOLBAR,
             Settings.PREF_TOOLBAR_KEYS,
             Settings.PREF_PINNED_TOOLBAR_KEYS,
             Settings.PREF_CLIPBOARD_TOOLBAR_KEYS,
-            Settings.PREF_EXPAND_FINE_TUNE_TOOLBAR,
-
-            // Fine-tune toolbar behavior
-            if (fineTuneToolbarExpanded) Settings.PREF_AUTO_SPAN_TOOLBAR_KEYS else null,
-            if (fineTuneToolbarExpanded) Settings.PREF_TOOLBAR_KEYS_ALIGNMENT else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_QUICK_PIN_TOOLBAR_KEYS else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_SHOW_TOOLBAR else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_HIDE_TOOLBAR else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_AUTO_HIDE_PINNED_KEYS else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.EXPANDABLE)
-                Settings.PREF_REMEMBER_TOOLBAR_STATE else null,
-            if (fineTuneToolbarExpanded) Settings.PREF_TOOLBAR_LONG_PRESS_HINT else null,
-            if (fineTuneToolbarExpanded) Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES else null,
-            if (fineTuneToolbarExpanded && toolbarMode != ToolbarMode.HIDDEN)
-                Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD else null,
-            if (fineTuneToolbarExpanded && toolbarMode != ToolbarMode.HIDDEN)
+            Settings.PREF_CUSTOM_TEXT_STYLES,
+            if (BuildConfig.FLAVOR == "standard" || BuildConfig.FLAVOR == "standardfull")
+                Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR else null,
+            Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES,
+            R.string.keyboard_layout_set,
+            Settings.PREF_AUTO_SPAN_TOOLBAR_KEYS,
+            Settings.PREF_TOOLBAR_KEYS_ALIGNMENT,
+            if (toolbarMode != ToolbarMode.HIDDEN)
                 Settings.PREF_VARIABLE_TOOLBAR_DIRECTION else null,
-            if (fineTuneToolbarExpanded && toolbarMode == ToolbarMode.HIDDEN)
+            R.string.fine_tune_toolbar_title,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_QUICK_PIN_TOOLBAR_KEYS else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_AUTO_SHOW_TOOLBAR else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_AUTO_SHOW_TOOLBAR_ON_SELECT else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_AUTO_HIDE_TOOLBAR else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_AUTO_SHOW_TOOLBAR_NO_SUGGESTIONS else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_AUTO_HIDE_PINNED_KEYS else null,
+            if (toolbarMode == ToolbarMode.EXPANDABLE)
+                Settings.PREF_REMEMBER_TOOLBAR_STATE else null,
+            Settings.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS,
+            Settings.PREF_TOOLBAR_LONG_PRESS_HINT,
+            if (toolbarMode != ToolbarMode.HIDDEN)
+                Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD else null,
+            if (toolbarMode == ToolbarMode.HIDDEN)
                 Settings.PREF_TOOLBAR_HIDING_GLOBAL else null,
         )
     }
-    SearchSettingsScreen(
+    CategorizedSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_toolbar),
         settings = items
@@ -171,6 +177,20 @@ fun createToolbarSettings(context: Context): List<Setting> {
         },
         Setting(context, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, R.string.clipboard_toolbar_keys) {
             ReorderSwitchPreference(it, Defaults.PREF_CLIPBOARD_TOOLBAR_KEYS, filter)
+        },
+        Setting(context, Settings.PREF_CUSTOM_TEXT_STYLES, R.string.custom_text_styles_title, R.string.custom_text_styles_summary) { setting ->
+            val ctx = LocalContext.current
+            TextInputPreference(
+                setting, Defaults.PREF_CUSTOM_TEXT_STYLES,
+                checkTextValid = { it.isBlank() || UnicodeStyleEngine.isValidCustomStylesText(it) },
+                singleLine = false, showValue = false,
+                neutralButtonText = stringResource(R.string.libraries_features_guide_title),
+                onNeutral = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Links.CUSTOM_TEXT_STYLES_GUIDE_URL))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { ctx.startActivity(intent) }
+                }
+            )
         },
         Setting(context, Settings.PREF_TOOLBAR_KEYS_ALIGNMENT, R.string.toolbar_keys_alignment, R.string.toolbar_keys_alignment_summary) { setting ->
             val items = listOf(
@@ -240,6 +260,10 @@ fun createToolbarSettings(context: Context): List<Setting> {
         {
             SwitchPreference(it, Defaults.PREF_REMEMBER_TOOLBAR_STATE)
         },
+        Setting(context, Settings.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS, R.string.fade_unavailable_toolbar_keys)
+        {
+            SwitchPreference(it, Defaults.PREF_FADE_UNAVAILABLE_TOOLBAR_KEYS)
+        },
         Setting(context, Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD,
             R.string.toolbar_only_with_hw_keyboard, R.string.toolbar_only_with_hw_keyboard_summary)
         {
@@ -266,41 +290,33 @@ fun createToolbarSettings(context: Context): List<Setting> {
                 KeyboardSwitcher.getInstance().setThemeNeedsReload()
             }
         },
-        Setting(
-            context,
-            Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR,
-            R.string.show_download_button_in_toolbar,
-            R.string.show_download_button_in_toolbar_summary
-        ) {
-            SwitchPreference(it, Defaults.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR) {
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        if (BuildConfig.FLAVOR == "standard" || BuildConfig.FLAVOR == "standardfull") {
+            Setting(
+                context,
+                Settings.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR,
+                R.string.show_download_button_in_toolbar,
+                R.string.show_download_button_in_toolbar_summary
+            ) {
+                SwitchPreference(it, Defaults.PREF_SHOW_DOWNLOAD_BUTTON_IN_TOOLBAR) {
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                }
             }
-        },
-        Setting(
-            context,
-            Settings.PREF_EXPAND_FINE_TUNE_TOOLBAR,
-            R.string.fine_tune_toolbar_title,
-            R.string.fine_tune_toolbar_summary
-        ) {
-            ExpandablePreference(it, Defaults.PREF_EXPAND_FINE_TUNE_TOOLBAR)
-        }
+        } else null,
     )
 }
 
 @Composable
 fun KeyboardIconsSet.GetIcon(name: String?) {
+    val ctx = LocalContext.current
+    val drawable = remember(name) { getNewDrawable(name, ctx) }
     val iconId = getIconResourceId(name)
     Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-        if (iconId != null) {
+        if (iconId != null && drawable is VectorDrawable) {
             Icon(painterResource(iconId), name, Modifier.fillMaxSize(0.8f))
-        } else {
-            val ctx = LocalContext.current
-            val drawable = remember(name) { getNewDrawable(name, ctx) }
-            if (drawable != null) {
-                val px = with(LocalDensity.current) { 40.dp.toPx() }.toInt()
-                val bitmap = remember(name, px) { drawable.toBitmap(px, px).asImageBitmap() }
-                Icon(bitmap, name, Modifier.fillMaxSize(0.8f))
-            }
+        } else if (drawable != null) {
+            val px = with(LocalDensity.current) { 40.dp.toPx() }.toInt()
+            val bitmap = remember(drawable, px) { drawable.toBitmap(px, px).asImageBitmap() }
+            Icon(bitmap, name, Modifier.fillMaxSize(0.8f))
         }
     }
 }

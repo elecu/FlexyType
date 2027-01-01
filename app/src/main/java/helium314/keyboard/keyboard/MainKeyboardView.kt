@@ -75,6 +75,8 @@ class MainKeyboardView @JvmOverloads constructor(
 
     private val mPopupKeysKeyboardContainer: View
     private val mPopupKeysKeyboardForActionContainer: View
+    private val mPopupKeysKeyboardView: PopupKeysKeyboardView
+    private val mPopupKeysKeyboardForActionView: PopupKeysKeyboardView
     private val mPopupKeysKeyboardCache = WeakHashMap<Key, Keyboard>()
     private val mConfigShowPopupKeysKeyboardAtTouchedPoint: Boolean
     private var mPopupKeysPanel: PopupKeysPanel? = null
@@ -129,6 +131,8 @@ class MainKeyboardView @JvmOverloads constructor(
         val inflater = LayoutInflater.from(context)
         mPopupKeysKeyboardContainer = inflater.inflate(popupKeysKeyboardLayoutId, null)
         mPopupKeysKeyboardForActionContainer = inflater.inflate(popupKeysKeyboardForActionLayoutId, null)
+        mPopupKeysKeyboardView = mPopupKeysKeyboardContainer.findViewById(R.id.popup_keys_keyboard_view)
+        mPopupKeysKeyboardForActionView = mPopupKeysKeyboardForActionContainer.findViewById(R.id.popup_keys_keyboard_view)
         
         mLanguageOnSpacebarFadeoutAnimator = loadObjectAnimator(languageOnSpacebarFadeoutAnimatorResId, this)?.apply { setIntValues(255, mLanguageOnSpacebarFinalAlpha) }
         mAltCodeKeyWhileTypingFadeoutAnimator = loadObjectAnimator(altCodeKeyWhileTypingFadeoutAnimatorResId, this)
@@ -198,9 +202,15 @@ class MainKeyboardView @JvmOverloads constructor(
         PointerTracker.setKeyDetector(mKeyDetector)
         mPopupKeysKeyboardCache.clear()
         mSpaceKey = keyboard.getKey(Constants.CODE_SPACE)
+        // clipboard and emoji bottom rows are not set up by KeyboardSwitcher (which calls startDisplayLanguageOnSpacebar for the main view)
+        mLanguageOnSpacebarFormatType = if (mLanguageOnSpacebarFadeoutAnimator == null) LanguageOnSpacebarUtils.FORMAT_TYPE_NONE
+            else LanguageOnSpacebarUtils.getLanguageOnSpacebarFormatType(keyboard.mId.mSubtype)
+        if (mLanguageOnSpacebarFadeoutAnimator?.isStarted != true) mLanguageOnSpacebarAnimAlpha = mLanguageOnSpacebarFinalAlpha
         mLanguageOnSpacebarTextSize = (keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap) * mLanguageOnSpacebarTextRatio
         val sv = Settings.getValues()
         val isAlpha = keyboard.mId.isAlphabetKeyboard
+        // the switch to this keyboard can change it, without a new input
+        PointerTracker.setGestureHandlingEnabledByUser(sv.mGestureInputEnabled)
         setGesturePreviewMode(
             isAlpha && sv.mGestureInputEnabled && sv.mGestureTrailEnabled,
             isAlpha && sv.mGestureInputEnabled && sv.mGestureFloatingPreviewTextEnabled
@@ -240,6 +250,7 @@ class MainKeyboardView @JvmOverloads constructor(
         invalidateKey(key)
         val kb = keyboard ?: return
         mKeyPreviewDrawParams.setVisibleOffset(-kb.mVerticalGap)
+        if (Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_FULL) return
         if (withPreview && key.hasPreview() && mKeyPreviewDrawParams.isPopupEnabled()) showKeyPreview(key)
     }
 
@@ -249,6 +260,15 @@ class MainKeyboardView @JvmOverloads constructor(
         getLocationInWindow(mOriginCoords)
         val fullWidth = KeyboardSwitcher.getInstance().wrapperView?.width ?: width
         mKeyPreviewChoreographer.placeAndShowKeyPreview(key, kbd.mIconsSet, keyDrawParams, fullWidth, mOriginCoords, mDrawingPreviewPlacerView)
+    }
+
+    override fun showFlick(key: Key, flick: KeyFlick?) {
+        key.activeFlick = flick
+        if (key.flicks != null) invalidateKey(key)
+        if (key.iconName != null) return // no character preview to change
+        val icon = if (flick?.label == null) newFlickIcon(flick?.icon) else null
+        icon?.setTint(keyDrawParams.mPreviewTextColor)
+        mKeyPreviewChoreographer.showFlick(key, flick, icon)
     }
 
     private fun dismissKeyPreviewWithoutDelay(key: Key) { mKeyPreviewChoreographer.dismissKeyPreviewWithoutDelay(key); invalidateKey(key) }
@@ -312,8 +332,9 @@ class MainKeyboardView @JvmOverloads constructor(
             mPopupKeysKeyboardCache[key] = popupKeysKeyboard
         }
 
-        val container = if (key.hasActionKeyPopups()) mPopupKeysKeyboardForActionContainer else mPopupKeysKeyboardContainer
-        val popupKeysKeyboardView = container.findViewById<PopupKeysKeyboardView>(R.id.popup_keys_keyboard_view)
+        val isAction = key.hasActionKeyPopups()
+        val container = if (isAction) mPopupKeysKeyboardForActionContainer else mPopupKeysKeyboardContainer
+        val popupKeysKeyboardView = if (isAction) mPopupKeysKeyboardForActionView else mPopupKeysKeyboardView
         popupKeysKeyboardView.setKeyboard(popupKeysKeyboard)
         container.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
@@ -448,10 +469,16 @@ class MainKeyboardView @JvmOverloads constructor(
     override fun onDrawKeyTopVisuals(key: Key, canvas: Canvas, paint: Paint, params: KeyDrawParams) {
         if (key.altCodeWhileTyping() && key.isEnabled) params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE
         super.onDrawKeyTopVisuals(key, canvas, paint, params)
+        if (Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_SHADOW) return
         if (key.code == Constants.CODE_SPACE) {
-            if (Settings.getValues().mIncognitoModeEnabled && mIncognitoIcon != null) drawIncognitoOnSpacebar(key, canvas)
-            if (Settings.getValues().mFleksySpacebarLogo) drawLogoOnSpacebar(key, canvas)
-            else if (mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) drawLanguageOnSpacebar(key, canvas, paint)
+            val isIncognito = (mSettingsValues ?: Settings.getValues()).mIncognitoModeEnabled && mIncognitoIcon != null
+            val showLogo = (mSettingsValues ?: Settings.getValues()).mFleksySpacebarLogo
+            val showLanguage = !showLogo && mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE
+            // with language text the incognito icon is placed next to it, so the text gets less room
+            val iconReserve = if (isIncognito && showLanguage) incognitoIconSize(key) + incognitoIconGap(key) else 0
+            val textWidth = if (showLanguage) drawLanguageOnSpacebar(key, canvas, paint, iconReserve) else 0f
+            if (isIncognito) drawIncognitoOnSpacebar(key, canvas, textWidth, iconReserve)
+            if (showLogo) drawLogoOnSpacebar(key, canvas)
             if (key.isLongPressEnabled && mHasMultipleEnabledIMEsOrSubtypes) drawKeyPopupHint(key, canvas, paint, params)
         } else if (key.code == KeyCode.LANGUAGE_SWITCH) {
             drawKeyPopupHint(key, canvas, paint, params)
@@ -510,9 +537,10 @@ class MainKeyboardView @JvmOverloads constructor(
         return newLocales
     }
 
-    private fun drawLanguageOnSpacebar(key: Key, canvas: Canvas, paint: Paint) {
-        val kb = keyboard ?: return
-        val width = key.width; val height = key.height
+    /** Draws the language (or custom) text, leaving [iconReserve] px for the incognito icon. Returns the drawn text width, 0 if nothing was drawn. */
+    private fun drawLanguageOnSpacebar(key: Key, canvas: Canvas, paint: Paint, iconReserve: Int): Float {
+        val kb = keyboard ?: return 0f
+        val width = key.width - iconReserve; val height = key.height
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = mTypeface ?: Typeface.DEFAULT
         paint.textSize = mLanguageOnSpacebarTextSize
@@ -529,32 +557,47 @@ class MainKeyboardView @JvmOverloads constructor(
             val textWidth = TypefaceUtils.getStringWidth(spaceText, paint)
             paint.textScaleX = (width - mLanguageOnSpacebarHorizontalMargin * 2) / textWidth
         }
-        canvas.drawText(spaceText, width / 2f, baseline - descent, paint)
+        val drawnWidth = if (spaceText.isEmpty()) 0f else TypefaceUtils.getStringWidth(spaceText, paint)
+        canvas.drawText(spaceText, (key.width + iconReserve) / 2f, baseline - descent, paint)
         paint.clearShadowLayer()
         paint.textScaleX = 1.0f
+        return drawnWidth
     }
 
     /** The logo takes the place of the language name. */
     private fun drawLogoOnSpacebar(key: Key, canvas: Canvas) {
         val logo = mSpacebarLogo ?: return
-        // the drawing fills only about 40% of the launcher icon
-        val size = (min(key.width, key.height) * 1.35f).toInt()
+        // the drawing fills only a bit more than half of the launcher icon
+        val size = (min(key.width, key.height) * 0.75f).toInt()
         val x = (key.width - size) / 2
-        val y = (key.height - size) / 2 - size / 30 // the drawing is slightly below the center of the icon
+        val y = (key.height - size) / 2
         logo.setBounds(x, y, x + size, y + size)
         logo.draw(canvas)
     }
 
-    private fun drawIncognitoOnSpacebar(key: Key, canvas: Canvas) {
+    private fun incognitoIconSize(key: Key) = (key.height * 0.65f).toInt()
+    private fun incognitoIconGap(key: Key) = (incognitoIconSize(key) * 0.25f).toInt()
+
+    private fun drawIncognitoOnSpacebar(key: Key, canvas: Canvas, textWidth: Float, iconReserve: Int) {
         val width = key.width; val height = key.height
-        val iconSize = (height * 0.8f).toInt()
-        val iconY = (height - iconSize) / 2
-        var iconX = (width - iconSize) / 2
-        if (mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) iconX = width - iconSize - (width * 0.05f).toInt()
-        mIncognitoIcon?.alpha = 38
-        mIncognitoIcon?.setBounds(iconX, iconY, iconX + iconSize, iconY + iconSize)
-        mIncognitoIcon?.draw(canvas)
-        mIncognitoIcon?.alpha = 255
+        val icon = mIncognitoIcon ?: return
+        if (textWidth > 0f) {
+            // icon right before the language text, the pair is centered on the key
+            val iconSize = incognitoIconSize(key)
+            val iconX = ((width - textWidth - iconReserve) / 2f).toInt()
+            val iconY = (height - iconSize) / 2
+            icon.alpha = 255
+            icon.setBounds(iconX, iconY, iconX + iconSize, iconY + iconSize)
+        } else {
+            // no language text: centered indicator, drawn as strong as the language text would be (the color already carries its alpha)
+            val iconSize = incognitoIconSize(key)
+            val iconX = (width - iconSize) / 2
+            val iconY = (height - iconSize) / 2
+            icon.alpha = 255
+            icon.setBounds(iconX, iconY, iconX + iconSize, iconY + iconSize)
+        }
+        icon.draw(canvas)
+        icon.alpha = 255
     }
 
     override fun deallocateMemory() { super.deallocateMemory(); dismissAllKeyPreviews(); mDrawingPreviewPlacerView.deallocateMemory() }

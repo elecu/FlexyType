@@ -26,11 +26,17 @@ object DictionaryFactory {
     // todo:
     //  expose the weight so users can adjust dictionary "importance" (useful for addons like emoji dict)
     //  allow users to block certain dictionaries (not sure how this should work exactly)
+    // one at a time: a second thread would take the first one's load guard or half extracted file for a broken dictionary,
+    // and delete it
+    @Synchronized
     fun createMainDictionaryCollection(context: Context, locale: Locale, useEmojiDict: Boolean): DictionaryCollection {
         val dictList = LinkedList<Dictionary>()
         val (extracted, nonExtracted) = getAvailableDictsForLocale(locale, context, useEmojiDict)
-        extracted.sortedBy { !it.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX) }.forEach {
-            // we sort to have user dicts first, so they have priority over internal dicts of the same type
+        val main = MainDictChoice.selected(extracted, context.prefs())
+        // the next-word data belongs to the LeanType dictionary, it is not used with another one
+        val usable = extracted.filter { it.name != DictPackInstaller.NGRAM_DICT || main?.name == MainDictChoice.LEANTYPE }
+        usable.sortedBy { if (it == main) 0 else if (it.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)) 1 else 2 }.forEach {
+            // the chosen main dictionary comes first, then user dicts, so they have priority over others of the same type
             checkAndAddDictionaryToListIfNewType(it, dictList, locale, context)
         }
         nonExtracted.forEach { filename ->
@@ -72,6 +78,7 @@ object DictionaryFactory {
         if (header != null) {
             val prefs = context.prefs()
             val dictType = header.mIdString.split(":").first()
+            if (dicts.any { it.mDictType == dictType }) return // don't load what would be closed right away
             if (dictType == Dictionary.TYPE_MAIN) {
                 val localeTag = locale.toLanguageTag().lowercase().replace("-", "_")
                 val mainPrefKey = "pref_dict_enabled_main:$localeTag"
@@ -98,11 +105,31 @@ object DictionaryFactory {
         file: File,
         locale: Locale
     ): Dictionary? {
-        if (!file.isFile) return null
-        if (file.length() < 1024) {
+        // a directory is a v403 dictionary (<name>/<name>.header + .body), the native side picks the format by path type
+        if (!file.isFile && !file.isDirectory) return null
+        if (file.isFile && file.length() < 1024) {
             killDictionary(file)
             return null
         }
+        // directory packs are native-loaded third-party data: if the process died while loading one last time, drop it instead of crash-looping
+        val guard = if (file.isDirectory) File(file.parentFile?.parentFile?.parentFile, "dict_load_guard/${file.parentFile?.name}_${file.name}") else null
+        if (guard != null) {
+            if (guard.exists()) {
+                guard.delete()
+                killDictionary(file)
+                return null
+            }
+            guard.parentFile?.mkdirs()
+            guard.createNewFile()
+        }
+        try {
+            return loadDictionary(file, locale)
+        } finally {
+            guard?.delete()
+        }
+    }
+
+    private fun loadDictionary(file: File, locale: Locale): Dictionary? {
         val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file)
         if (header == null) {
             killDictionary(file)
@@ -111,9 +138,8 @@ object DictionaryFactory {
         val dictType = header.mIdString.split(":").first()
         val dictLocale = header.mLocaleString.constructLocale()
         val readOnlyBinaryDictionary = ReadOnlyBinaryDictionary(
-            file.absolutePath, 0, file.length(), false, dictLocale, dictType
+            file.absolutePath, 0, if (file.isFile) file.length() else 0L, false, dictLocale, dictType
         )
-
         if (readOnlyBinaryDictionary.isValidDictionary) {
             if (locale.language == "ko") {
                 // Use KoreanDictionary for Korean locale
@@ -128,6 +154,6 @@ object DictionaryFactory {
 
     private fun killDictionary(file: File) {
         Log.e("DictionaryFactory", "could not load dictionary ${file.parentFile?.name}/${file.name}, deleting")
-        file.delete()
+        file.deleteRecursively()
     }
 }

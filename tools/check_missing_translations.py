@@ -141,7 +141,6 @@ RECENT_MASS_TRANSLATED = [
     "values-ru",
     "values-hi",
     "values-tr",
-    "values-ml",
     "values-de",
     "values-fr",
     "values-it",
@@ -149,6 +148,14 @@ RECENT_MASS_TRANSLATED = [
     "values-ur",
     "values-be",
     "values-bg",
+    "values-ja",
+    "values-ko",
+    "values-vi",
+    "values-zh-rTW",
+    "values-fa",
+    "values-bn",
+    "values-ta",
+    "values-ms",
 ]
 
 
@@ -183,7 +190,7 @@ def get_target_strings(folder_name: str) -> Optional[Set[str]]:
         keys = set()
         for elem in root.findall("string"):
             name = elem.attrib.get("name")
-            if name:
+            if name and "".join(elem.itertext()).strip():  # an empty translation is shown as empty text
                 keys.add(name)
         return keys
     except Exception as e:

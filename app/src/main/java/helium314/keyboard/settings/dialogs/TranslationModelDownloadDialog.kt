@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import helium314.keyboard.settings.ImportingDialog
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import helium314.keyboard.compat.locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,8 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import java.util.Locale
 
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.locale
+import helium314.keyboard.settings.keyCornerShape
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.WithSmallTitle
 
@@ -67,6 +69,7 @@ fun TranslationModelDownloadDialog(
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
     val isOffline = BuildConfig.FLAVOR == "offline"
     var searchQuery by remember { mutableStateOf("") }
@@ -78,6 +81,8 @@ fun TranslationModelDownloadDialog(
     var isLoadingList by remember { mutableStateOf(true) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
 
+    var importing by remember { mutableStateOf(false) }
+    if (importing) ImportingDialog()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             pendingImportUri = uri
@@ -112,9 +117,11 @@ fun TranslationModelDownloadDialog(
             onConfirmed = {
                 val lang = selectedLanguage
                 if (lang != null) {
+                    importing = true
                     scope.launch(Dispatchers.IO) {
                         val importedModel = TranslationModelImporter.importForLanguageFromUri(context, uri, lang.code)
                         withContext(Dispatchers.Main) {
+                            importing = false
                             if (importedModel != null) {
                                 downloadedMap[lang.code] = true
                                 Toast.makeText(context, context.getString(R.string.translation_imported_model, lang.displayName), Toast.LENGTH_SHORT).show()
@@ -126,7 +133,7 @@ fun TranslationModelDownloadDialog(
                 }
                 pendingImportUri = null
             },
-            confirmButtonText = stringResource(R.string.load_gesture_library_button_load),
+            confirmButtonText = stringResource(R.string.button_import),
             cancelButtonText = stringResource(android.R.string.cancel),
             title = { Text(stringResource(R.string.translation_import_model_title)) },
             content = {
@@ -171,7 +178,7 @@ fun TranslationModelDownloadDialog(
                     "sw", "sv", "tl", "ta", "te", "th", "tr", "uk", "ur", "vi", "cy"
                 )
             }
-            val sysLocale = context.resources.configuration.locales[0] ?: Locale.getDefault()
+            val sysLocale = configuration.locale()
             val list = codes.map { code ->
                 val locale = Locale.forLanguageTag(code)
                 val name = locale.getDisplayName(sysLocale).ifBlank {
@@ -202,35 +209,26 @@ fun TranslationModelDownloadDialog(
     PreferenceDialog(
         onDismissRequest = onDismissRequest,
         title = stringResource(R.string.offline_translation_models_title),
+        buttons = {
+            OutlinedButton(onClick = { importLauncher.launch("application/zip") }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.button_import))
+            }
+        },
         content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(440.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
+                Text(
                         text = if (isOffline) stringResource(R.string.translation_model_browser_note) else stringResource(R.string.translation_model_app_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    Button(
-                        onClick = { importLauncher.launch("application/zip") },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text(stringResource(R.string.translation_import_zip_button), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
 
                 OutlinedTextField(
+                    shape = keyCornerShape(),
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = { Text(stringResource(R.string.search_languages_placeholder)) },
@@ -314,63 +312,47 @@ fun TranslationModelDownloadDialog(
                                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                         }
                                     } else if (isDownloaded) {
-                                        Button(
-                                            onClick = {
-                                                scope.launch(Dispatchers.IO) {
-                                                    val deleted = (try {
-                                                        provider.deleteModel(item.code)
-                                                    } catch (_: Throwable) {
-                                                        false
-                                                    }) || TranslationModelImporter.deleteModel(context, item.code)
-                                                    withContext(Dispatchers.Main) {
-                                                        if (deleted) {
-                                                            downloadedMap[item.code] = false
-                                                            Toast.makeText(context, context.getString(R.string.translation_model_removed, item.displayName), Toast.LENGTH_SHORT).show()
-                                                        } else {
-                                                            Toast.makeText(context, context.getString(R.string.translation_model_remove_failed), Toast.LENGTH_SHORT).show()
-                                                        }
+                                        ListButton(stringResource(R.string.delete), destructive = true) {
+                                            scope.launch(Dispatchers.IO) {
+                                                val deleted = (try {
+                                                    provider.deleteModel(item.code)
+                                                } catch (_: Throwable) {
+                                                    false
+                                                }) || TranslationModelImporter.deleteModel(context, item.code)
+                                                withContext(Dispatchers.Main) {
+                                                    if (deleted) {
+                                                        downloadedMap[item.code] = false
+                                                        Toast.makeText(context, context.getString(R.string.translation_model_removed, item.displayName), Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, context.getString(R.string.translation_model_remove_failed), Toast.LENGTH_SHORT).show()
                                                     }
                                                 }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                                contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(28.dp)
-                                        ) {
-                                            Text(stringResource(R.string.button_delete), style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                     } else {
-                                        Button(
-                                            onClick = {
-                                                if (isOffline) {
-                                                    val url = TranslationModelUrls.getDownloadUrl(item.code)
-                                                    if (url != null) {
-                                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                        }
-                                                        context.startActivity(intent)
-                                                        Toast.makeText(context, context.getString(R.string.translation_model_downloading_in_browser), Toast.LENGTH_LONG).show()
-                                                    } else {
-                                                        Toast.makeText(context, context.getString(R.string.translation_model_url_not_available), Toast.LENGTH_SHORT).show()
+                                        ListButton(stringResource(R.string.download)) {
+                                            if (isOffline) {
+                                                val url = TranslationModelUrls.getDownloadUrl(item.code)
+                                                if (url != null) {
+                                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     }
-                                                 } else {
-                                                    downloadModelWithFallback(
-                                                        provider = provider,
-                                                        item = item,
-                                                        context = context,
-                                                        scope = scope,
-                                                        downloadingMap = downloadingMap,
-                                                        downloadProgressMap = downloadProgressMap,
-                                                        downloadedMap = downloadedMap
-                                                    )
+                                                    context.startActivity(intent)
+                                                    Toast.makeText(context, context.getString(R.string.translation_model_downloading_in_browser), Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    Toast.makeText(context, context.getString(R.string.translation_model_url_not_available), Toast.LENGTH_SHORT).show()
                                                 }
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(28.dp)
-                                        ) {
-                                            Text(stringResource(R.string.button_download), style = MaterialTheme.typography.labelSmall)
+                                             } else {
+                                                downloadModelWithFallback(
+                                                    provider = provider,
+                                                    item = item,
+                                                    context = context,
+                                                    scope = scope,
+                                                    downloadingMap = downloadingMap,
+                                                    downloadProgressMap = downloadProgressMap,
+                                                    downloadedMap = downloadedMap
+                                                )
+                                            }
                                         }
                                     }
                                 }

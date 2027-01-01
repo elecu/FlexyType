@@ -1,5 +1,6 @@
 package helium314.keyboard.latin
 
+import helium314.keyboard.latin.utils.applyKeyboardStyle
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -38,6 +39,7 @@ import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
@@ -49,6 +51,9 @@ import helium314.keyboard.accessibility.AccessibilityUtils
 import helium314.keyboard.compat.AppQuirksManager
 import helium314.keyboard.compat.BrowserDetector
 import helium314.keyboard.compat.EditorInfoCompatUtils
+import helium314.keyboard.compat.isDeviceLocked
+import helium314.keyboard.compat.refreshDeviceLocked
+import helium314.keyboard.latin.style.UnicodeStyleEngine
 import helium314.keyboard.compat.ImeCompat.shouldSwitchToOtherInputMethods
 import helium314.keyboard.compat.ImeCompat.switchInputMethod
 import helium314.keyboard.compat.ImeCompat.switchInputMethodAndSubtypeCompat
@@ -92,12 +97,14 @@ import helium314.keyboard.latin.touchinputconsumer.GestureConsumer
 import helium314.keyboard.latin.utils.createInputMethodPickerDialog
 import helium314.keyboard.latin.utils.getDisplayContext
 import helium314.keyboard.latin.utils.isBrightColor
+import helium314.keyboard.latin.utils.isRemovedFromWindowManager
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.removePinnedKey
 import helium314.keyboard.latin.utils.updateSoftInputWindowLayoutParameters
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.latin.utils.InlineAutofillUtils
+import helium314.keyboard.latin.gesture.SwipeDecoder
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.LeakGuardHandlerWrapper
@@ -108,18 +115,23 @@ import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ProofreadHelper
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.ResourceUtils
+import helium314.keyboard.latin.utils.RevertedCorrectionHistory
 import helium314.keyboard.latin.utils.ScreenProfileProvider
 import helium314.keyboard.latin.utils.StatsUtils
 import helium314.keyboard.latin.utils.StatsUtilsManager
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeState
+import helium314.keyboard.latin.utils.getSecondaryLocales
+import helium314.keyboard.latin.utils.locale
+import helium314.keyboard.latin.utils.mainLayoutName
 import helium314.keyboard.latin.translation.TranslationModelImporter
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.voice.VoiceInputManager
 import helium314.keyboard.latin.voice.VoicePluginManager
 import helium314.keyboard.settings.SettingsActivity2
+import helium314.keyboard.settings.SettingsDestination
 import java.io.FileDescriptor
 import java.io.PrintWriter
 import java.util.Locale
@@ -139,6 +151,8 @@ class LatinIME : InputMethodService(),
     private var lastOrientation = 0
     private var lastNightMode = 0
     private var lastPackageName: String? = null
+    private var lastImeOptions = 0
+    private var lastPrivateImeOptions: String? = null
     private var lastInputPackageName: String? = null
 
     val mSettings: Settings = Settings.getInstance()
@@ -181,7 +195,7 @@ class LatinIME : InputMethodService(),
 
     private var isExecutingStartShowingInputView = false
     private var isExplicitShowRequested = false
-    private var displayContext: Context? = null
+    internal var displayContext: Context? = null
 
     private val dictionaryPackInstallReceiver: BroadcastReceiver = DictionaryPackInstallBroadcastReceiver(this)
     private val dictionaryDumpBroadcastReceiver: BroadcastReceiver = DictionaryDumpBroadcastReceiver(this)
@@ -192,7 +206,6 @@ class LatinIME : InputMethodService(),
 
     private var gestureConsumer: GestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER
     val clipboardHistoryManager = ClipboardHistoryManager(this)
-    private val otpSuggestionManager = OtpSuggestionManager(this)
     private val mathSuggestionManager = MathSuggestionManager(this)
     var floatingKeyboardManager: FloatingKeyboardManager? = null
     private val mTempLocation = IntArray(2)
@@ -203,6 +216,7 @@ class LatinIME : InputMethodService(),
     private var voicePluginManager: VoicePluginManager? = null
     private var voiceInputManager: VoiceInputManager? = null
     private var lastVoiceState = VoiceInputManager.VoiceState.IDLE
+    private var lastVoiceKeepScreenOn: Boolean? = null
     private var lastEditorKey: EditorKey? = null
 
     private var appliedLanguage = ""
@@ -260,17 +274,21 @@ class LatinIME : InputMethodService(),
         applyFlexyCleanDefaultsOnce()
         simplifyTopBarOnce()
         KeyboardIconsSet.instance.loadIcons(this)
+        SwipeDecoder.isInstalled(this) // lets the plugin take over from a supplied library from the first swipe
         richImm = RichInputMethodManager.getInstance()
         AudioAndHapticFeedbackManager.init(this)
         AccessibilityUtils.init(this)
         AppQuirksManager.init(this)
+        RevertedCorrectionHistory.init(this)
         statsUtilsManager.onCreate(this, dictionaryFacilitator)
         displayContext = getDisplayContext()
         KeyboardSwitcher.init(this)
         floatingKeyboardManager = FloatingKeyboardManager(this, this)
         val vpm = VoicePluginManager(this)
         voicePluginManager = vpm
-        voiceInputManager = VoiceInputManager(this, vpm)
+        voiceInputManager = VoiceInputManager(this, vpm).apply {
+            onOfflineSessionIdle = { releaseVoicePluginOnIdle(preserveExistingSchedule = false) }
+        }
         
         setTheme(R.style.platformInputMethodTheme)
         super.onCreate()
@@ -286,6 +304,9 @@ class LatinIME : InputMethodService(),
 
         val filter = IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION)
         ContextCompat.registerReceiver(this, ringerModeChangeReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+
+        val screenFilter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        ContextCompat.registerReceiver(this, screenStateReceiver, screenFilter, ContextCompat.RECEIVER_EXPORTED)
 
         val packageFilter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -306,10 +327,18 @@ class LatinIME : InputMethodService(),
         }
         ContextCompat.registerReceiver(this, restartAfterDeviceUnlockReceiver, restartAfterUnlockFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
+        val layoutSwitchFilter = IntentFilter().apply {
+            addAction(ACTION_SWITCH_SUBTYPE)
+            addAction(ACTION_SWITCH_LAYOUT)
+            addAction(ACTION_SWITCH_MODE)
+        }
+        ContextCompat.registerReceiver(this, layoutSwitchReceiver, layoutSwitchFilter, ContextCompat.RECEIVER_EXPORTED)
+
         StatsUtils.onCreate(settings.current, richImm)
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             TranslationModelImporter.migrateLegacyModels(this)
             helium314.keyboard.latin.handwriting.HandwritingModelImporter.migrateLegacyModels(this)
+            helium314.keyboard.latin.utils.TextExpanderImageUtils.cleanUpOrphanedImages(this)
         }
     }
 
@@ -320,13 +349,19 @@ class LatinIME : InputMethodService(),
         val orientation = resources.configuration.orientation
         val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val packageName = editorInfo?.packageName
+        // InputAttributes read these too, e.g. "no personalized learning" (incognito) of private browser tabs
+        val imeOptions = editorInfo?.imeOptions ?: 0
+        val privateImeOptions = editorInfo?.privateImeOptions
 
         if (!sSettingsDirty &&
             locale == lastSettingsLocale &&
             inputType == lastInputType &&
             orientation == lastOrientation &&
+            orientation == settings.current.mDisplayOrientation && // others also load settings
             nightMode == lastNightMode &&
-            packageName == lastPackageName
+            packageName == lastPackageName &&
+            imeOptions == lastImeOptions &&
+            privateImeOptions == lastPrivateImeOptions
         ) {
             return
         }
@@ -337,6 +372,8 @@ class LatinIME : InputMethodService(),
         lastOrientation = orientation
         lastNightMode = nightMode
         lastPackageName = packageName
+        lastImeOptions = imeOptions
+        lastPrivateImeOptions = privateImeOptions
 
         val inputAttributes = InputAttributes(editorInfo, isFullscreenMode, packageName)
         val currentKeyboardScript = keyboardSwitcher.currentKeyboardScript
@@ -353,22 +390,18 @@ class LatinIME : InputMethodService(),
             resetDictionaryFacilitatorIfNecessary()
         }
 
-        refreshPersonalizationDictionarySession(currentSettingsValues)
         inputLogic.suggest.clearNextWordSuggestionsCache()
         inputLogic.updateEmojiDictionary(locale)
         statsUtilsManager.onLoadSettings(this, currentSettingsValues)
     }
 
-    private fun refreshPersonalizationDictionarySession(currentSettingsValues: SettingsValues) {
-        if (!currentSettingsValues.mUsePersonalizedDicts) {
-            PersonalizationHelper.removeAllUserHistoryDictionaries(this)
-            dictionaryFacilitator.clearUserHistoryDictionary(this)
-        }
-    }
-
     override fun onUpdateMainDictionaryAvailability(isMainDictionaryAvailable: Boolean) {
         keyboardSwitcher.mainKeyboardView?.setMainDictionaryAvailability(isMainDictionaryAvailable)
         handler.post {
+            if (isMainDictionaryAvailable) {
+                prepareBuiltInSwipe()
+                preloadSwipeWords()
+            }
             if (lastMainDictionaryAvailable != isMainDictionaryAvailable) {
                 inputLogic.suggest.clearNextWordSuggestionsCache()
                 if (isMainDictionaryAvailable && !handler.hasPendingWaitForDictionaryLoad()) {
@@ -434,11 +467,19 @@ class LatinIME : InputMethodService(),
 
     val localeAndConfidenceInfo: String? get() = dictionaryFacilitator.localesAndConfidences()
 
+    fun isLowercaseFormMainDictWord(word: String) = dictionaryFacilitator.isLowercaseFormMainDictWord(word)
+
     override fun onDestroy() {
+        CjkInputManager.getInstance(this).setUiListener(null) // it holds on to this service
         if (sInstance === this) sInstance = null
+        if (SwipeDecoder.available) SwipeDecoder.markStale()
         updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
         if (isShowingOptionDialog()) {
-            optionsDialog?.dismiss()
+            try {
+                optionsDialog?.dismiss()
+            } catch (e: Exception) {
+                Log.w(TAG, "optionsDialog dismiss threw onDestroy", e)
+            }
             optionsDialog = null
         }
         voiceInputManager?.release(); voiceInputManager = null
@@ -446,7 +487,7 @@ class LatinIME : InputMethodService(),
         handler.removeCallbacksAndMessages(null)
         floatingKeyboardManager?.destroy()
         clipboardHistoryManager.onDestroy()
-        otpSuggestionManager.stop()
+        KeyboardLayoutSet.clearKeyboardCache() // the cached keyboards know this service
         
         ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
             dictionaryFacilitator.closeDictionaries()
@@ -454,9 +495,11 @@ class LatinIME : InputMethodService(),
         
         settings.onDestroy()
         try { unregisterReceiver(ringerModeChangeReceiver) } catch (e: Exception) {}
+        try { unregisterReceiver(screenStateReceiver) } catch (e: Exception) {}
         try { unregisterReceiver(dictionaryPackInstallReceiver) } catch (e: Exception) {}
         try { unregisterReceiver(dictionaryDumpBroadcastReceiver) } catch (e: Exception) {}
         try { unregisterReceiver(restartAfterDeviceUnlockReceiver) } catch (e: Exception) {}
+        try { unregisterReceiver(layoutSwitchReceiver) } catch (e: Exception) {}
         
         statsUtilsManager.onDestroy(this)
         AudioAndHapticFeedbackManager.getInstance().onDestroy()
@@ -472,8 +515,10 @@ class LatinIME : InputMethodService(),
 
     override fun onConfigurationChanged(conf: Configuration) {
         super.onConfigurationChanged(conf)
+        dismissPhysicalKeyChoices() // for example when a keyboard is connected or disconnected
         ScreenProfileProvider.invalidateCache()
         displayContext = getDisplayContext()
+        val oldSettingsValues = settings.current // the changes below are against these, not the reloaded ones
         loadSettings()
         
         val prefs = DeviceProtectedUtils.getSharedPreferences(this)
@@ -492,18 +537,22 @@ class LatinIME : InputMethodService(),
         Log.i(TAG, "onConfigurationChanged")
         SubtypeSettings.reloadSystemLocales(this)
         
-        if (settingsValues.mDisplayOrientation != conf.orientation) {
+        if (oldSettingsValues.mDisplayOrientation != conf.orientation) {
             handler.startOrientationChanging()
             inputLogic.onOrientationChange(settings.current)
+            floatingKeyboardManager?.forgetDocking() // shown again below
         }
         
-        if (settingsValues.mHasHardwareKeyboard != Settings.readHasHardwareKeyboard(conf)) {
+        if (oldSettingsValues.mHasHardwareKeyboard != Settings.readHasHardwareKeyboard(conf)) {
             if (isImeSuppressedByHardwareKeyboard()) {
                 cleanupInternalStateForFinishInput()
             }
         }
         
         keyboardSwitcher.onConfigurationChanged(conf)
+        // Changing the attributes of a window that is not added can throw (#1127); onStartInputView redoes the rest.
+        // Not isAttachedToWindow: that stays false until the first frame.
+        if (window?.window?.decorView?.parent == null) return
         keyboardSwitcher.updateKeyboardTheme(displayContext ?: this)
         val fkm = floatingKeyboardManager
         if (fkm != null) {
@@ -512,12 +561,15 @@ class LatinIME : InputMethodService(),
                 if (!fkm.isFloating) {
                     val autoLandscape = !(settingsValues.mRememberFloatingKeyboard && fkm.wasFloatingLastTime())
                     fkm.show(isAutoLandscape = autoLandscape)
+                } else {
+                    fkm.onOrientationChanged(isLandscape)
                 }
             } else if (fkm.isAutoLandscapeFloating && !isLandscape) {
                 fkm.hide(showDockedKeyboard = true)
+            } else if (fkm.isFloating) {
+                fkm.onOrientationChanged(isLandscape)
             }
             fkm.resetDragAndResizeState()
-            fkm.clampPositionToScreen()
         }
         setNavigationBarColor()
     }
@@ -552,6 +604,7 @@ class LatinIME : InputMethodService(),
     override fun setInputView(view: View) {
         super.setInputView(view)
         mInputView = view
+        lastVoiceKeepScreenOn = null
         insetsUpdater = setInsetsOutlineProvider(view)
         updateSoftInputWindowLayoutParameters(inputView)
         
@@ -603,10 +656,13 @@ class LatinIME : InputMethodService(),
         
         voiceInputManager?.setListener(object : VoiceInputManager.VoiceInputListener {
             override fun onStateChanged(state: VoiceInputManager.VoiceState) { onVoiceStateChanged(state) }
+            override fun onScreenKeepAliveChanged(keepAlive: Boolean) {
+                updateVoiceKeepScreenOn(voiceInputManager?.getState() ?: lastVoiceState)
+            }
             override fun onError(message: String, canRetry: Boolean) {
                 suggestionStripView?.showVoiceErrorWithRetry(
                     message = message,
-                    onRetry = Runnable {
+                    onRetry = if (!canRetry) null else Runnable {
                         if (voiceInputManager?.lastFailedOnlineAudio != null) {
                             voiceInputManager?.retryLastFailedOnlineVoice()
                         } else {
@@ -618,65 +674,68 @@ class LatinIME : InputMethodService(),
                         suggestionStripView?.hideVoiceStatus()
                     }
                 )
-                Toast.makeText(this@LatinIME, message, Toast.LENGTH_SHORT).show()
+                // toast only when the strip can't show the error (hidden toolbar mode, no input view)
+                if (suggestionStripView?.isShown != true) {
+                    Toast.makeText(this@LatinIME, message, Toast.LENGTH_SHORT).show()
+                }
                 onVoiceStateChanged(VoiceInputManager.VoiceState.ERROR)
             }
         })
     }
 
+    /** Call on the main thread. Not posted: a late update would replace an error that is already shown. */
     fun onVoiceStateChanged(state: VoiceInputManager.VoiceState) {
-        handler.post {
-            if (state == lastVoiceState) return@post
-            lastVoiceState = state
-            updateVoiceKeepScreenOn(state)
-            suggestionStripView?.let { strip ->
-                when (state) {
-                    VoiceInputManager.VoiceState.CONNECTING_PLUGIN, VoiceInputManager.VoiceState.STARTING_SESSION -> {
-                        strip.showVoiceStatus(
-                            getString(R.string.voice_status_connecting), false,
-                            { voiceInputManager?.stopVoice() }, { voiceInputManager?.cancelVoice() },
-                            VoiceVisualizerView.Mode.CONNECTING
-                        )
-                    }
-                    VoiceInputManager.VoiceState.RECORDING -> {
-                        strip.showVoiceStatus(
-                            getString(R.string.voice_status_listening), false,
-                            { voiceInputManager?.stopVoice() }, { voiceInputManager?.cancelVoice() },
-                            VoiceVisualizerView.Mode.RECORDING,
-                            { voiceInputManager?.currentAudioLevel ?: 0f }
-                        )
-                    }
-                    VoiceInputManager.VoiceState.PROCESSING_FINAL -> {
-                        strip.showVoiceStatus(
-                            getString(R.string.voice_status_processing), true,
-                            null, { voiceInputManager?.cancelVoice() },
-                            VoiceVisualizerView.Mode.PROCESSING
-                        )
-                    }
-                    else -> strip.hideVoiceStatus()
+        if (state == lastVoiceState) return
+        lastVoiceState = state
+        updateVoiceKeepScreenOn(state)
+        suggestionStripView?.let { strip ->
+            when (state) {
+                VoiceInputManager.VoiceState.CONNECTING_PLUGIN, VoiceInputManager.VoiceState.STARTING_SESSION -> {
+                    strip.showVoiceStatus(
+                        getString(R.string.voice_status_connecting), false,
+                        { voiceInputManager?.stopVoice() }, { voiceInputManager?.discardVoice() },
+                        VoiceVisualizerView.Mode.CONNECTING
+                    )
                 }
+                VoiceInputManager.VoiceState.RECORDING -> {
+                    strip.showVoiceStatus(
+                        getString(R.string.voice_status_listening), false,
+                        { voiceInputManager?.stopVoice() }, { voiceInputManager?.discardVoice() },
+                        VoiceVisualizerView.Mode.RECORDING,
+                        { voiceInputManager?.currentAudioLevel ?: 0f }
+                    )
+                }
+                VoiceInputManager.VoiceState.PROCESSING_FINAL -> {
+                    strip.showVoiceStatus(
+                        getString(R.string.voice_status_processing), true,
+                        null, { voiceInputManager?.discardVoice() },
+                        VoiceVisualizerView.Mode.PROCESSING
+                    )
+                }
+                VoiceInputManager.VoiceState.ERROR -> {} // keep the error strip shown by onError
+                VoiceInputManager.VoiceState.IDLE -> strip.hideVoiceStatus()
             }
-            
-            val kv = keyboardSwitcher.mainKeyboardView
-            val kb = kv?.keyboard
-            if (kv != null && kb != null) {
-                for (key in kb.sortedKeys) {
-                    if (key.code == KeyCode.VOICE_INPUT) kv.invalidateKey(key)
-                }
+        }
+        
+        val kv = keyboardSwitcher.mainKeyboardView
+        val kb = kv?.keyboard
+        if (kv != null && kb != null) {
+            for (key in kb.sortedKeys) {
+                if (key.code == KeyCode.VOICE_INPUT) kv.invalidateKey(key)
             }
         }
     }
 
     private fun updateVoiceKeepScreenOn(state: VoiceInputManager.VoiceState) {
-        val isVoiceActive = state == VoiceInputManager.VoiceState.RECORDING
-            || state == VoiceInputManager.VoiceState.CONNECTING_PLUGIN
-            || state == VoiceInputManager.VoiceState.STARTING_SESSION
-            || state == VoiceInputManager.VoiceState.PROCESSING_FINAL
-
-        val shouldKeepScreenOn = isVoiceActive && prefs().getBoolean(
-            VoiceConstants.PREF_VOICE_KEEP_SCREEN_ON,
-            true
+        val isImeWindowVisible = isInputViewShown || window?.window?.decorView?.windowVisibility == View.VISIBLE
+        val shouldKeepScreenOn = VoiceInputManager.shouldKeepScreenOnForVoice(
+            state = state,
+            prefEnabled = prefs().getBoolean(VoiceConstants.PREF_VOICE_KEEP_SCREEN_ON, true),
+            isImeWindowVisible = isImeWindowVisible,
+            isRecordingKeepAliveActive = voiceInputManager?.isKeepScreenOnLeaseActive != false
         )
+        if (lastVoiceKeepScreenOn == shouldKeepScreenOn) return
+        lastVoiceKeepScreenOn = shouldKeepScreenOn
 
         try {
             val win = window?.window
@@ -688,7 +747,6 @@ class LatinIME : InputMethodService(),
         } catch (e: Exception) {
             Log.w(TAG, "Failed to update keepScreenOn flags on window", e)
         }
-        keyboardSwitcher.mainKeyboardView?.keepScreenOn = shouldKeepScreenOn
         inputView?.keepScreenOn = shouldKeepScreenOn
     }
 
@@ -708,8 +766,33 @@ class LatinIME : InputMethodService(),
         }
     }
 
+    /**
+     * The IME's own NavigationBarFrame sits below the input view and has no background. With edge-to-edge
+     * enforced, window.navigationBarColor does not reach it, so the app behind shows through unless we paint it.
+     */
+    private fun setNavigationBarFrameBackground(color: Int?) {
+        val frame = findNavigationBarFrame() ?: return
+        if (color == null) frame.background = null else frame.setBackgroundColor(color)
+    }
+
+    fun findNavigationBarFrame(): View? {
+        fun find(group: ViewGroup): View? {
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                if (child.javaClass.name.contains("NavigationBarFrame")) return child
+                if (child is ViewGroup && child !is InputView) find(child)?.let { return it }
+            }
+            return null
+        }
+        return (window?.window?.decorView as? ViewGroup)?.let { find(it) }
+    }
+
     fun forceInsetsRefresh() {
+        // Making a hidden window visible leaves a full screen window the system does not know about (#1006).
+        // Not the decor visibility: it is still GONE in onStartInputView when the window is about to show.
+        if (!isInputViewShown) return
         val win = window?.window ?: return
+        if (win.isRemovedFromWindowManager()) return // changing it would throw (#1127)
         val attrs = win.attributes ?: return
         val origHeight = attrs.height
         val decor = win.decorView
@@ -719,9 +802,13 @@ class LatinIME : InputMethodService(),
         win.attributes = attrs
         decor.post {
             attrs.height = WindowManager.LayoutParams.MATCH_PARENT
-            win.attributes = attrs
-            decor.visibility = View.VISIBLE
+            if (!win.isRemovedFromWindowManager()) win.attributes = attrs
+            // not if the keyboard was hidden in the meantime
+            if (decor.visibility == View.INVISIBLE) decor.visibility = View.VISIBLE
             requestInsetsUpdate()
+            if (FloatingKeyboardManager.isFloatingMode(displayContext ?: this)) {
+                updateNavigationBarFrameVisibility(true)
+            }
         }
     }
 
@@ -737,7 +824,12 @@ class LatinIME : InputMethodService(),
         setNavigationBarColor()
         updateNavigationBarFrameVisibility(false)
         requestInsetsUpdate()
-        forceInsetsRefresh()
+        window?.window?.decorView?.post {
+            if (!FloatingKeyboardManager.isFloatingMode(displayContext ?: this)) {
+                setNavigationBarColor()
+                updateNavigationBarFrameVisibility(false)
+            }
+        }
     }
 
     override fun setCandidatesView(view: View) { /* To ensure that CandidatesView will never be set. */ }
@@ -759,6 +851,9 @@ class LatinIME : InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (finishingInput) {
+            RevertedCorrectionHistory.clear()
+        }
         isExplicitShowRequested = false
         StatsUtils.onFinishInputView()
         handler.onFinishInputView(finishingInput)
@@ -781,19 +876,24 @@ class LatinIME : InputMethodService(),
         }
     }
 
-    override fun onCurrentInputMethodSubtypeChanged(subtype: InputMethodSubtype) {
+    override fun onCurrentInputMethodSubtypeChanged(subtype: InputMethodSubtype) = changeSubtype(subtype, false)
+
+    // isAutomatic: changed for the text field or app, and not by the user
+    private fun changeSubtype(subtype: InputMethodSubtype, isAutomatic: Boolean) {
         if (subtype.hashCode() == 0x7000000f) return
         val oldSubtype = richImm.currentSubtype.rawSubtype
         if (subtype == oldSubtype) return
         
-        subtypeState.onSubtypeChanged(oldSubtype, subtype)
+        subtypeState.onSubtypeChanged(isAutomatic)
         StatsUtils.onSubtypeChanged(oldSubtype, subtype)
         richImm.onSubtypeChanged(subtype)
         inputLogic.onSubtypeChanged(SubtypeLocaleUtils.getCombiningRulesExtraValue(subtype), settings.current)
         loadKeyboard()
+        // for another language this happens when its dictionaries are loaded
         
         suggestionStripView?.setRtl(richImm.currentSubtype.isRtlSubtype)
-        settings.saveSubtypeForApp(richImm.currentSubtype, currentInputEditorInfo.packageName)
+        // there is no editor before the first input started
+        if (!isAutomatic) currentInputEditorInfo?.packageName?.let { settings.saveSubtypeForApp(richImm.currentSubtype, it) }
         cjkCandidateStripView?.clear()
         cjkCandidateStripView?.visibility = View.GONE
         suggestionStripView?.visibility = View.VISIBLE
@@ -802,9 +902,10 @@ class LatinIME : InputMethodService(),
         setNeutralSuggestionStrip()
     }
 
-    fun switchToSubtype(subtype: InputMethodSubtype?) {
+    @JvmOverloads
+    fun switchToSubtype(subtype: InputMethodSubtype?, isAutomatic: Boolean = false) {
         if (subtype == null) return
-        onCurrentInputMethodSubtypeChanged(subtype)
+        changeSubtype(subtype, isAutomatic)
     }
 
     fun onStartInputInternal(editorInfo: EditorInfo?, restarting: Boolean) {
@@ -823,18 +924,14 @@ class LatinIME : InputMethodService(),
 
     fun onStartInputViewInternal(editorInfo: EditorInfo, restarting: Boolean) {
         super.onStartInputView(editorInfo, restarting)
+        mShownKeyChoices = null // the strip is set up again below
+        if (!restarting) mLastInputFromToolbar = false
+        refreshDeviceLocked(this)
         ProofreadHelper.preloadModel(this)
-        
-        val vpm = voicePluginManager
-        if (vpm != null && !vpm.isPluginConnected() &&
-            DeviceProtectedUtils.getSharedPreferences(this).getBoolean(VoiceConstants.PREF_VOICE_OFFLINE_ENABLED, false)
-        ) {
-            vpm.bindIfNeeded()
-        }
-        
+
         clipboardHistoryManager.onStartInputView()
         AudioAndHapticFeedbackManager.getInstance().onStartInputView()
-        CjkInputManager.getInstance(this).onStartInputView(editorInfo, restarting)
+        CjkInputManager.getInstance(this).onStartInputView(editorInfo, restarting, currentInputConnection)
         dictionaryFacilitator.onStartInput()
         gestureConsumer = GestureConsumer.NULL_GESTURE_CONSUMER
         richImm.refreshSubtypeCaches()
@@ -852,12 +949,15 @@ class LatinIME : InputMethodService(),
         val mainKeyboardView = switcher.mainKeyboardView
         
         var currentSettingsValues = settings.current
-        if (DebugFlags.DEBUG_ENABLED && editorInfo == null) {
-            throw NullPointerException("Null EditorInfo in onStartInputView()")
+        if (editorInfo == null) {
+            if (DebugFlags.DEBUG_ENABLED) {
+                Log.w(TAG, "Null EditorInfo in onStartInputViewInternal()")
+            }
+            return
         }
         if (mainKeyboardView == null) return
         if (!isExplicitShowRequested && isTransientFocusTypeNull(editorInfo)) {
-            Log.d(TAG, "onStartInputViewInternal: suppressing implicit transient TYPE_NULL input view for ${editorInfo.packageName}")
+            Log.d(TAG, "onStartInputViewInternal: suppressing implicit transient TYPE_NULL input view for ${editorInfo.packageName ?: "unknown"}")
             return
         }
         
@@ -872,8 +972,13 @@ class LatinIME : InputMethodService(),
         }
         
         val inputTypeChanged = !currentSettingsValues.isSameInputType(editorInfo)
-        val packageChanged = editorInfo.packageName != lastInputPackageName
-        lastInputPackageName = editorInfo.packageName
+        val inputPackage = editorInfo.packageName ?: ""
+        val packageChanged = inputPackage != lastInputPackageName
+        lastInputPackageName = inputPackage
+        if (packageChanged && UnicodeStyleEngine.isLiveStyleActive()) {
+            UnicodeStyleEngine.clearActiveLiveStyle()
+            switcher.suggestionStripView?.updateToolbarButtonsActivatedState()
+        }
         val isDifferentTextField = !restarting || inputTypeChanged || packageChanged
 
         val currentEditorKey = EditorKey(
@@ -897,6 +1002,7 @@ class LatinIME : InputMethodService(),
 
         StatsUtils.onStartInputView(editorInfo.inputType, Settings.getValues().mDisplayOrientation, !isDifferentTextField)
         
+        floatingKeyboardManager?.forgetDocking() // a landscape floating keyboard is shown again below
         updateFullscreenMode()
         
         if (isDifferentTextField || !currentSettingsValues.hasSameOrientation(resources.configuration)) {
@@ -909,7 +1015,8 @@ class LatinIME : InputMethodService(),
         if (!isImeSuppressedByHardwareKeyboard() || currentSettingsValues.mHasHardwareKeyboard) {
             inputLogic.startInput(richImm.combiningRulesExtraValueOfCurrentSubtype, currentSettingsValues)
             resetDictionaryFacilitatorIfNecessary()
-            
+            inputLogic.connection.onEditorReportedSelection(editorInfo.initialSelStart)
+
             if (!inputLogic.connection.resetCachesUponCursorMoveAndReturnSuccess(editorInfo.initialSelStart, editorInfo.initialSelEnd, false)) {
                 handler.postResetCaches(isDifferentTextField, 5)
                 needToCallLoadKeyboardLater = true
@@ -923,15 +1030,27 @@ class LatinIME : InputMethodService(),
         } else {
             needToCallLoadKeyboardLater = false
         }
-        
+        switcher.suggestionStripView?.updateClipboardKeysDimmed() // after the selection cache is reset for this field; the clip may also have changed while hidden
+
+        val isNullOrInvalidCursor = editorInfo.inputType == InputType.TYPE_NULL
+            || (editorInfo.initialSelStart == -1 && editorInfo.initialSelEnd == -1)
+            || isTransientFocusTypeNull(editorInfo)
+
         if (isDifferentTextField) {
             mainKeyboardView.closing()
             inputLogic.suggest.setAutoCorrectionThreshold(currentSettingsValues.mAutoCorrectionThreshold)
+            switcher.clearTransientShiftState()
             switcher.reloadMainKeyboard()
             if (needToCallLoadKeyboardLater) switcher.saveKeyboardState()
         } else if (restarting) {
-            if (!switcher.isSecondaryViewShowing) {
-                if (isTransientFocusTypeNull(editorInfo)) {
+            switcher.clearTransientShiftState()
+            if (currentSettingsValues.mAbcOnReopen) {
+                switcher.resetToMainKeyboard()
+                val capsFlags = if (isNullOrInvalidCursor) Constants.TextUtils.CAP_MODE_OFF else currentAutoCapsState
+                switcher.resetKeyboardStateToAlphabet(capsFlags, currentRecapitalizeState)
+                switcher.requestUpdatingShiftState(capsFlags, currentRecapitalizeState)
+            } else if (!switcher.isSecondaryViewShowing) {
+                if (isNullOrInvalidCursor) {
                     switcher.resetKeyboardStateToAlphabet(Constants.TextUtils.CAP_MODE_OFF, currentRecapitalizeState)
                     switcher.requestUpdatingShiftState(Constants.TextUtils.CAP_MODE_OFF, currentRecapitalizeState)
                 } else {
@@ -953,8 +1072,6 @@ class LatinIME : InputMethodService(),
                 strip.setToolbarVisibility(defaultVisible, false)
             }
         }
-        
-        otpSuggestionManager.start()
 
         if (CjkInputManager.getInstance(this).isCjkSubtypeActive(richImm.currentSubtype)) {
             cjkCandidateStripView?.clear()
@@ -966,6 +1083,8 @@ class LatinIME : InputMethodService(),
             handler.cancelUpdateSuggestionStrip()
             setNeutralSuggestionStrip()
             if (currentSettingsValues.mToolbarMode == ToolbarMode.EXPANDABLE && (currentSettingsValues.mAutoShowToolbar || currentSettingsValues.mAutoShowToolbarNoSuggestions) && suggestionStripView?.isExternalSuggestionVisible != true) {
+                // "on open" applies only here: later updates keep it open until auto-hide or the user closes it
+                if (currentSettingsValues.mAutoShowToolbar) suggestionStripView?.isToolbarManuallyOpen = true
                 suggestionStripView?.setToolbarVisibility(true)
             }
             if (currentSettingsValues.isSuggestionsEnabledPerUserSettings() && shouldRequestInitialPredictions(currentSettingsValues) && suggestionStripView?.isExternalSuggestionVisible != true) {
@@ -974,6 +1093,8 @@ class LatinIME : InputMethodService(),
         }
         
         mainKeyboardView.setMainDictionaryAvailability(dictionaryFacilitator.hasAtLeastOneInitializedMainDictionary())
+        prepareBuiltInSwipe()
+        SwipeDecoder.cancelIdleRelease()
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn)
         mainKeyboardView.setSlidingKeyInputPreviewEnabled(currentSettingsValues.mSlidingKeyInputPreviewEnabled)
         mainKeyboardView.setGestureHandlingEnabledByUser(
@@ -1040,28 +1161,42 @@ class LatinIME : InputMethodService(),
             setNavigationBarColor()
             workaroundForHuaweiStatusBarIssue()
         }
+        updateVoiceKeepScreenOn(voiceInputManager?.getState() ?: lastVoiceState)
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         Log.i(TAG, "onWindowHidden")
-        updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
-        keyboardSwitcher.hideGifPicker()
-        if (keyboardSwitcher.isOcrShowing) {
-            keyboardSwitcher.hideOcrPanels()
+        keyboardSwitcher.onHideWindow()
+        if (isShowingOptionDialog()) {
+            try {
+                optionsDialog?.dismiss()
+            } catch (e: Exception) {
+                Log.w(TAG, "optionsDialog dismiss threw onWindowHidden", e)
+            }
+            optionsDialog = null
         }
+        voiceInputManager?.cancelVoice()
+        updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
+        releaseVoicePluginOnIdle(preserveExistingSchedule = true)
+        keyboardSwitcher.hideGifPicker()
+        keyboardSwitcher.hideOcrPanels()
         clipboardHistoryManager.onWindowHidden()
+        dismissPhysicalKeyChoices()
         ProofreadHelper.cancelCurrentJob()
         inputLogic.closeProofreadReview()
         val fkm = floatingKeyboardManager
         if (fkm != null) {
-            if (!settings.current.mRememberFloatingKeyboard) {
+            if (!settings.current.mRememberFloatingKeyboard && !fkm.wasJustToggledOn()) {
                 fkm.clearFloatingActiveState()
             } else {
                 fkm.resetDragAndResizeState()
             }
         }
         keyboardSwitcher.mainKeyboardView?.closing()
+        if (settings.current.mAbcOnReopen) {
+            keyboardSwitcher.resetToMainKeyboard()
+        }
         clearNavigationBarColor()
         originalNavBarSaved = false
     }
@@ -1084,15 +1219,20 @@ class LatinIME : InputMethodService(),
         }
         ProofreadHelper.cancelCurrentJob()
         inputLogic.closeProofreadReview()
-        voiceInputManager?.takeIf { it.isRecording() }?.stopVoice()
+        voiceInputManager?.cancelVoice()
         updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
-        otpSuggestionManager.stop()
+        releaseVoicePluginOnIdle(preserveExistingSchedule = true)
+        SwipeDecoder.releaseWhenIdle()
         clipboardHistoryManager.onFinishInputView()
         AudioAndHapticFeedbackManager.getInstance().onFinishInputView()
         cjkCandidateStripView?.clear()
         cjkCandidateStripView?.visibility = View.GONE
         suggestionStripView?.visibility = View.VISIBLE
         CjkInputManager.getInstance(this).onFinishInputView(finishingInput, currentInputConnection)
+        keyboardSwitcher.onFinishHandwritingInput()
+        if (settings.current.mAbcOnReopen) {
+            keyboardSwitcher.resetToMainKeyboard()
+        }
         cleanupInternalStateForFinishInput()
     }
 
@@ -1100,6 +1240,22 @@ class LatinIME : InputMethodService(),
         handler.cancelUpdateSuggestionStrip()
         inputLogic.finishInput()
         keyboardActionListener.resetMetaState()
+    }
+
+    private fun releaseVoicePluginOnIdle(preserveExistingSchedule: Boolean) {
+        val vpm = voicePluginManager ?: return
+        if (richImm.currentVoiceProvider != VoiceConstants.VOICE_PROVIDER_OFFLINE) {
+            vpm.unbind()
+            return
+        }
+        val keepLoadedSec = prefs()
+            .getString(VoiceConstants.PREF_VOICE_WHISPER_KEEP_LOADED_SECONDS, "300")
+            ?.toLongOrNull() ?: 300L
+        val delayMs = if (keepLoadedSec < 0L) -1L else keepLoadedSec * 1000L
+        vpm.unbindAfterDelay(delayMs, preserveExistingSchedule = preserveExistingSchedule) {
+            val state = voiceInputManager?.getState()
+            state == null || state == VoiceInputManager.VoiceState.IDLE || state == VoiceInputManager.VoiceState.ERROR
+        }
     }
 
     protected fun deallocateMemory() {
@@ -1118,6 +1274,14 @@ class LatinIME : InputMethodService(),
         composingSpanStart: Int, composingSpanEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd)
+        mShownKeyChoices?.let {
+            // a slow editor may only now report the way to the cursor after the held key
+            val catchingUp = newSelStart == newSelEnd && newSelStart > oldSelStart && newSelStart <= it.cursor
+            if (!catchingUp && (newSelStart != it.cursor || newSelEnd != it.cursor)) dismissPhysicalKeyChoices()
+        }
+        inputLogic.connection.onEditorReportedSelection(newSelStart)
+        // after this update has reached the input logic, so Cut and Copy read the new selection
+        if ((oldSelStart != oldSelEnd) != (newSelStart != newSelEnd)) mHandler.post { keyboardSwitcher.suggestionStripView?.updateClipboardKeysDimmed() }
         voiceInputManager?.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd)
         val cjkManager = CjkInputManager.getInstance(this)
         if (cjkManager.isCjkSubtypeActive(richImm.currentSubtype)) {
@@ -1135,8 +1299,11 @@ class LatinIME : InputMethodService(),
         }
         
         val settingsValues = settings.current
-        if ((isInputViewShown || keyboardSwitcher.isShowingStripContainer) &&
-            inputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd, settingsValues)
+        val isViewShown = isInputViewShown || keyboardSwitcher.isShowingStripContainer
+        // a physical keyboard also types while nothing is shown
+        if ((isViewShown || settingsValues.mHasHardwareKeyboard) &&
+            inputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd, settingsValues) &&
+            isViewShown
         ) {
             val kb = keyboardSwitcher.keyboard
             if (kb != null && kb.mId.isAlphabetShiftedManually &&
@@ -1166,7 +1333,11 @@ class LatinIME : InputMethodService(),
         keyboardSwitcher.onHideWindow()
         if (TRACE) Debug.stopMethodTracing()
         if (isShowingOptionDialog()) {
-            optionsDialog?.dismiss()
+            try {
+                optionsDialog?.dismiss()
+            } catch (e: Exception) {
+                Log.w(TAG, "optionsDialog dismiss threw hideWindow", e)
+            }
             optionsDialog = null
         }
         super.hideWindow()
@@ -1213,7 +1384,7 @@ class LatinIME : InputMethodService(),
                     mTempLocation[1] + child.height
                 )
                 if (windowWidth > 0 && windowHeight > 0) {
-                    mTempRect.intersect(0, 0, windowWidth, windowHeight)
+                    if (!mTempRect.intersect(0, 0, windowWidth, windowHeight)) mTempRect.setEmpty()
                 }
                 if (!mTempRect.isEmpty) {
                     outRegion.op(mTempRect, Region.Op.UNION)
@@ -1248,7 +1419,7 @@ class LatinIME : InputMethodService(),
 
                     if (keyboardSwitcher.isShowingPopupKeysPanel) {
                         addVisibleChildWindowRects(
-                            keyboardSwitcher.mainKeyboardView?.drawingPreviewPlacerView,
+                            keyboardSwitcher.activeMainKeyboardView?.drawingPreviewPlacerView,
                             outInsets.touchableRegion,
                             inputWidth,
                             inputHeight
@@ -1413,7 +1584,7 @@ class LatinIME : InputMethodService(),
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
         Log.d(TAG, "onCreateInlineSuggestionsRequest called")
         if (Settings.getValues().mSuggestionStripHiddenPerUserSettings) return null
-        return InlineAutofillUtils.createInlineSuggestionRequest(displayContext ?: this)
+        return InlineAutofillUtils.createInlineSuggestionRequest(displayContext ?: this, keyboardSwitcher.suggestionStripView?.chipHeight())
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -1425,6 +1596,7 @@ class LatinIME : InputMethodService(),
         
         val inlineSuggestionView = InlineAutofillUtils.createView(inlineSuggestions, displayContext ?: this)
         handler.cancelResumeSuggestions()
+        suggestionStripView?.setToolbarVisibility(false)
         suggestionStripView?.setExternalSuggestionView(inlineSuggestionView, true)
         return true
     }
@@ -1452,6 +1624,7 @@ class LatinIME : InputMethodService(),
             optionsDialog = dialog
             try {
                 dialog.show()
+                dialog.applyKeyboardStyle()
                 return true
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to show optionsDialog", e)
@@ -1523,7 +1696,8 @@ class LatinIME : InputMethodService(),
             } catch (ignored: NumberFormatException) {}
         }
         
-        if (targetImi.id == richImm.inputMethodInfoOfThisIme.id) {
+        val thisImi = richImm.inputMethodInfoOfThisIme
+        if ((thisImi != null && targetImi.id == thisImi.id) || targetImi.packageName == packageName) {
             if (targetSubtype != null) switchToSubtype(targetSubtype)
         } else if (targetSubtype != null) {
             switchInputMethodAndSubtypeCompat(targetImi, targetSubtype)
@@ -1545,7 +1719,13 @@ class LatinIME : InputMethodService(),
         keyboardActionListener.onCodeInput(codePoint, x, y, isKeyRepeat)
     }
 
+    // the last input was a toolbar key: suggestions for the word its action left the cursor on keep the toolbar open
+    private var mLastInputFromToolbar = false
+
     fun onEvent(event: Event) {
+        mLastInputFromToolbar = event.x == Constants.SUGGESTION_STRIP_COORDINATE
+        // any further input keeps the typed letter
+        if (event.keyCode != KeyCode.SHIFT) dismissPhysicalKeyChoices()
         if (keyboardSwitcher.isGifPickerShowing) {
             if (event.keyCode == KeyCode.SHIFT) {
                 return
@@ -1572,14 +1752,25 @@ class LatinIME : InputMethodService(),
                 }
             }
         }
-        if (event.keyCode == KeyCode.SWITCH_TO_USER_IME) { switchToUserIme(); return }
+        if (event.keyCode == KeyCode.SWITCH_TO_USER_IME) {
+            if (isDeviceLocked(this)) return
+            switchToUserIme()
+            return
+        }
         if (event.keyCode == KeyCode.VOICE_INPUT) {
             when (richImm.currentVoiceProvider) {
                 VoiceConstants.VOICE_PROVIDER_OFFLINE, VoiceConstants.VOICE_PROVIDER_ONLINE -> {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         voiceInputManager?.let { vim ->
-                            if (vim.isRecording()) vim.stopVoice() else vim.startVoice()
+                            when (VoiceInputManager.voiceKeyActionFor(vim.getState(), vim.isRecording())) {
+                                VoiceInputManager.Companion.VoiceKeyAction.STOP -> vim.stopVoice()
+                                VoiceInputManager.Companion.VoiceKeyAction.START -> vim.startVoice()
+                                VoiceInputManager.Companion.VoiceKeyAction.IGNORE -> Unit
+                            }
                         }
+                    } else if (!isDeviceLocked(this)) {
+                        // Android hides toasts of a keyboard that may not send notifications
+                        launchSettings(SettingsDestination.OfflineVoice)
                     } else {
                         Toast.makeText(this, "Microphone permission required for voice input. Enable in Settings -> Voice Input", Toast.LENGTH_LONG).show()
                     }
@@ -1595,8 +1786,12 @@ class LatinIME : InputMethodService(),
         }
         
         val cjkManager = CjkInputManager.getInstance(this)
-        if (cjkManager.onEvent(event, currentInputConnection, richImm.currentSubtype)) {
+        if (cjkManager.onEvent(event, currentInputConnection, richImm.currentSubtype, settings.current.mInputAttributes.mIsPasswordField)) {
             keyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
+            val keyboard = keyboardSwitcher.keyboard
+            if (event.codePoint >= 32 && keyboard?.mId?.isAlphabetShiftedManually == true && keyboard.mId.mElementId != KeyboardId.ELEMENT_ALPHABET_SHIFT_LOCKED) {
+                keyboardSwitcher.returnToAlphabetKeyboard()
+            }
             return
         }
         
@@ -1605,9 +1800,60 @@ class LatinIME : InputMethodService(),
         keyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
     }
 
+    private class ShownKeyChoices(
+        val choices: PhysicalKeyChoices, val typed: Int, val cursor: Int, val editorInfo: EditorInfo?
+    )
+
+    private var mShownKeyChoices: ShownKeyChoices? = null
+    private var mLastKeyChoices: PhysicalKeyChoices? = null // to ignore a pick from a view that is not updated yet
+    val isShowingPhysicalKeyChoices: Boolean get() = mShownKeyChoices != null
+
+    /**
+     * Shows [choices] for the just typed [typed] of a held physical key in the suggestion strip.
+     * @return false if the strip can't be seen, or [typed] is not what is before the cursor
+     */
+    fun showPhysicalKeyChoices(typed: Int, choices: List<String>): Boolean {
+        val strip = suggestionStripView ?: return false
+        if (choices.isEmpty() || !hasSuggestionStripView() || !isInputViewShown || !strip.isShown) return false
+        if (!inputLogic.canReplaceLastTyped(settings.current, typed)) return false
+        // a pending update for the typed letter would replace the choices
+        handler.cancelUpdateSuggestionStrip()
+        val shown = ShownKeyChoices(PhysicalKeyChoices(choices), typed,
+            inputLogic.connection.expectedSelectionStart, currentInputEditorInfo)
+        mShownKeyChoices = shown
+        mLastKeyChoices = shown.choices
+        strip.setSuggestions(shown.choices, richImm.currentSubtype.isRtlSubtype)
+        strip.setToolbarVisibility(false)
+        return true
+    }
+
+    /** Removes the choices of a held physical key, if shown, and goes back to normal suggestions. */
+    fun dismissPhysicalKeyChoices() {
+        if (mShownKeyChoices == null) return
+        mShownKeyChoices = null
+        setNeutralSuggestionStrip()
+        handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
+    }
+
+    /** @return true if [info] is one of the shown choices of a held physical key, which is then used */
+    private fun pickPhysicalKeyChoice(info: SuggestedWordInfo): Boolean {
+        val choices = mLastKeyChoices ?: return false
+        // identity, because an ordinary suggestion may be equal to a choice
+        if ((0 until choices.size()).none { choices.getInfo(it) === info }) return false
+        val shown = mShownKeyChoices?.takeIf { it.choices === choices } ?: return true // dismissed, do nothing
+        // the choices must not replace a character somewhere else
+        if (shown.cursor == inputLogic.connection.expectedSelectionStart && shown.editorInfo === currentInputEditorInfo)
+            inputLogic.replaceLastTyped(settings.current, shown.typed, info.mWord)
+        dismissPhysicalKeyChoices()
+        return true
+    }
+
     fun onTextInput(rawText: String?) {
         if (rawText == null) return
+        mLastInputFromToolbar = false
+        dismissPhysicalKeyChoices()
         if (keyboardSwitcher.isGifPickerShowing && keyboardSwitcher.onGifSearchText(rawText)) return
+        CjkInputManager.getInstance(this).run { if (isComposing) clearComposition(currentInputConnection) }
         val event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null)
         val completeInputTransaction = inputLogic.onTextInput(settings.current, event, keyboardSwitcher.keyboardShiftMode, handler)
         updateStateAfterInputTransaction(completeInputTransaction)
@@ -1619,55 +1865,152 @@ class LatinIME : InputMethodService(),
         keyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
     }
 
+    fun acceptsAnyImage(): Boolean {
+        val editorInfo = currentInputEditorInfo ?: return false
+        val acceptedMimes = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(editorInfo)
+        return acceptedMimes.any { mime ->
+            mime == "*/*" || mime.startsWith("image/", ignoreCase = true)
+        }
+    }
+
     fun onImageSelected(imageUri: String) {
         val editorInfo = currentInputEditorInfo ?: return
-        val contentUri = if (imageUri.startsWith("content://")) {
-            android.net.Uri.parse(imageUri)
-        } else {
-            val file = java.io.File(imageUri)
-            if (!file.exists()) return
-            androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-        }
-        
+        if (currentInputConnection == null) return
         try {
-            val mimeType = contentResolver.getType(contentUri) ?: "image/png"
+            val isContentUri = imageUri.startsWith("content://")
+            val resolvedFile = if (isContentUri) {
+                null
+            } else {
+                helium314.keyboard.latin.utils.TextExpanderImageUtils.resolveImageFile(this, imageUri)
+            }
+            if (!isContentUri && resolvedFile == null) {
+                Log.w(TAG, "Text expander image missing: $imageUri")
+                Toast.makeText(this, R.string.text_expander_image_missing, Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            var targetFile = resolvedFile
+            var contentUri = if (isContentUri) {
+                android.net.Uri.parse(imageUri)
+            } else {
+                androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", resolvedFile!!)
+            }
+
+            var mimeType = contentResolver.getType(contentUri)?.takeIf { it.startsWith("image/") }
+                ?: helium314.keyboard.latin.utils.TextExpanderImageUtils.getMimeType(resolvedFile?.name ?: imageUri)
+
+            val acceptedMimes = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(editorInfo)
+            if (targetFile != null && acceptedMimes.isNotEmpty()
+                && acceptedMimes.none { android.content.ClipDescription.compareMimeTypes(mimeType, it) }
+            ) {
+                // converting a large image takes long enough to freeze typing
+                val source = targetFile
+                val sourceMime = mimeType
+                val sourceUri = contentUri
+                ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
+                    val converted = runCatching {
+                        helium314.keyboard.latin.utils.TextExpanderImageUtils.transcodeForEditorCompat(
+                            this, source, sourceMime, acceptedMimes
+                        )?.let { androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", it.first) to it.second }
+                    }.onFailure { Log.e(TAG, "Failed to convert image", it) }.getOrNull()
+                    handler.post {
+                        // not if the user moved to another field in the meantime
+                        if (currentInputEditorInfo === editorInfo)
+                            commitImage(editorInfo, converted?.first ?: sourceUri, converted?.second ?: sourceMime)
+                    }
+                }
+                return
+            }
+
+            commitImage(editorInfo, contentUri, mimeType)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to paste image", e)
+            Toast.makeText(this, R.string.text_expander_image_missing, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun commitImage(editorInfo: EditorInfo, contentUri: android.net.Uri, mimeType: String) {
+        val ic = currentInputConnection ?: return
+        try {
             val inputContentInfoCompat = InputContentInfoCompat(
                 contentUri,
-                android.content.ClipDescription("Clipboard Image", arrayOf(mimeType)),
+                android.content.ClipDescription("Image", arrayOf(mimeType)),
                 null
             )
-            val ic = currentInputConnection ?: return
             var flags = 0
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
                 flags = InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+            } else {
+                runCatching {
+                    grantUriPermission(editorInfo.packageName, contentUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
             val inserted = try {
                 InputConnectionCompat.commitContent(ic, editorInfo, inputContentInfoCompat, flags, null)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to commit content", e); false
             }
-            if (!inserted) Toast.makeText(this, R.string.image_pasting_not_supported, Toast.LENGTH_SHORT).show()
+            if (!inserted) {
+                Toast.makeText(this, R.string.image_pasting_not_supported, Toast.LENGTH_SHORT).show()
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(android.content.Intent.EXTRA_STREAM, contentUri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val chooser = android.content.Intent.createChooser(shareIntent, null).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { startActivity(chooser) }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to paste image", e)
+            Toast.makeText(this, R.string.text_expander_image_missing, Toast.LENGTH_SHORT).show()
         }
     }
 
+    // loading takes seconds, so it starts when the keyboard shows and not at the first swipe
+    private fun prepareBuiltInSwipe() {
+        if (SwipeDecoder.libraryDecides()) return
+        if (!settings.current.mGestureInputEnabled) {
+            if (SwipeDecoder.available) SwipeDecoder.release()
+            return
+        }
+        keyboardSwitcher.keyboard?.let { SwipeDecoder.prepare(this, it, dictionaryFacilitator) }
+        if (!isInputViewShown) SwipeDecoder.releaseWhenIdle() // loaded while hidden, as after a dictionary update
+    }
+
+    // needs no keyboard, so it runs as soon as the service has its dictionaries
+    private fun preloadSwipeWords() {
+        if (SwipeDecoder.libraryDecides() || !settings.current.mGestureInputEnabled) return
+        // the current language first, it is the one waited for
+        val locales = listOf(dictionaryFacilitator.mainLocale) + SubtypeSettings.getEnabledSubtypes(true)
+            .flatMap { listOf(it.locale()) + getSecondaryLocales(it.extraValue) }
+        SwipeDecoder.preload(this, locales.distinct(), settings.current.mSuggestEmojis)
+    }
+
+    // a supplied library, or the plugin engine, which takes over from it
+    private fun canSwipeHere(): Boolean = SwipeDecoder.libraryDecides()
+        || keyboardSwitcher.keyboard?.let { SwipeDecoder.supports(this, it.mId.locale) } == true
+
     fun onStartBatchInput() {
-        if (!JniUtils.sHaveNativeGestureLib) {
+        mLastInputFromToolbar = false
+        dismissPhysicalKeyChoices()
+        if (!canSwipeHere()) {
             inputLogic.onCancelBatchInput(handler)
             return
         }
+        prepareBuiltInSwipe()
         inputLogic.onStartBatchInput(settings.current, keyboardSwitcher, handler)
         gestureConsumer.onGestureStarted(richImm.currentSubtypeLocale, keyboardSwitcher.keyboard)
     }
 
     fun onUpdateBatchInput(batchPointers: InputPointers) {
-        if (!JniUtils.sHaveNativeGestureLib) return
+        if (!canSwipeHere()) return
         inputLogic.onUpdateBatchInput(batchPointers)
     }
 
     fun onEndBatchInput(batchPointers: InputPointers) {
-        if (!JniUtils.sHaveNativeGestureLib) return
+        if (!canSwipeHere()) return
         inputLogic.onEndBatchInput(batchPointers)
         gestureConsumer.onGestureCompleted(batchPointers)
     }
@@ -1698,6 +2041,8 @@ class LatinIME : InputMethodService(),
     }
 
     private fun setSuggestedWords(suggestedWords: SuggestedWords) {
+        // late dictionary results must not replace the choices, dismissing them requests new ones
+        if (mShownKeyChoices != null) return
         if (CjkInputManager.getInstance(this).isCjkSubtypeActive(richImm.currentSubtype)) {
             return
         }
@@ -1716,7 +2061,8 @@ class LatinIME : InputMethodService(),
             noSuggestionsFromDictionaries
         ) {
             suggestionStripView?.setSuggestions(suggestedWords, richImm.currentSubtype.isRtlSubtype)
-            if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries && inputLogic.isComposingWord) {
+            if (shouldAutoHideToolbar(currentSettingsValues.mAutoHideToolbar, noSuggestionsFromDictionaries,
+                    inputLogic.isComposingWord, suggestedWords.mInputStyle, mLastInputFromToolbar)) {
                 suggestionStripView?.foldToolbar(!currentSettingsValues.mAutoShowToolbarNoSuggestions)
             } else if (currentSettingsValues.mAutoShowToolbarNoSuggestions && noSuggestionsFromDictionaries) {
                 if (suggestionStripView?.isExternalSuggestionVisible != true) {
@@ -1748,6 +2094,7 @@ class LatinIME : InputMethodService(),
     }
 
     override fun pickSuggestionManually(suggestionInfo: SuggestedWordInfo?) {
+        if (suggestionInfo != null && pickPhysicalKeyChoice(suggestionInfo)) return
         if (suggestionInfo == null) return
         if (FleksyGestureHandler.instance?.onSuggestionTapped(suggestionInfo.mWord) == true) return
         val completeInputTransaction = inputLogic.onPickSuggestionManually(settings.current, suggestionInfo, keyboardSwitcher.keyboardShiftMode, handler)
@@ -1757,16 +2104,6 @@ class LatinIME : InputMethodService(),
         if (suggestionInfo.isEmoji || (suggestionInfo.mSourceDict != null && helium314.keyboard.latin.dictionary.Dictionary.TYPE_EMOJI == suggestionInfo.mSourceDict.mDictType)) {
             keyboardSwitcher.emojiPalettesView?.addRecentKey(suggestionInfo.mWord)
         }
-    }
-
-    fun tryShowOtpSuggestion(): Boolean {
-        val strip = suggestionStripView ?: return false
-        val otpView = otpSuggestionManager.getOtpSuggestionView(strip)
-        if (otpView != null) {
-            strip.setExternalSuggestionView(otpView, false)
-            return true
-        }
-        return false
     }
 
     fun tryShowMathSuggestion(): Boolean {
@@ -1790,7 +2127,7 @@ class LatinIME : InputMethodService(),
     }
 
     fun tryShowExternalSuggestion(): Boolean {
-        return tryShowOtpSuggestion() || tryShowMathSuggestion() || tryShowClipboardSuggestion()
+        return tryShowMathSuggestion() || tryShowClipboardSuggestion()
     }
 
     override val isExternalSuggestionVisible: Boolean
@@ -1807,7 +2144,7 @@ class LatinIME : InputMethodService(),
         if (cjkManager.isComposing) return
         val currentSettings = settings.current
         if (!skipExternalSuggestions && tryShowExternalSuggestion()) {
-            if (currentSettings.mAutoHideToolbar) suggestionStripView?.setToolbarVisibility(false)
+            suggestionStripView?.setToolbarVisibility(false)
             return
         }
         if (cjkManager.isCjkSubtypeActive(richImm.currentSubtype)) {
@@ -1826,13 +2163,14 @@ class LatinIME : InputMethodService(),
                     if (suggestedWords != null && !suggestedWords.isEmpty) {
                         setSuggestedWords(suggestedWords)
                         suggestionStripView?.let { strip ->
-                            if (currentSettings.mAutoShowToolbarOnSelect && inputLogic.connection.hasSelection()) {
+                            if (currentSettings.mInputAttributes.mIsPasswordField && strip.isExternalSuggestionVisible) {
+                                strip.setToolbarVisibility(false)
+                            } else if (currentSettings.mAutoShowToolbarOnSelect && inputLogic.connection.hasSelection()) {
                                 strip.setToolbarVisibility(true)
                             } else {
                                 val shouldShow = when {
                                     currentSettings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS -> true
                                     strip.isToolbarManuallyOpen -> true
-                                    currentSettings.mAutoShowToolbar -> true
                                     currentSettings.mAutoShowToolbarNoSuggestions -> true
                                     currentSettings.mAutoHideToolbar -> false
                                     else -> false
@@ -1854,13 +2192,14 @@ class LatinIME : InputMethodService(),
         val neutralSuggestions = if (currentSettings.mSuggestPunctuation) currentSettings.mSpacingAndPunctuations.mSuggestPuncList else SuggestedWords.getEmptyInstance()
         setSuggestedWords(neutralSuggestions)
         suggestionStripView?.let { strip ->
-            if (currentSettings.mAutoShowToolbarOnSelect && inputLogic.connection.hasSelection()) {
+            if (currentSettings.mInputAttributes.mIsPasswordField && strip.isExternalSuggestionVisible) {
+                strip.setToolbarVisibility(false)
+            } else if (currentSettings.mAutoShowToolbarOnSelect && inputLogic.connection.hasSelection()) {
                 strip.setToolbarVisibility(true)
             } else {
                 val shouldShow = when {
                     currentSettings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS -> true
                     strip.isToolbarManuallyOpen -> true
-                    currentSettings.mAutoShowToolbar -> true
                     currentSettings.mAutoShowToolbarNoSuggestions -> true
                     currentSettings.mAutoHideToolbar -> false
                     else -> false
@@ -1888,12 +2227,22 @@ class LatinIME : InputMethodService(),
     override fun removeSuggestion(word: String?) {
         if (word == null) return
         dictionaryFacilitator.removeWord(word)
+        prepareBuiltInSwipe()
         inputLogic.suggest.clearNextWordSuggestionsCache()
+        handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
     }
 
     fun reloadBlacklist() {
         dictionaryFacilitator.reloadBlacklist()
         inputLogic.suggest.clearNextWordSuggestionsCache()
+    }
+
+    fun clearUserHistory() {
+        PersonalizationHelper.removeAllUserHistoryDictionaries(this)
+        dictionaryFacilitator.clearUserHistoryDictionary(this)
+        prepareBuiltInSwipe()
+        inputLogic.suggest.clearNextWordSuggestionsCache()
+        handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING)
     }
 
     fun getDictionaryFacilitator(): DictionaryFacilitator = dictionaryFacilitator
@@ -1909,6 +2258,11 @@ class LatinIME : InputMethodService(),
         loadSettings()
         if (keyboardSwitcher.mainKeyboardView != null) {
             keyboardSwitcher.reloadMainKeyboard()
+            // the settings got the script of the previous layout, as the new one was not built yet (#1110)
+            if (keyboardSwitcher.currentKeyboardScript != settings.current.mCurrentKeyboardScript) {
+                sSettingsDirty = true
+                loadSettings()
+            }
         }
     }
 
@@ -2019,7 +2373,17 @@ class LatinIME : InputMethodService(),
         }
     }
 
-    fun launchSettings() {
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (Intent.ACTION_SCREEN_OFF == intent.action) {
+                voiceInputManager?.cancelVoice()
+                updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
+                voicePluginManager?.unbind()
+            }
+        }
+    }
+
+    fun launchSettings(screen: String? = null) {
         inputLogic.commitTyped(settings.current, LastComposedWord.NOT_A_SEPARATOR)
         requestHideSelf(0)
         keyboardSwitcher.mainKeyboardView?.closing()
@@ -2027,6 +2391,7 @@ class LatinIME : InputMethodService(),
         val intent = Intent(this, SettingsActivity2::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("from_ime", true)
+            putExtra("screen", screen)
         }
         startActivity(intent)
     }
@@ -2059,7 +2424,8 @@ class LatinIME : InputMethodService(),
     @Suppress("DEPRECATION")
     private fun setNavigationBarColor() {
         val window = window?.window ?: return
-        if (!originalNavBarSaved) {
+        if (window.isRemovedFromWindowManager()) return // changing it would throw (#1127)
+        if (!originalNavBarSaved && window.navigationBarColor != Color.TRANSPARENT) {
             originalNavBarColor = window.navigationBarColor
             originalNavBarFlags = window.decorView.systemUiVisibility
             originalNavBarSaved = true
@@ -2072,16 +2438,27 @@ class LatinIME : InputMethodService(),
             return
         }
         val settingsValues = settings.current
+        if (settingsValues.mFleksyTransparent) {
+            window.navigationBarColor = Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+            setNavigationBarFrameBackground(null)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = true
+        }
         if (!settingsValues.mCustomNavBarColor) {
+            setNavigationBarFrameBackground(null)
             clearNavigationBarColor()
             return
         }
-        
+
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         val color = settingsValues.mColors.get(ColorType.NAVIGATION_BAR)
         window.navigationBarColor = color
-        
+        setNavigationBarFrameBackground(color)
+
         val view = window.decorView
         val controller = WindowCompat.getInsetsController(window, view)
         if (controller != null) {
@@ -2097,6 +2474,7 @@ class LatinIME : InputMethodService(),
     private fun clearNavigationBarColor() {
         if (!originalNavBarSaved) return
         val window = window?.window ?: return
+        if (window.isRemovedFromWindowManager()) return // changing it would throw (#1127)
         window.navigationBarColor = originalNavBarColor
         
         val view = window.decorView
@@ -2111,12 +2489,34 @@ class LatinIME : InputMethodService(),
 
     private fun workaroundForHuaweiStatusBarIssue() {
         val window = window?.window ?: return
+        if (window.isRemovedFromWindowManager()) return // changing it would throw (#1127)
         if (FloatingKeyboardManager.isFloatingMode(displayContext ?: this)) {
             window.statusBarColor = Color.TRANSPARENT
             return
         }
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.S && Build.MANUFACTURER == "HUAWEI") {
             window.statusBarColor = Color.TRANSPARENT
+        }
+    }
+
+    private fun trimPluginMemory(forceUnbindVoice: Boolean) {
+        OfflineAiLoader.onTrimMemory()
+        CustomSoundManager.getInstance(this).onTrimMemory()
+        helium314.keyboard.latin.utils.TextExpanderImageUtils.clearCache()
+        helium314.keyboard.latin.handwriting.HandwritingLoader.release()
+        // UI_HIDDEN comes on every app switch: re-initializing the CJK engine there reloads its dictionaries and
+        // dropped Japanese state, so only release it on real memory pressure. With a physical keyboard the input
+        // view can be hidden while the user is typing, so also keep it while an input session is active.
+        if (forceUnbindVoice && !currentInputStarted) helium314.keyboard.latin.cjk.CjkPluginLoader.release()
+        if (forceUnbindVoice && !currentInputStarted && SwipeDecoder.available) SwipeDecoder.release()
+        helium314.keyboard.latin.ocr.OcrPluginLoader.release()
+        helium314.keyboard.latin.translation.TranslationLoader.unloadPlugin()
+        helium314.keyboard.latin.gif.GifImageLoader.clearMemory()
+        voiceInputManager?.cancelVoice()
+        if (forceUnbindVoice) {
+            voicePluginManager?.unbind()
+        } else {
+            releaseVoicePluginOnIdle(preserveExistingSchedule = true)
         }
     }
 
@@ -2129,8 +2529,7 @@ class LatinIME : InputMethodService(),
                 deallocateMemory()
             }
             if (!isInputViewShown) {
-                OfflineAiLoader.onTrimMemory()
-                CustomSoundManager.getInstance(this).onTrimMemory()
+                trimPluginMemory(forceUnbindVoice = level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
             }
         } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             KeyboardLayoutSet.onSystemLocaleChanged()
@@ -2138,8 +2537,7 @@ class LatinIME : InputMethodService(),
                 keyboardSwitcher.trimMemory()
             }
             if (!isInputViewShown) {
-                OfflineAiLoader.onTrimMemory()
-                CustomSoundManager.getInstance(this).onTrimMemory()
+                trimPluginMemory(forceUnbindVoice = true)
             }
         }
     }
@@ -2220,7 +2618,7 @@ class LatinIME : InputMethodService(),
                         latinIme.deallocateMemory()
                     }
                 }
-                MSG_SWITCH_LANGUAGE_AUTOMATICALLY -> latinIme.switchToSubtype(msg.obj as InputMethodSubtype)
+                MSG_SWITCH_LANGUAGE_AUTOMATICALLY -> latinIme.switchToSubtype(msg.obj as InputMethodSubtype, isAutomatic = true)
             }
         }
 
@@ -2400,6 +2798,95 @@ class LatinIME : InputMethodService(),
         }
     }
 
+    private val layoutSwitchReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action ?: return
+            if (action != ACTION_SWITCH_SUBTYPE && action != ACTION_SWITCH_LAYOUT && action != ACTION_SWITCH_MODE) return
+            // any app may send these, so only when switched on (e.g. for Tasker)
+            if (!prefs().getBoolean(Settings.PREF_AUTOMATION_BROADCASTS, Defaults.PREF_AUTOMATION_BROADCASTS)) return
+
+            val editorInfo = currentInputEditorInfo
+            if (isDeviceLocked(this@LatinIME) || InputTypeUtils.isAnyPasswordInputType(editorInfo?.inputType ?: 0)) return
+
+            val mode = intent.getStringExtra(EXTRA_KEYBOARD_MODE) ?: intent.getStringExtra("keyboard_mode")
+            if (mode != null) {
+                when (mode.lowercase()) {
+                    "alpha", "text", "letters" -> onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "symbols", "symbol", "sym" -> onCodeInput(KeyCode.SYMBOL, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "numpad", "num", "numbers", "number" -> onCodeInput(KeyCode.NUMPAD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "emoji" -> onCodeInput(KeyCode.EMOJI, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "clipboard", "clip" -> onCodeInput(KeyCode.CLIPBOARD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "text_edit", "edit" -> onCodeInput(KeyCode.TOGGLE_TEXT_EDIT_MODE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    "one_handed", "onehanded" -> keyboardSwitcher.switchOneHandedMode()
+                }
+            }
+
+            val subtypes = SubtypeSettings.getEnabledSubtypes(true)
+            if (subtypes.isEmpty()) return
+
+            val direction = intent.getStringExtra(EXTRA_SUBTYPE_DIRECTION)
+            val step = intent.getIntExtra(EXTRA_SUBTYPE_STEP, 0).takeIf { it != 0 }
+                ?: intent.getStringExtra(EXTRA_SUBTYPE_STEP)?.toIntOrNull() ?: 0
+            val isNext = intent.getBooleanExtra("next", false)
+                || intent.getStringExtra("next")?.toBooleanStrictOrNull() == true
+                || direction.equals("next", ignoreCase = true)
+                || step > 0
+            val isPrev = intent.getBooleanExtra("prev", false)
+                || intent.getBooleanExtra("previous", false)
+                || intent.getStringExtra("prev")?.toBooleanStrictOrNull() == true
+                || intent.getStringExtra("previous")?.toBooleanStrictOrNull() == true
+                || direction.equals("prev", ignoreCase = true)
+                || direction.equals("previous", ignoreCase = true)
+                || step < 0
+
+            if (isNext || isPrev) {
+                val current = richImm.currentSubtype.rawSubtype
+                val currentIndex = subtypes.indexOf(current).let { if (it < 0) 0 else it }
+                val delta = if (step != 0) step else (if (isNext) 1 else -1)
+                var targetIndex = (currentIndex + delta) % subtypes.size
+                if (targetIndex < 0) targetIndex += subtypes.size
+                switchToSubtype(subtypes[targetIndex])
+                return
+            }
+
+            val rawIndex = intent.getIntExtra(EXTRA_SUBTYPE_INDEX, -1).takeIf { it != -1 }
+                ?: intent.getStringExtra(EXTRA_SUBTYPE_INDEX)?.toIntOrNull()
+                ?: intent.getIntExtra("subtype_index", -1).takeIf { it != -1 }
+                ?: intent.getStringExtra("subtype_index")?.toIntOrNull()
+
+            if (rawIndex != null) {
+                if (rawIndex in subtypes.indices) {
+                    switchToSubtype(subtypes[rawIndex])
+                    return
+                } else if (rawIndex in 1..subtypes.size) {
+                    switchToSubtype(subtypes[rawIndex - 1])
+                    return
+                }
+            }
+
+            val targetLocale = intent.getStringExtra(EXTRA_SUBTYPE_LOCALE) ?: intent.getStringExtra(EXTRA_SUBTYPE_LANGUAGE)
+            val targetLayout = intent.getStringExtra(EXTRA_SUBTYPE_LAYOUT)
+
+            if (targetLocale != null || targetLayout != null) {
+                val matched = subtypes.firstOrNull { subtype ->
+                    val localeMatches = targetLocale == null || run {
+                        val subLocale = subtype.locale()
+                        subLocale.toLanguageTag().equals(targetLocale, ignoreCase = true)
+                            || subLocale.language.equals(targetLocale, ignoreCase = true)
+                            || subLocale.toString().equals(targetLocale, ignoreCase = true)
+                    }
+                    val layoutMatches = targetLayout == null || run {
+                        subtype.mainLayoutName()?.equals(targetLayout, ignoreCase = true) == true
+                    }
+                    localeMatches && layoutMatches
+                }
+                if (matched != null) {
+                    switchToSubtype(matched)
+                }
+            }
+        }
+    }
+
     private class RestartAfterDeviceUnlockReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (Intent.ACTION_USER_UNLOCKED == intent.action) {
@@ -2427,6 +2914,18 @@ class LatinIME : InputMethodService(),
         @Volatile
         private var sInstance: LatinIME? = null
 
+        const val ACTION_SWITCH_SUBTYPE = "helium314.keyboard.ACTION_SWITCH_SUBTYPE"
+        const val ACTION_SWITCH_LAYOUT = "helium314.keyboard.ACTION_SWITCH_LAYOUT"
+        const val ACTION_SWITCH_MODE = "helium314.keyboard.ACTION_SWITCH_MODE"
+
+        const val EXTRA_SUBTYPE_INDEX = "index"
+        const val EXTRA_SUBTYPE_LOCALE = "locale"
+        const val EXTRA_SUBTYPE_LANGUAGE = "language"
+        const val EXTRA_SUBTYPE_LAYOUT = "layout"
+        const val EXTRA_SUBTYPE_DIRECTION = "direction"
+        const val EXTRA_SUBTYPE_STEP = "step"
+        const val EXTRA_KEYBOARD_MODE = "mode"
+
         val settings: Settings = Settings.getInstance()
 
         init {
@@ -2445,3 +2944,13 @@ private data class EditorKey(
     val fieldId: Int,
     val privateImeOptions: String?
 )
+
+/**
+ * Whether "Auto hide toolbar" folds the toolbar for new suggestions: only for suggestions of a word, not
+ * for predictions. A finished swipe sets its suggestions before its word is composing, so its input
+ * style counts too (#870). After a toolbar key such as Undo the toolbar stays for the next tap (#1349).
+ */
+@VisibleForTesting
+internal fun shouldAutoHideToolbar(autoHideToolbar: Boolean, noSuggestions: Boolean, isComposingWord: Boolean, inputStyle: Int,
+                                   afterToolbarKey: Boolean) =
+    autoHideToolbar && !noSuggestions && !afterToolbarKey && (isComposingWord || inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)

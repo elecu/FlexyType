@@ -16,16 +16,23 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+// "-beta2" for CI builds of a beta-444-2 tag, used in About and APK names: versionName stays the stable one
+val betaSuffix = Regex("beta-\\d+-(\\d+)").matchEntire(providers.environmentVariable("GITHUB_REF_NAME").orNull ?: "")
+    ?.let { "-beta" + it.groupValues[1] } ?: ""
+
 android {
     compileSdk = 36
 
     defaultConfig {
         applicationId = "com.leanbitlab.leantype.flexy"
-        minSdk = 21
+        // the lite release APKs are the ones built with -PenglishOnly
+        buildConfigField("boolean", "LITE", providers.gradleProperty("englishOnly").isPresent.toString())
+        buildConfigField("String", "BETA_SUFFIX", "\"$betaSuffix\"")
+        minSdk = 23
         targetSdk = 35
-        // ponytail: release version 4.3.0
-        versionCode = 4300
-        versionName = "4.3.0"
+        // ponytail: release version 4.3.3
+        versionCode = 4470
+        versionName = "4.4.7"
 
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         
@@ -45,7 +52,7 @@ android {
         create("offline") {
             dimension = "privacy"
             applicationIdSuffix = ".offline"
-            minSdk = 21
+            minSdk = 23
         }
     }
 
@@ -89,6 +96,13 @@ android {
                 abiFilters.add("x86_64")
             }
         }
+        // What FlexyType ships: as fast as release, but signed and named like debug, so it updates an installed debug APK
+        create("optimized") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".debug"
+        }
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false
             isJniDebuggable = false
@@ -100,45 +114,43 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
         }
-        // base.archivesBaseName = "HeliboardL_" + defaultConfig.versionName // replaced by dynamic naming below
-        applicationVariants.all {
-            val flavor = productFlavors.firstOrNull()?.name ?: ""
-            val number = when(flavor) {
-                "standard" -> "1"
-                "offline" -> "2"
-                else -> ""
-            }
-            if (number.isNotEmpty()) {
-                outputs.all {
-                    val output = this as? com.android.build.gradle.api.ApkVariantOutput
-                    output?.outputFileName = "$number-LeanType_${defaultConfig.versionName}-${flavor}-${buildType.name}.apk"
-                }
-            }
+    }
 
+    applicationVariants.all {
+        val flavor = productFlavors.firstOrNull()?.name ?: ""
+        val number = when(flavor) {
+            "standard" -> "1"
+            "offline" -> "2"
+            else -> ""
         }
-        // got a little too big for GitHub after some dependency upgrades, so we remove the largest dictionary
-        androidComponents.onVariants { variant: ApplicationVariant ->
-            val patterns = mutableListOf<String>()
-            if (variant.buildType == "debug") {
-                patterns.add("main_ro.dict")
-                variant.proguardFiles = emptyList()
-                //noinspection ProguardAndroidTxtUsage we intentionally use the "normal" file here
-                variant.proguardFiles.add(project.layout.buildDirectory.file(getDefaultProguardFile("proguard-android.txt").absolutePath))
-                variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
+        if (number.isNotEmpty()) {
+            outputs.all {
+                val output = this as? com.android.build.gradle.api.ApkVariantOutput
+                output?.outputFileName = "$number-LeanType_${defaultConfig.versionName}$betaSuffix-${flavor}-${buildType.name}.apk"
             }
-            // Keep core EN-GB, EN-US, and ES dictionaries bundled so autocorrection works out of the box
-            val bundledDicts = setOf("main_en-GB.dict", "main_en-US.dict", "main_es.dict")
-            val dictsDir = project.file("src/main/assets/dicts")
-            if (dictsDir.exists() && dictsDir.isDirectory) {
-                dictsDir.listFiles()?.forEach { file ->
-                    if (file.name.endsWith(".dict") && file.name !in bundledDicts) {
-                        patterns.add(file.name)
-                    }
-                }
+        }
+    }
+
+    // got a little too big for GitHub after some dependency upgrades, so we remove the largest dictionary
+    androidComponents.onVariants { variant: ApplicationVariant ->
+        val patterns = mutableListOf<String>()
+        if (variant.buildType == "debug") {
+            patterns.add("main_ro.dict")
+            variant.proguardFiles = emptyList()
+            //noinspection ProguardAndroidTxtUsage we intentionally use the "normal" file here
+            variant.proguardFiles.add(project.layout.buildDirectory.file(getDefaultProguardFile("proguard-android.txt").absolutePath))
+            variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
+        }
+        // Exclude dictionary assets (downloaded on-demand), but keep EN-GB, EN-US and ES so autocorrection works out of the box
+        val bundledDicts = setOf("main_en-GB.dict", "main_en-US.dict", "main_es.dict")
+        val dictsDir = project.file("src/main/assets/dicts")
+        if (dictsDir.exists() && dictsDir.isDirectory) {
+            dictsDir.listFiles()?.filter { it.name.endsWith(".dict") && it.name !in bundledDicts }?.sortedBy { it.name }?.forEach { file ->
+                patterns.add(file.name)
             }
-            if (patterns.isNotEmpty()) {
-                variant.androidResources.ignoreAssetsPatterns = patterns
-            }
+        }
+        if (patterns.isNotEmpty()) {
+            variant.androidResources.ignoreAssetsPatterns = patterns
         }
     }
 
@@ -168,10 +180,16 @@ android {
             excludes += "META-INF/LICENSE"
             excludes += "META-INF/LICENSE.txt"
             excludes += "META-INF/license.txt"
+            excludes += "META-INF/**/LICENSE*"
+            excludes += "META-INF/**/license*"
             excludes += "META-INF/NOTICE"
             excludes += "META-INF/NOTICE.txt"
             excludes += "META-INF/notice.txt"
+            excludes += "META-INF/**/NOTICE*"
+            excludes += "META-INF/**/notice*"
             excludes += "META-INF/ASL2.0"
+            excludes += "META-INF/**/AL2.0"
+            excludes += "META-INF/**/LGPL2.1"
             excludes += "META-INF/*.kotlin_module"
             excludes += "META-INF/kotlin-project-structure-metadata.json"
             excludes += "**/*.proto"
@@ -202,12 +220,27 @@ android {
         includeInBundle = false
     }
 
+    // -PenglishOnly: leave the translated UI strings out of the APK, they ship as language packs
+    // (tools/build_language_pack.py). Locale folders keep their typing config (bools.xml etc.).
+    if (providers.gradleProperty("englishOnly").isPresent) {
+        val englishOnlyRes = layout.buildDirectory.dir("generated/englishOnlyRes")
+        val syncEnglishOnlyRes = tasks.register<Sync>("syncEnglishOnlyRes") {
+            from("src/main/res")
+            into(englishOnlyRes)
+            exclude("values-*/strings*.xml")
+        }
+        sourceSets["main"].res.setSrcDirs(listOf(englishOnlyRes))
+        tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(syncEnglishOnlyRes) }
+    }
+
     namespace = "helium314.keyboard.latin"
     lint {
         abortOnError = true
-        // Upstream Heliboard translations reference strings not in LeanType's base strings.xml;
-        // these orphaned strings are harmlessly stripped by R8 during minification.
-        disable += "ExtraTranslation"
+        disable += "MissingTranslation"
+        // style-only checks, no effect on behavior
+        disable += listOf("TypographyEllipsis", "TypographyDashes", "UseKtx")
+        // the translation tooling only handles <string>, and plurals would need per-locale quantity forms
+        disable += "PluralsCandidate"
     }
 }
 
@@ -252,7 +285,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
 
-    // WorkManager — required by plugins loaded via DexClassLoader.
+    // WorkManager - required by plugins loaded via DexClassLoader.
     // ML Kit internally calls WorkManager.getInstance(context) using the host app context,
     // so the host app must have WorkManagerInitializer registered in its manifest.
     implementation("androidx.work:work-runtime-ktx:2.10.1")

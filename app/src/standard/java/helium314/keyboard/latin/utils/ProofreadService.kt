@@ -4,9 +4,12 @@
  */
 package helium314.keyboard.latin.utils
 
+import androidx.annotation.VisibleForTesting
+import helium314.keyboard.compat.isUserLocked
+import helium314.keyboard.latin.ai.AiResultChecks
+import helium314.keyboard.latin.common.Links
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -20,6 +23,9 @@ import com.google.ai.client.generativeai.type.Content
 import com.google.ai.client.generativeai.type.BlobPart
 import com.google.ai.client.generativeai.type.TextPart
 import com.leanbitlab.leantype.voice.VoiceConstants
+import helium314.keyboard.latin.voice.EmptyTranscriptionException
+import helium314.keyboard.latin.voice.VoiceInputManager
+import helium314.keyboard.latin.voice.transcriptionPrompt
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
@@ -50,31 +56,19 @@ class ProofreadService(private val context: Context) {
         GEMINI, GROQ, OPENAI
     }
 
-    private val securePrefs: SharedPreferences by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val masterKey = MasterKey.Builder(context)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                EncryptedSharedPreferences.create(
-                    context,
-                    PREFS_NAME,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-            } catch (e: Exception) {
-                // Fallback to regular prefs if encryption fails
-                Log.w("ProofreadService", "Failed to create encrypted prefs, using regular prefs", e)
-                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            }
-        } else {
-            // API 21-22 doesn't support EncryptedSharedPreferences
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        }
-    }
+    // Creating EncryptedSharedPreferences is slow (Keystore + keyset decryption) and settings screens create
+    // many ProofreadService instances, so the encrypted prefs are created once per process and shared
+    private val securePrefs: SharedPreferences by lazy { getSecurePrefs(context) }
+
+    // Non-secret AI settings live in regular prefs so standard backups include them without exporting API keys
+    private val aiPrefs: SharedPreferences
+        get() = context.prefs().also { migrateNonSecretSettings(context, it) }
 
     fun getPrefs(): SharedPreferences = context.prefs()
+
+    fun migrateNonSecretSettings() {
+        migrateNonSecretSettings(context, context.prefs())
+    }
 
     // Provider selection
     fun getProvider(): AIProvider {
@@ -106,28 +100,47 @@ class ProofreadService(private val context: Context) {
 
     fun hasApiKey(): Boolean = !getApiKey().isNullOrBlank()
 
-    fun getSecureSettings(): Map<String, Any?> = securePrefs.all
+    fun getSecureSettings(): Map<String, Any?> {
+        migrateNonSecretSettings()
+        return securePrefs.all.filterKeys { it in SECRET_KEYS }
+    }
+
+    fun getNonSecretSettings(): Map<String, Any?> = aiPrefs.all.filterKeys { it in NON_SECRET_AI_KEYS }
+
+    /** Puts back the AI [settings] that restoring a backup from before they were in the main preferences has removed */
+    fun keepNonSecretSettings(settings: Map<String, Any?>) {
+        if (!context.prefs().getBoolean(KEY_AI_SETTINGS_MIGRATED, false)) restoreSecureSettings(settings)
+    }
 
     fun restoreSecureSettings(map: Map<String, Any?>) {
-        val editor = securePrefs.edit()
+        migrateNonSecretSettings()
+        val secureEditor = securePrefs.edit()
+        val prefs = context.prefs()
+        val prefsEditor = prefs.edit()
+        var wroteSecure = false
+        var wrotePrefs = false
         map.forEach { (key, value) ->
-            when (value) {
-                is String -> editor.putString(key, value)
-                is Boolean -> editor.putBoolean(key, value)
-                is Int -> editor.putInt(key, value)
-                is Long -> editor.putLong(key, value)
-                is Float -> editor.putFloat(key, value)
-                is Set<*> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    editor.putStringSet(key, value as Set<String>)
+            when {
+                key in SECRET_KEYS -> {
+                    putPrefValue(secureEditor, key, value)
+                    wroteSecure = true
+                }
+                // Legacy backups stored non-secret AI settings in api_keys.json; fill only missing keys
+                // so preferences.json from newer backups always takes precedence.
+                key in NON_SECRET_AI_KEYS && !prefs.contains(key) -> {
+                    putPrefValue(prefsEditor, key, value)
+                    wrotePrefs = true
                 }
             }
         }
-        editor.apply()
+        if (wroteSecure) secureEditor.commit()
+        if (wrotePrefs) prefsEditor.commit()
     }
 
     fun clearSecureSettings() {
-        securePrefs.edit().clear().apply()
+        val editor = securePrefs.edit()
+        SECRET_KEYS.forEach { editor.remove(it) }
+        editor.commit()
     }
 
     suspend fun fetchAvailableModels(provider: AIProvider): List<String> = withContext(Dispatchers.IO) {
@@ -147,7 +160,7 @@ class ProofreadService(private val context: Context) {
                     it.contains("gemini-2", ignoreCase = true) ||
                     it.contains("gemini-1.5", ignoreCase = true)
                 }
-                voice.ifEmpty { listOf(DEFAULT_VOICE_GEMINI_MODEL, "gemini-2.5-flash", "gemini-flash-latest", "gemini-1.5-flash") }
+                voice.ifEmpty { listOf(DEFAULT_VOICE_GEMINI_MODEL, "gemini-2.5-flash", "gemini-flash-lite-latest") }
             }
             AIProvider.GROQ -> {
                 val all = fetchGroqModels()
@@ -169,7 +182,7 @@ class ProofreadService(private val context: Context) {
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
-            connection.setRequestProperty("User-Agent", "LeanType/1.0")
+            connection.setRequestProperty("User-Agent", Links.USER_AGENT)
             connection.connect()
             if (connection.responseCode == 200) {
                 val response = connection.inputStream.bufferedReader().use { it.readText() }
@@ -202,7 +215,7 @@ class ProofreadService(private val context: Context) {
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
             connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("User-Agent", "LeanType/1.0")
+            connection.setRequestProperty("User-Agent", Links.USER_AGENT)
             connection.connect()
             if (connection.responseCode == 200) {
                 val response = connection.inputStream.bufferedReader().use { it.readText() }
@@ -240,42 +253,42 @@ class ProofreadService(private val context: Context) {
     fun setTokenizerPath(path: String?) { /* No-op */ }
 
     // Gemini model
-    fun getModelName(): String = securePrefs.getString(KEY_MODEL_NAME, DEFAULT_MODEL) ?: DEFAULT_MODEL
+    fun getModelName(): String = aiPrefs.getString(KEY_MODEL_NAME, DEFAULT_MODEL) ?: DEFAULT_MODEL
 
     fun setModelName(modelName: String) {
-        securePrefs.edit().putString(KEY_MODEL_NAME, modelName).apply()
+        aiPrefs.edit().putString(KEY_MODEL_NAME, modelName).apply()
     }
 
-    fun getTranslateModelName(): String = securePrefs.getString(KEY_TRANSLATE_MODEL_NAME, "") ?: ""
+    fun getTranslateModelName(): String = aiPrefs.getString(KEY_TRANSLATE_MODEL_NAME, "") ?: ""
 
     fun setTranslateModelName(modelName: String) {
-        securePrefs.edit().putString(KEY_TRANSLATE_MODEL_NAME, modelName).apply()
+        aiPrefs.edit().putString(KEY_TRANSLATE_MODEL_NAME, modelName).apply()
     }
 
-    fun getVoiceGeminiModel(): String = securePrefs.getString(KEY_VOICE_GEMINI_MODEL, DEFAULT_VOICE_GEMINI_MODEL) ?: DEFAULT_VOICE_GEMINI_MODEL
+    fun getVoiceGeminiModel(): String = aiPrefs.getString(KEY_VOICE_GEMINI_MODEL, DEFAULT_VOICE_GEMINI_MODEL) ?: DEFAULT_VOICE_GEMINI_MODEL
 
     fun setVoiceGeminiModel(modelName: String) {
-        securePrefs.edit().putString(KEY_VOICE_GEMINI_MODEL, modelName.trim()).apply()
+        aiPrefs.edit().putString(KEY_VOICE_GEMINI_MODEL, modelName.trim()).apply()
     }
 
     // Source language
     fun getSourceLanguage(): String {
-        val lang = securePrefs.getString(KEY_SOURCE_LANGUAGE, DEFAULT_SOURCE_LANGUAGE) ?: DEFAULT_SOURCE_LANGUAGE
+        val lang = aiPrefs.getString(KEY_SOURCE_LANGUAGE, DEFAULT_SOURCE_LANGUAGE) ?: DEFAULT_SOURCE_LANGUAGE
         return if (lang.equals("Auto", ignoreCase = true) || lang.equals("Auto Detect", ignoreCase = true)) "auto" else lang
     }
 
     fun setSourceLanguage(language: String) {
-        securePrefs.edit().putString(KEY_SOURCE_LANGUAGE, language).apply()
+        aiPrefs.edit().putString(KEY_SOURCE_LANGUAGE, language).apply()
     }
 
     // Target language
     fun getTargetLanguage(): String {
-        val lang = securePrefs.getString(KEY_TARGET_LANGUAGE, DEFAULT_TARGET_LANGUAGE) ?: DEFAULT_TARGET_LANGUAGE
+        val lang = aiPrefs.getString(KEY_TARGET_LANGUAGE, DEFAULT_TARGET_LANGUAGE) ?: DEFAULT_TARGET_LANGUAGE
         return if (lang.equals("English", ignoreCase = true)) "en" else lang
     }
 
     fun setTargetLanguage(language: String) {
-        securePrefs.edit().putString(KEY_TARGET_LANGUAGE, language).apply()
+        aiPrefs.edit().putString(KEY_TARGET_LANGUAGE, language).apply()
     }
 
     fun getResolvedTargetLanguage(): String {
@@ -308,34 +321,24 @@ class ProofreadService(private val context: Context) {
     }
 
     // HuggingFace model name
-    fun getHuggingFaceModel(): String = securePrefs.getString(KEY_HF_MODEL, DEFAULT_HF_MODEL) ?: DEFAULT_HF_MODEL
+    fun getHuggingFaceModel(): String = aiPrefs.getString(KEY_HF_MODEL, DEFAULT_HF_MODEL) ?: DEFAULT_HF_MODEL
 
     fun setHuggingFaceModel(model: String) {
-        securePrefs.edit().putString(KEY_HF_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_HF_MODEL, model.trim()).apply()
     }
 
-    fun getTranslateHuggingFaceModel(): String = securePrefs.getString(KEY_TRANSLATE_HF_MODEL, "") ?: ""
+    fun getTranslateHuggingFaceModel(): String = aiPrefs.getString(KEY_TRANSLATE_HF_MODEL, "") ?: ""
 
     fun setTranslateHuggingFaceModel(model: String) {
-        securePrefs.edit().putString(KEY_TRANSLATE_HF_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_TRANSLATE_HF_MODEL, model.trim()).apply()
     }
 
-    fun getVoiceHuggingFaceModel(): String = securePrefs.getString(KEY_VOICE_HF_MODEL, DEFAULT_VOICE_HF_MODEL) ?: DEFAULT_VOICE_HF_MODEL
+    fun getVoiceHuggingFaceModel(): String = aiPrefs.getString(KEY_VOICE_HF_MODEL, DEFAULT_VOICE_HF_MODEL) ?: DEFAULT_VOICE_HF_MODEL
 
     fun setVoiceHuggingFaceModel(model: String) {
-        securePrefs.edit().putString(KEY_VOICE_HF_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_VOICE_HF_MODEL, model.trim()).apply()
     }
 
-    fun getHuggingFaceAudioEndpoint(): String {
-        val endpoint = getHuggingFaceEndpoint()
-        return if (endpoint.contains("/chat/completions")) {
-            endpoint.replace("/chat/completions", "/audio/transcriptions")
-        } else if (endpoint.endsWith("/v1") || endpoint.endsWith("/v1/")) {
-            endpoint.trimEnd('/') + "/audio/transcriptions"
-        } else {
-            "https://api.openai.com/v1/audio/transcriptions"
-        }
-    }
 
     // HuggingFace API endpoint
     fun getHuggingFaceEndpoint(): String {
@@ -345,11 +348,11 @@ class ProofreadService(private val context: Context) {
         if (provider == AIProvider.GROQ) return context.getString(R.string.config_groq_chat_endpoint)
         
         val defaultEndpoint = context.getString(R.string.config_default_hf_endpoint)
-        return securePrefs.getString(KEY_HF_ENDPOINT, defaultEndpoint) ?: defaultEndpoint
+        return aiPrefs.getString(KEY_HF_ENDPOINT, defaultEndpoint) ?: defaultEndpoint
     }
 
     fun setHuggingFaceEndpoint(endpoint: String) {
-        securePrefs.edit().putString(KEY_HF_ENDPOINT, endpoint.trim()).apply()
+        aiPrefs.edit().putString(KEY_HF_ENDPOINT, endpoint.trim()).apply()
     }
 
     fun isAllowInsecureConnections(): Boolean =
@@ -363,6 +366,12 @@ class ProofreadService(private val context: Context) {
             helium314.keyboard.latin.settings.Settings.PREF_CLOUD_AI_MAX_TOKENS,
             helium314.keyboard.latin.settings.Defaults.PREF_CLOUD_AI_MAX_TOKENS
         )
+
+    /** thinking counts too for Gemini, so it keeps its higher limit until the user sets one */
+    @VisibleForTesting
+    internal fun getGeminiMaxTokens(): Int =
+        if (context.prefs().contains(helium314.keyboard.latin.settings.Settings.PREF_CLOUD_AI_MAX_TOKENS)) getCloudMaxTokens()
+        else 8192
 
     fun isOpenAiUseMaxCompletionTokens(): Boolean =
         context.prefs().getBoolean(
@@ -524,7 +533,7 @@ class ProofreadService(private val context: Context) {
                     temperature = 0.1f
                     topK = 1
                     topP = 0.95f
-                    maxOutputTokens = 8192
+                    maxOutputTokens = getGeminiMaxTokens()
                 },
                 safetySettings = listOf(
                     SafetySetting(HarmCategory.HARASSMENT, BlockThreshold.NONE),
@@ -587,7 +596,7 @@ class ProofreadService(private val context: Context) {
                     temperature = 0.3f
                     topK = 1
                     topP = 0.95f
-                    maxOutputTokens = 8192
+                    maxOutputTokens = getGeminiMaxTokens()
                 },
                 safetySettings = listOf(
                     SafetySetting(HarmCategory.HARASSMENT, BlockThreshold.NONE),
@@ -637,22 +646,22 @@ class ProofreadService(private val context: Context) {
     }
 
     // Groq model name
-    fun getGroqModel(): String = securePrefs.getString(KEY_GROQ_MODEL, GroqModels.DEFAULT_MODEL) ?: GroqModels.DEFAULT_MODEL
+    fun getGroqModel(): String = aiPrefs.getString(KEY_GROQ_MODEL, GroqModels.DEFAULT_MODEL) ?: GroqModels.DEFAULT_MODEL
 
     fun setGroqModel(model: String) {
-        securePrefs.edit().putString(KEY_GROQ_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_GROQ_MODEL, model.trim()).apply()
     }
 
-    fun getTranslateGroqModel(): String = securePrefs.getString(KEY_TRANSLATE_GROQ_MODEL, "") ?: ""
+    fun getTranslateGroqModel(): String = aiPrefs.getString(KEY_TRANSLATE_GROQ_MODEL, "") ?: ""
 
     fun setTranslateGroqModel(model: String) {
-        securePrefs.edit().putString(KEY_TRANSLATE_GROQ_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_TRANSLATE_GROQ_MODEL, model.trim()).apply()
     }
 
-    fun getVoiceGroqModel(): String = securePrefs.getString(KEY_VOICE_GROQ_MODEL, GroqModels.DEFAULT_VOICE_MODEL) ?: GroqModels.DEFAULT_VOICE_MODEL
+    fun getVoiceGroqModel(): String = aiPrefs.getString(KEY_VOICE_GROQ_MODEL, GroqModels.DEFAULT_VOICE_MODEL) ?: GroqModels.DEFAULT_VOICE_MODEL
 
     fun setVoiceGroqModel(model: String) {
-        securePrefs.edit().putString(KEY_VOICE_GROQ_MODEL, model.trim()).apply()
+        aiPrefs.edit().putString(KEY_VOICE_GROQ_MODEL, model.trim()).apply()
     }
 
     // ======================== HuggingFace/Groq Implementation ========================
@@ -732,15 +741,19 @@ class ProofreadService(private val context: Context) {
                         responseText.contains("max_tokens is not supported", ignoreCase = true))) {
                     Log.i("ProofreadService", "Retrying with max_completion_tokens parameter")
                     useMaxCompletion = true
-                    requestBody = buildOpenAiRequestBody(modelName, messagesArray, maxTokens, true)
+                    // changed in place, an earlier retry may have removed a parameter the server rejects
+                    requestBody.remove("max_tokens")
+                    requestBody.put("max_completion_tokens", maxTokens)
                     val retryResult = executeOpenAiRequest(endpoint, token, allowInsecure, requestBody)
                     responseCode = retryResult.first
                     responseText = retryResult.second
-                } else if (responseCode == 400 && useMaxCompletion && responseText.contains("max_tokens", ignoreCase = true) &&
+                } else if (responseCode == 400 && useMaxCompletion && responseText.contains("max_completion_tokens", ignoreCase = true) &&
                         responseText.contains("unrecognized", ignoreCase = true)) {
                     Log.i("ProofreadService", "Retrying with legacy max_tokens parameter")
                     useMaxCompletion = false
-                    requestBody = buildOpenAiRequestBody(modelName, messagesArray, maxTokens, false)
+                    // changed in place, an earlier retry may have removed a parameter the server rejects
+                    requestBody.remove("max_completion_tokens")
+                    requestBody.put("max_tokens", maxTokens)
                     val retryResult = executeOpenAiRequest(endpoint, token, allowInsecure, requestBody)
                     responseCode = retryResult.first
                     responseText = retryResult.second
@@ -803,14 +816,14 @@ class ProofreadService(private val context: Context) {
     ): Pair<Int, String> {
         val url = URL(endpoint)
         val connection = url.openConnection() as HttpURLConnection
-        if (allowInsecure && connection is javax.net.ssl.HttpsURLConnection) {
+        if (allowInsecure && connection is javax.net.ssl.HttpsURLConnection && NetworkUtils.isLocalHost(url.host)) {
             bypassSSLVerification(connection)
         }
         try {
             connection.requestMethod = "POST"
             connection.setRequestProperty("Content-Type", "application/json")
             connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("User-Agent", "LeanType/1.0")
+            connection.setRequestProperty("User-Agent", Links.USER_AGENT)
             connection.doOutput = true
             connection.connectTimeout = 30000
             connection.readTimeout = 60000
@@ -847,6 +860,9 @@ class ProofreadService(private val context: Context) {
         }
     }
 
+    /** A JSON null is no text, optString would give the word "null" for it. */
+    private fun JSONObject.textOrEmpty(name: String) = if (isNull(name)) "" else optString(name, "")
+
     private fun parseOpenAIResponse(response: String, showThinking: Boolean): Result<String> {
         return try {
             // OpenAI-compatible format: {"choices": [{"message": {"content": "..."}}]}
@@ -862,7 +878,8 @@ class ProofreadService(private val context: Context) {
                     }
                 }
                 val message = firstChoice.optJSONObject("message")
-                var content = message?.optString("content", "") ?: ""
+                // optString turns a JSON null into the text "null"
+                var content = if (message == null || message.isNull("content")) "" else message.optString("content", "")
 
                 if (message != null) {
                     val contentArray = message.optJSONArray("content")
@@ -873,8 +890,8 @@ class ProofreadService(private val context: Context) {
                                 is String -> if (part.isNotBlank()) parts.add(part)
                                 is JSONObject -> {
                                     val type = part.optString("type", "")
-                                    val text = part.optString("text", "").ifBlank {
-                                        part.optString("content", "")
+                                    val text = part.textOrEmpty("text").ifBlank {
+                                        part.textOrEmpty("content")
                                     }
                                     if (text.isNotBlank() && (showThinking || type != "reasoning")) {
                                         parts.add(text)
@@ -887,14 +904,14 @@ class ProofreadService(private val context: Context) {
 
                     content = content.trim()
                     if (content.isBlank() && showThinking) {
-                        content = message.optString("reasoning_content", "").trim().ifBlank {
-                            message.optString("reasoning", "").trim()
+                        content = message.textOrEmpty("reasoning_content").trim().ifBlank {
+                            message.textOrEmpty("reasoning").trim()
                         }
                     }
                 }
 
                 if (content.isBlank()) {
-                    content = firstChoice.optString("text", "").trim()
+                    content = firstChoice.textOrEmpty("text").trim()
                 }
                 
                 if (!showThinking && content.isNotBlank()) {
@@ -939,15 +956,16 @@ class ProofreadService(private val context: Context) {
 
     // ======================== Voice Audio Transcription ========================
 
-    suspend fun transcribeAudio(audioBytes: ByteArray, language: String? = null): Result<String> = withContext(Dispatchers.IO) {
+    /** [previousText] is what was said just before this audio, for a piece of a longer dictation */
+    suspend fun transcribeAudio(audioBytes: ByteArray, language: String? = null, previousText: String? = null): Result<String> = withContext(Dispatchers.IO) {
         when (getProvider()) {
-            AIProvider.GEMINI -> geminiTranscribe(audioBytes, language)
-            AIProvider.GROQ -> groqTranscribe(audioBytes, language)
-            AIProvider.OPENAI -> openAiTranscribe(audioBytes, language)
+            AIProvider.GEMINI -> geminiTranscribe(audioBytes, language, previousText)
+            AIProvider.GROQ -> groqTranscribe(audioBytes, language, previousText)
+            AIProvider.OPENAI -> openAiTranscribe(audioBytes, language, previousText)
         }
     }
 
-    private suspend fun geminiTranscribe(audioBytes: ByteArray, language: String?): Result<String> {
+    private suspend fun geminiTranscribe(audioBytes: ByteArray, language: String?, previousText: String?): Result<String> {
         val apiKey = getApiKey()
         if (apiKey.isNullOrBlank()) {
             return Result.failure(ProofreadException(context.getString(R.string.proofread_no_api_key)))
@@ -977,7 +995,9 @@ class ProofreadService(private val context: Context) {
             } else {
                 "Generate a precise transcript of the speech in this audio in language '$language'. Output only the verbatim transcription, with proper punctuation and capitalization, and nothing else. Do not explain, describe background sounds, or summarize."
             }
-            val prompt = if (!customPrompt.isNullOrBlank()) "$basePrompt\nVocabulary hints: $customPrompt" else basePrompt
+            val withHints = if (!customPrompt.isNullOrBlank()) "$basePrompt\nVocabulary hints: $customPrompt" else basePrompt
+            val before = previousText?.trim()?.takeIf { it.isNotEmpty() }
+            val prompt = if (before != null) "$withHints\nThe speech continues directly after this text: \"$before\". Do not repeat that text, and start with a capital letter only if a new sentence begins." else withHints
 
             val inputContent = Content(
                 role = "user",
@@ -989,8 +1009,10 @@ class ProofreadService(private val context: Context) {
 
             val response = withGeminiRetry(modelName) { buildModel(it).generateContent(inputContent) }
             val text = response.text?.trim()?.removeSurrounding("\"")?.trim()
-            if (text.isNullOrBlank()) {
+            if (text == null) {
                 Result.failure(ProofreadException("Empty transcription received from Gemini"))
+            } else if (text.isEmpty()) {
+                Result.failure(EmptyTranscriptionException())
             } else {
                 Result.success(text)
             }
@@ -1001,25 +1023,29 @@ class ProofreadService(private val context: Context) {
         }
     }
 
-    private fun groqTranscribe(audioBytes: ByteArray, language: String?): Result<String> {
+    private fun groqTranscribe(audioBytes: ByteArray, language: String?, previousText: String?): Result<String> {
         val token = getGroqToken()
         if (token.isNullOrBlank()) {
             return Result.failure(ProofreadException(context.getString(R.string.huggingface_no_token)))
         }
         val model = getVoiceGroqModel().ifBlank { GroqModels.DEFAULT_VOICE_MODEL }
         val endpoint = context.getString(R.string.config_groq_audio_transcriptions_endpoint)
-        val prompt = context.prefs().getString(VoiceConstants.PREF_VOICE_CUSTOM_PROMPT, "")?.trim()
+        val prompt = transcriptionPrompt(context.prefs().getString(VoiceConstants.PREF_VOICE_CUSTOM_PROMPT, ""), previousText)
         return uploadAudioMultipart(endpoint, token, model, audioBytes, language, prompt)
     }
 
-    private fun openAiTranscribe(audioBytes: ByteArray, language: String?): Result<String> {
+    private fun openAiTranscribe(audioBytes: ByteArray, language: String?, previousText: String?): Result<String> {
         val token = getHuggingFaceToken()
         if (token.isNullOrBlank()) {
             return Result.failure(ProofreadException(context.getString(R.string.huggingface_no_token)))
         }
         val model = getVoiceHuggingFaceModel().ifBlank { DEFAULT_VOICE_HF_MODEL }
-        val endpoint = getHuggingFaceAudioEndpoint()
-        val prompt = context.prefs().getString(VoiceConstants.PREF_VOICE_CUSTOM_PROMPT, "")?.trim()
+        val chatEndpoint = getHuggingFaceEndpoint()
+        // no guessing: the token and the recording belong to the server the user entered, and to no other
+        val endpoint = NetworkUtils.audioEndpointFor(chatEndpoint) ?: return Result.failure(
+            ProofreadException("${context.getString(R.string.huggingface_endpoint_title)}: $chatEndpoint")
+        )
+        val prompt = transcriptionPrompt(context.prefs().getString(VoiceConstants.PREF_VOICE_CUSTOM_PROMPT, ""), previousText)
         return uploadAudioMultipart(endpoint, token, model, audioBytes, language, prompt)
     }
 
@@ -1041,21 +1067,27 @@ class ProofreadService(private val context: Context) {
             return Result.failure(ProofreadException(context.getString(R.string.insecure_connection_blocked)))
         }
 
-        val url = URL(endpoint)
-        val connection = url.openConnection() as HttpURLConnection
-        if (allowInsecure && connection is javax.net.ssl.HttpsURLConnection) {
+        val url: URL
+        val connection: HttpURLConnection
+        try { // the endpoint is typed by the user
+            url = URL(endpoint)
+            connection = url.openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            return Result.failure(ProofreadException("Request failed: ${e.message}"))
+        }
+        if (allowInsecure && connection is javax.net.ssl.HttpsURLConnection && NetworkUtils.isLocalHost(url.host)) {
             bypassSSLVerification(connection)
         }
 
         return try {
             connection.connectTimeout = 15000
-            connection.readTimeout = 30000
+            connection.readTimeout = 60000
             connection.doInput = true
             connection.doOutput = true
             connection.useCaches = false
             connection.requestMethod = "POST"
             connection.setRequestProperty("Connection", "Keep-Alive")
-            connection.setRequestProperty("User-Agent", "LeanType/1.0")
+            connection.setRequestProperty("User-Agent", Links.USER_AGENT)
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
 
@@ -1071,8 +1103,7 @@ class ProofreadService(private val context: Context) {
                 writeFormField("response_format", "json")
 
                 if (!language.isNullOrBlank() && language != "auto" && language != VoiceConstants.VOICE_LANG_FOLLOW_KEYBOARD) {
-                    val langCode = language.substringBefore('-').lowercase()
-                    writeFormField("language", langCode)
+                    VoiceInputManager.whisperLanguageCode(language)?.let { writeFormField("language", it) }
                 }
 
                 if (!prompt.isNullOrBlank()) {
@@ -1107,8 +1138,10 @@ class ProofreadService(private val context: Context) {
             val text = json.optString("text")
             if (text.isNotBlank()) {
                 Result.success(text.trim())
+            } else if (json.has("text")) {
+                Result.failure(EmptyTranscriptionException())
             } else {
-                Result.failure(ProofreadException("Empty transcription received"))
+                Result.failure(ProofreadException("Unexpected answer: no transcription in it"))
             }
         } catch (e: Exception) {
             Log.e("ProofreadService", "Audio transcription request failed", e)
@@ -1123,10 +1156,77 @@ class ProofreadService(private val context: Context) {
     class TranslateException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     companion object {
+        @Volatile
+        private var sharedSecurePrefs: SharedPreferences? = null
+
+        private fun getSecurePrefs(context: Context): SharedPreferences {
+            sharedSecurePrefs?.let { return it }
+            synchronized(this) {
+                sharedSecurePrefs?.let { return it }
+                return try {
+                    val appContext = context.applicationContext
+                    val masterKey = MasterKey.Builder(appContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build()
+                    EncryptedSharedPreferences.create(
+                        appContext,
+                        PREFS_NAME,
+                        masterKey,
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    ).also { sharedSecurePrefs = it }
+                } catch (e: Exception) {
+                    // Fallback to regular prefs if encryption fails (not cached, so the next instance retries)
+                    Log.w("ProofreadService", "Failed to create encrypted prefs, using regular prefs", e)
+                    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                }
+            }
+        }
+
+        private val migrationLock = Any()
+
+        private fun putPrefValue(editor: SharedPreferences.Editor, key: String, value: Any?) {
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+                is Set<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    editor.putStringSet(key, value as Set<String>)
+                }
+            }
+        }
+
+        private fun migrateNonSecretSettings(context: Context, prefs: SharedPreferences) {
+            if (prefs.getBoolean(KEY_AI_SETTINGS_MIGRATED, false) || isUserLocked(context)) return
+            synchronized(migrationLock) {
+                if (prefs.getBoolean(KEY_AI_SETTINGS_MIGRATED, false) || isUserLocked(context)) return
+                val secure = getSecurePrefs(context)
+                val secureAll = secure.all
+                val prefsEditor = prefs.edit()
+                val secureEditor = secure.edit()
+                var removedFromSecure = false
+                for (key in NON_SECRET_AI_KEYS) {
+                    if (secureAll.containsKey(key)) {
+                        putPrefValue(prefsEditor, key, secureAll[key])
+                        secureEditor.remove(key)
+                        removedFromSecure = true
+                    }
+                }
+                prefsEditor.putBoolean(KEY_AI_SETTINGS_MIGRATED, true)
+                if (prefsEditor.commit() && removedFromSecure) {
+                    secureEditor.apply()
+                }
+            }
+        }
+
         private const val PREFS_NAME = "gemini_prefs"
         private const val FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest"
         private const val GEMINI_TIMEOUT_MS = 30_000L
         private val RETRY_BACKOFF_MS = longArrayOf(1000L, 2500L)
+        private const val KEY_AI_SETTINGS_MIGRATED = "ai_settings_migrated_to_prefs"
         private const val KEY_API_KEY = "gemini_api_key"
         private const val KEY_MODEL_NAME = "gemini_model_name"
         private const val KEY_TRANSLATE_MODEL_NAME = "translate_gemini_model_name"
@@ -1143,10 +1243,29 @@ class ProofreadService(private val context: Context) {
         private const val KEY_VOICE_GROQ_MODEL = "voice_groq_model"
         private const val KEY_VOICE_GEMINI_MODEL = "voice_gemini_model"
         private const val KEY_VOICE_HF_MODEL = "voice_huggingface_model"
+
+        @VisibleForTesting
+        internal val SECRET_KEYS = setOf(KEY_API_KEY, KEY_GROQ_TOKEN, KEY_HF_TOKEN)
+
+        @VisibleForTesting
+        internal val NON_SECRET_AI_KEYS = setOf(
+            KEY_MODEL_NAME,
+            KEY_TRANSLATE_MODEL_NAME,
+            KEY_VOICE_GEMINI_MODEL,
+            KEY_TARGET_LANGUAGE,
+            KEY_SOURCE_LANGUAGE,
+            KEY_HF_MODEL,
+            KEY_TRANSLATE_HF_MODEL,
+            KEY_HF_ENDPOINT,
+            KEY_GROQ_MODEL,
+            KEY_TRANSLATE_GROQ_MODEL,
+            KEY_VOICE_GROQ_MODEL,
+            KEY_VOICE_HF_MODEL,
+        )
         private const val DEFAULT_TARGET_LANGUAGE = "keyboard"
         private const val DEFAULT_SOURCE_LANGUAGE = "auto"
         private const val DEFAULT_HF_MODEL = "gpt-4o-mini"
-        const val DEFAULT_VOICE_GEMINI_MODEL = "gemini-2.0-flash"
+        const val DEFAULT_VOICE_GEMINI_MODEL = "gemini-flash-latest"
         const val DEFAULT_VOICE_HF_MODEL = "whisper-1"
         
         val AVAILABLE_MODELS = listOf(
@@ -1186,9 +1305,7 @@ Text to proofread:
             var cleaned = outputText.trim()
             
             // Remove enclosing quotes if model added them
-            if (cleaned.startsWith("\"") && cleaned.endsWith("\"") && cleaned.length >= 2) {
-                cleaned = cleaned.substring(1, cleaned.length - 1).trim()
-            }
+            cleaned = AiResultChecks.stripAddedQuotes(cleaned, inputText)
 
             // Essay Guard: If input is short (<= 2 lines) but output is a massive essay (> 4 lines),
             // the model answered the prompt instead of proofreading. Return original text.
@@ -1198,38 +1315,18 @@ Text to proofread:
                 return inputText.trim()
             }
 
-            return cleaned
+            return ProofreadPunctuation.removeAdded(inputText, cleaned)
         }
 
         private fun cleanTranslationOutput(inputText: String, outputText: String): String {
             var cleaned = outputText.trim()
 
-            // 1. Cut off reasoning / explanation sections at the end
-            val reasoningHeaders = listOf(
-                "\nReasoning", "\n\nReasoning",
-                "\nExplanation", "\n\nExplanation",
-                "\nNotes:", "\n\nNotes:",
-                "\nNote:", "\n\nNote:",
-                "\nJustification:", "\n\nJustification:",
-                "\n- The original", "\n\n- The original",
-                "\n* The original", "\n\n* The original"
-            )
-            for (header in reasoningHeaders) {
-                val index = cleaned.indexOf(header, ignoreCase = true)
-                if (index > 0) {
-                    cleaned = cleaned.substring(0, index).trim()
-                }
-            }
+            // Strip conversational preambles and section prefixes, first: they are no lines of the answer
+            cleaned = AiResultChecks.stripTranslationPreamble(cleaned)
 
-            // 2. Strip leading conversational preambles and section prefixes
-            val prefixRegex = Regex(
-                "^(?i)(?:sure[,!.]?\\s*(?:here(?:'s|\\s+is)\\s+(?:the\\s+)?(?:translated\\s+text|translation)[^:\n]*:?)?|" +
-                "(?:here(?:'s|\\s+is)\\s+(?:the\\s+)?(?:translated\\s+text|translation)[^:\n]*:?)|" +
-                "(?:translated\\s+text|translation)[^:\n]*:?|" +
-                "text\\s+to\\s+translate:?)\\s*",
-                RegexOption.MULTILINE
-            )
-            cleaned = cleaned.replace(prefixRegex, "").trim()
+            // Cut off reasoning / explanation sections at the end
+            cleaned = AiResultChecks.cutReasoning(cleaned, inputText)
+
 
             // 3. Remove markdown code blocks if wrapped in ```...```
             if (cleaned.startsWith("```") && cleaned.endsWith("```") && cleaned.length >= 6) {
@@ -1239,12 +1336,8 @@ Text to proofread:
                 }
             }
 
-            // 4. Remove outer quotes if wrapped in quotes
-            if ((cleaned.startsWith("\"") && cleaned.endsWith("\"")) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
-                if (cleaned.length >= 2) {
-                    cleaned = cleaned.substring(1, cleaned.length - 1).trim()
-                }
-            }
+            // Remove outer quotes if the model added them
+            cleaned = AiResultChecks.stripAddedQuotes(cleaned, inputText)
 
             // 5. Essay Guard: If input is short (<= 2 lines) but output is a massive essay (> 4 lines),
             // the model answered the prompt instead of translating. Return original input text.

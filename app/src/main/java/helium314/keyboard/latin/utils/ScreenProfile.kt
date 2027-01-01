@@ -3,7 +3,6 @@ package helium314.keyboard.latin.utils
 
 import android.content.Context
 import android.content.res.Configuration
-import android.util.Log
 import androidx.annotation.VisibleForTesting
 import kotlin.math.roundToInt
 
@@ -38,6 +37,10 @@ object ScreenProfileProvider {
         return hasHingeSensor
     }
 
+    /** A large screen without a hinge: it has no folded state, so the regular settings must apply to it. */
+    fun isTablet(context: Context): Boolean =
+        getScreenProfile(context).isLarge() && !isFoldableDevice(context)
+
     @JvmOverloads
     fun getScreenProfile(
         context: Context,
@@ -57,21 +60,22 @@ object ScreenProfileProvider {
         val heightPx = context.resources.displayMetrics.heightPixels
         val availableHeightDp = if (config.screenHeightDp > 0) config.screenHeightDp else if (density > 0f) (heightPx / density).roundToInt() else 0
 
-        val isBothDimensionsLarge = availableWidthDp >= 600 && availableHeightDp >= 600
         val isFoldable = isFoldableDevice(context)
+        // Unfolded foldables are nearly square (e.g. 588x706dp), but a phone with a small display size setting can also
+        // be 500dp or more in both dimensions. Phones are tall and narrow, so they must not get the relaxed 500dp limit.
+        val isNearlySquare = maxOf(availableWidthDp, availableHeightDp) * 10 <= minOf(availableWidthDp, availableHeightDp) * 16
+        val isBothDimensionsLarge = (availableWidthDp >= 600 && availableHeightDp >= 600)
+            || (isNearlySquare && availableWidthDp >= 500 && availableHeightDp >= 500)
+            || (isFoldable && availableWidthDp >= 500 && availableHeightDp >= 450)
+        val isSmallestWidthLarge = config.smallestScreenWidthDp >= 600
 
-        // For regular candybar phones in landscape: availableWidthDp may be >= 600,
-        // but availableHeightDp is < 600 and the device is neither a foldable nor tablet.
-        if (!isFoldable && !isBothDimensionsLarge) {
+        // For phones (including foldables when folded in landscape or portrait):
+        // neither both dimensions are large nor is the smallest screen width >= 600.
+        if (!isBothDimensionsLarge && !isSmallestWidthLarge) {
             return ScreenProfile.COMPACT
         }
 
-        val profile = when {
-            availableWidthDp >= 600 -> ScreenProfile.LARGE
-            availableWidthDp > 0 -> ScreenProfile.COMPACT
-            config.smallestScreenWidthDp >= 600 -> ScreenProfile.LARGE
-            else -> ScreenProfile.COMPACT
-        }
+        val profile = ScreenProfile.LARGE
 
         Log.i("ScreenProfile", "getScreenProfile -> $profile (screenWidthDp=${config.screenWidthDp}, smallestWidthDp=${config.smallestScreenWidthDp}, calculatedDp=$calculatedDp)")
 

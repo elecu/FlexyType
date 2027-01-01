@@ -11,6 +11,7 @@ import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,8 @@ inline fun <T> Iterable<T>.sumOf(selector: (T) -> Float): Float {
 
 @SuppressLint("DiscouragedApi")
 fun CharSequence.getStringResourceOrName(prefix: String, context: Context): String {
+    // "HeliBoard" is a name, so this needs no translated string of its own
+    if (prefix + this == "layout_editing_heliboard") return context.getString(helium314.keyboard.latin.R.string.text_edit) + " (HeliBoard)"
     val resId = context.resources.getIdentifier(prefix + this, "string", context.packageName)
     return if (resId == 0) this.toString() else context.getString(resId)
 }
@@ -117,6 +120,9 @@ fun Context.getDisplayContext(): Context {
     val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
     return createDisplayContext(wm.defaultDisplay)
 }
+
+/** Was added and is not any more. One that was never added has no layout params, its attributes can be set. */
+fun Window.isRemovedFromWindowManager(): Boolean = decorView.layoutParams != null && decorView.parent == null
 
 /** Override layout parameters to expand SoftInputWindow to the entire screen, See setInputView and SoftInputWindow.updateWidthHeight */
 fun InputMethodService.updateSoftInputWindowLayoutParameters(inputView: View?) {

@@ -12,6 +12,9 @@ import android.view.inputmethod.*
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import org.junit.Ignore
+import helium314.keyboard.latin.style.UnicodeStyleEngine
+import helium314.keyboard.keyboard.KeyboardActionListener
+import helium314.keyboard.keyboard.KeyboardActionListenerImpl
 import helium314.keyboard.ShadowInputMethodManager2
 import helium314.keyboard.ShadowLocaleManagerCompat
 import helium314.keyboard.ShadowProximityInfo
@@ -43,6 +46,7 @@ import helium314.keyboard.latin.inputlogic.ProofreadReview
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
+import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.ScriptUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -55,6 +59,9 @@ import helium314.keyboard.latin.utils.setToolbarButtonActivatedState
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import helium314.keyboard.latin.utils.getTimestampFormatter
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.event.HapticEvent
+import helium314.keyboard.latin.voice.VoiceInputManager
+import helium314.keyboard.latin.voice.VoicePluginManager
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.Robolectric
@@ -64,6 +71,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowLog
 import java.util.*
 import kotlin.math.min
@@ -128,6 +136,32 @@ class InputLogicTest {
         assertEquals("hello my world it is fines", getText())
     }
 
+    @Test fun `typing over a selection keeps the text before it`() {
+        reset()
+        setText("Hi. Bob")
+        setCursorPosition(4, 7)
+        connection.commitText("x", 1)
+        assertEquals("Hi. x", text)
+        checkConnectionConsistency()
+    }
+
+    @Test fun `the log has no text when the field is out of sync`() {
+        reset()
+        text = "a".repeat(1100) // longer than the cache, or the field is not asked
+        selectionStart = text.length
+        selectionEnd = text.length
+        val editor = EditorInfo().apply { inputType = currentInputType }
+        latinIME.mHandler.onStartInput(editor, false)
+        latinIME.mHandler.onStartInputView(editor, false)
+        handleMessages()
+        text = "secret".repeat(200)
+        Log.clear()
+        connection.getTextBeforeCursor(2048, 0)
+        val log = Log.getLog().map { it.toString() }
+        assertTrue(log.any { "out of sync" in it })
+        assertTrue(log.none { "secret" in it })
+    }
+
     @Test fun inputCode() {
         reset()
         input('c')
@@ -146,6 +180,7 @@ class InputLogicTest {
         val stateField = KeyboardSwitcher::class.java.getDeclaredField("mState").apply { isAccessible = true }
         val originalState = stateField.get(latinIME.keyboardSwitcher)
         stateField.set(latinIME.keyboardSwitcher, state)
+        editorInfoOverride = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         try {
             for ((code, pref, initial) in listOf(
                 Triple(-10079, Settings.PREF_AUTO_CAP, true),
@@ -166,6 +201,7 @@ class InputLogicTest {
                 }
             }
         } finally {
+            editorInfoOverride = null
             stateField.set(latinIME.keyboardSwitcher, originalState)
         }
     }
@@ -263,6 +299,28 @@ class InputLogicTest {
         }
     }
 
+    @Test fun singleLineFieldsWithoutCapsFlagGetNoCapitals() {
+        reset()
+        fun caps(inputType: Int): Int {
+            editorInfoOverride = EditorInfo().apply { this.inputType = inputType }
+            return inputLogic.getCurrentAutoCapsState(settingsValues)
+        }
+        val text = InputType.TYPE_CLASS_TEXT
+        try {
+            assertEquals(0, caps(text)) // #1375, a search or user name field
+            assertEquals(TextUtils.CAP_MODE_SENTENCES, caps(text or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+            assertEquals(TextUtils.CAP_MODE_WORDS, caps(text or InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+            assertEquals(TextUtils.CAP_MODE_SENTENCES, caps(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE)) // #448
+            val webBox = text or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+            assertEquals(0, caps(webBox)) // #1375, the search box of Google
+            assertEquals(TextUtils.CAP_MODE_SENTENCES, caps(webBox or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+            latinIME.prefs().edit { putBoolean(Settings.PREF_FORCE_AUTO_CAPS, true) }
+            assertEquals(TextUtils.CAP_MODE_SENTENCES, caps(text))
+        } finally {
+            editorInfoOverride = null
+        }
+    }
+
     @Test @Config(sdk = [32, 35])
     fun capsToolbarAndPinnedControlsShareEffectiveStateAndDispatch() {
         reset()
@@ -315,6 +373,57 @@ class InputLogicTest {
             imeStripField.set(latinIME, originalImeStrip)
             switcherStripField.set(latinIME.keyboardSwitcher, originalSwitcherStrip)
         }
+    }
+
+    private fun withAutoShownToolbar(autoHide: Boolean, block: (SuggestionStripView) -> Unit) {
+        reset()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR, true)
+            putBoolean(Settings.PREF_AUTO_HIDE_TOOLBAR, autoHide)
+        }
+        latinIME.settings.loadSettings(latinIME, Locale.US, settingsValues.mInputAttributes, ScriptUtils.SCRIPT_LATIN)
+        val strip = SuggestionStripView(latinIME, null)
+        strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
+        val stripField = LatinIME::class.java.getDeclaredField("suggestionStripView").apply { isAccessible = true }
+        val originalStrip = stripField.get(latinIME)
+        stripField.set(latinIME, strip)
+        try {
+            assertTrue(strip.isToolbarShowing) // open when the keyboard appears
+            block(strip)
+        } finally {
+            stripField.set(latinIME, originalStrip)
+            latinIME.prefs().edit {
+                remove(Settings.PREF_AUTO_SHOW_TOOLBAR)
+                remove(Settings.PREF_AUTO_HIDE_TOOLBAR)
+            }
+            latinIME.settings.loadSettings(latinIME, Locale.US, settingsValues.mInputAttributes, ScriptUtils.SCRIPT_LATIN)
+        }
+    }
+
+    private fun predictions(): SuggestedWords {
+        val info = SuggestedWordInfo("next", "", 0, 0, Mockito.mock(Dictionary::class.java), 0, 0)
+        return SuggestedWords(arrayListOf(info), null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, 0)
+    }
+
+    @Test fun `auto show on open does not reopen the toolbar over predictions`() = withAutoShownToolbar(true) { strip ->
+        strip.foldToolbar() // what auto-hide does while a word is typed
+        strip.setSuggestions(predictions(), false)
+        assertFalse(strip.isToolbarShowing)
+    }
+
+    @Test fun `neutral strip does not reopen a folded toolbar`() = withAutoShownToolbar(true) { strip ->
+        strip.foldToolbar()
+        latinIME.setNeutralSuggestionStrip()
+        handleMessages()
+        assertFalse(strip.isToolbarShowing)
+    }
+
+    @Test fun `auto shown toolbar stays open without auto-hide`() = withAutoShownToolbar(false) { strip ->
+        strip.setSuggestions(predictions(), false)
+        assertTrue(strip.isToolbarShowing)
+        latinIME.setNeutralSuggestionStrip()
+        handleMessages()
+        assertTrue(strip.isToolbarShowing)
     }
 
     @Test @Config(sdk = [32, 35])
@@ -404,6 +513,15 @@ class InputLogicTest {
         assertEquals("hello", composingText)
         input(' ')
         assertEquals("hello ", text)
+    }
+
+    @Test fun `shift leaves a typed password alone`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHIFT_RECAPITALIZES_WORD, true) }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        chainInput("abc")
+        shiftTap()
+        assertEquals("abc", text)
     }
 
     @Test fun `shift on a typed word keeps it a typed word`() {
@@ -633,6 +751,73 @@ class InputLogicTest {
         assertEquals("hello world there", getText())
     }
 
+    // a form can rewrite its field while a word is typed, which ends the composition: the cursor is where we expect it
+    private fun typeWhilePageRewritesField(type: Int, rewrite: (String) -> String) {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECTION, false) }
+        setInputType(type)
+        chainInput("arj")
+        latinIME.onUpdateSelection(2, 2, 3, 3, 0, 3)
+        text = rewrite(text)
+        composingStart = -1
+        composingEnd = -1
+        latinIME.onUpdateSelection(3, 3, 3, 3, -1, -1)
+        handleMessages()
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource('u'.code))
+        handleMessages()
+        latinIME.onEvent(Event.createEventForCodePointFromUnknownSource('n'.code))
+        handleMessages()
+        assertEquals("arjun", text.lowercase())
+    }
+
+    @Test fun `a web page rewriting the field does not double the typed word`() {
+        val web = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        typeWhilePageRewritesField(web) { it }
+        typeWhilePageRewritesField(web) { it.uppercase() }
+    }
+
+    @Test fun `an app rewriting the field does not double the typed word`() {
+        typeWhilePageRewritesField(InputType.TYPE_CLASS_TEXT) { it }
+        typeWhilePageRewritesField(InputType.TYPE_CLASS_TEXT) { it.uppercase() }
+    }
+
+    @Test fun `a field asking for no learning is incognito although the previous field had the same input type`() {
+        reset()
+        // like a normal and a private browser tab: same app and input type, only the private one asks for no learning
+        val normal = EditorInfo().apply { inputType = currentInputType; packageName = "test.incognito.cache" }
+        val private = EditorInfo().apply {
+            inputType = currentInputType; packageName = "test.incognito.cache"
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        try {
+            for ((editorInfo, incognito) in listOf(normal to false, private to true, normal to false)) {
+                editorInfoOverride = editorInfo
+                latinIME.onStartInputInternal(editorInfo, false)
+                latinIME.onStartInputViewInternal(editorInfo, false)
+                assertEquals(incognito, settingsValues.mIncognitoModeEnabled)
+            }
+        } finally {
+            editorInfoOverride = null
+        }
+    }
+
+    @Test fun testPickSuggestionAfterSpaceAndBackspace_browserPackage() {
+        reset()
+        editorInfoOverride = EditorInfo().apply {
+            packageName = "com.android.chrome"
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        try {
+            typeNoAssert("thr ")
+            functionalKeyPress(KeyCode.DELETE)
+            assertEquals("thr", text)
+            pickSuggestion("the")
+            assertEquals("the", text)
+        } finally {
+            editorInfoOverride = null
+        }
+    }
+
     @Test fun testPickSuggestionOnWordCursor_chromiumBrowser_startOfWord() {
         reset()
         val ei = EditorInfo().apply {
@@ -746,6 +931,191 @@ class InputLogicTest {
         input(' ')
         assertEquals("ภาษาไทยดี ", text)
         assertEquals("", composingText)
+    }
+
+    private fun setUpRevertableShortcut(immediate: Boolean) {
+        reset()
+        latinIME.prefs().edit().apply {
+            putBoolean(helium314.keyboard.latin.utils.TextExpanderUtils.PREF_ENABLED, true)
+            putBoolean(helium314.keyboard.latin.utils.TextExpanderUtils.PREF_IMMEDIATE, immediate)
+            putBoolean(helium314.keyboard.latin.utils.TextExpanderUtils.PREF_BACKSPACE_REVERTS, true)
+        }.commit()
+        val shortcuts = mapOf("brb" to helium314.keyboard.latin.utils.TextExpanderUtils.ShortcutEntry("be right back", ""))
+        helium314.keyboard.latin.utils.TextExpanderUtils.saveShortcuts(latinIME, shortcuts)
+    }
+
+    private fun revertExpansion() {
+        typeNoAssert("brb")
+        assertEquals("be right back", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("brb", text)
+    }
+
+    @Test fun `shortcuts are not expanded in a password field`() {
+        for (immediate in listOf(true, false)) {
+            setUpRevertableShortcut(immediate)
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            typeNoAssert("brb ")
+            assertEquals("brb ", text)
+            // terminals use this type for normal text
+            setUpRevertableShortcut(immediate)
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+            typeNoAssert("brb ")
+            assertEquals("be right back ", text)
+        }
+    }
+
+    @Test fun `space does not expand a shortcut reverted by backspace`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        typeNoAssert(" ")
+        assertEquals("brb ", text)
+        checkConnectionConsistency()
+    }
+
+    @Test fun `punctuation does not expand a shortcut reverted by backspace`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        typeNoAssert(".")
+        assertEquals("brb.", text)
+    }
+
+    @Test fun `functional key keeps a reverted shortcut unexpanded`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        functionalKeyPress(KeyCode.SHIFT)
+        typeNoAssert(" ")
+        assertEquals("brb ", text)
+    }
+
+    @Test fun `shortcut expands again when typed again after a revert`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        typeNoAssert(" brb")
+        assertEquals("brb be right back", text)
+    }
+
+    @Test fun `deleting the space after a reverted shortcut keeps it unexpanded`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        typeNoAssert(" ")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("brb", text)
+        typeNoAssert(" ")
+        assertEquals("brb ", text)
+    }
+
+    @Test fun `retyping part of a reverted shortcut expands it again`() {
+        setUpRevertableShortcut(immediate = true)
+        revertExpansion()
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("br", text)
+        typeNoAssert("b")
+        assertEquals("be right back", text)
+    }
+
+    @Test fun `reverted number shortcut expands again when typed again`() {
+        setUpRevertableShortcut(immediate = true)
+        helium314.keyboard.latin.utils.TextExpanderUtils.saveShortcuts(latinIME,
+            mapOf("123" to helium314.keyboard.latin.utils.TextExpanderUtils.ShortcutEntry("numbers", "")))
+        typeNoAssert("123")
+        assertEquals("numbers", text)
+        functionalKeyPress(KeyCode.DELETE)
+        typeNoAssert(" ")
+        assertEquals("123 ", text)
+        typeNoAssert("123")
+        assertEquals("123 numbers", text)
+    }
+
+    @Test fun `a low tap on a number key in a word is the letter below if that makes a word`() {
+        reset()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+        }
+        ShadowKeyboardSwitcher.keyboard = KeyboardLayoutSet.Builder(latinIME, latinIME.currentInputEditorInfo)
+            .setNumberRowEnabled(true)
+            .setKeyboardGeometry(500, 300)
+            .setSubtype(RichInputMethodManager.getInstance().currentSubtype)
+            .build()
+            .getKeyboard(KeyboardId.ELEMENT_ALPHABET)
+        val keyboard = ShadowKeyboardSwitcher.keyboard!!
+        ShadowFacilitator2.validWords.addAll(listOf("the", "it"))
+        fun tapDigit(digit: Char, fromTop: Float) {
+            val key = keyboard.getKey(digit.code)!!
+            latinIME.onEvent(Event.createSoftwareKeypressEvent(digit.code, 0, key.x + key.width / 2,
+                key.y + (key.height * fromTop).toInt(), false))
+            handleMessages()
+        }
+        fun typedWith(letters: String, digit: Char, fromTop: Float): String {
+            setText("")
+            typeNoAssert(letters)
+            tapDigit(digit, fromTop)
+            return text
+        }
+        assertEquals("the", typedWith("th", '3', 0.9f))
+        assertEquals("th3", typedWith("th", '3', 0.5f)) // tapped in the middle of the key
+        assertEquals("mp3", typedWith("mp", '3', 0.9f)) // "mp" plus a letter is no word
+        assertEquals("3", typedWith("", '3', 0.9f)) // not in a word
+        assertEquals("it", typedWith("i", '5', 0.9f))
+    }
+
+    @Test fun `digit only shortcut is offered in the strip and replaces the digits`() {
+        setUpRevertableShortcut(immediate = false)
+        helium314.keyboard.latin.utils.TextExpanderUtils.saveShortcuts(latinIME,
+            mapOf("123" to helium314.keyboard.latin.utils.TextExpanderUtils.ShortcutEntry("numbers", "")))
+        typeNoAssert("hi 123")
+        val words = latinIME.mInputLogic.suggestedWords
+        assertEquals("numbers", words.getWord(1)) // after the typed digits
+        assertEquals("", composingText) // digits stay uncomposed
+        val info = (0 until words.size()).map { words.getInfo(it) }.first { it.mWord == "numbers" }
+        latinIME.pickSuggestionManually(info)
+        assertEquals("hi numbers", text)
+        // no offer for digits after a letter, or when nothing matches
+        typeNoAssert(" a1")
+        assertTrue(latinIME.mInputLogic.suggestedWords.isEmpty || latinIME.mInputLogic.suggestedWords.size() == 0
+            || latinIME.mInputLogic.suggestedWords.getInfo(0).mWord != "numbers")
+    }
+
+    @Test fun `digit only shortcut stays in the strip after the editor reports the cursor move`() {
+        setUpRevertableShortcut(immediate = false)
+        helium314.keyboard.latin.utils.TextExpanderUtils.saveShortcuts(latinIME,
+            mapOf("123" to helium314.keyboard.latin.utils.TextExpanderUtils.ShortcutEntry("numbers", "")))
+        typeNoAssert("hi 123")
+        assertEquals("numbers", latinIME.mInputLogic.suggestedWords.getWord(1))
+        // the editor reports the cursor move a moment later, this must not drop the offer
+        latinIME.onUpdateSelection(5, 5, 6, 6, -1, -1)
+        // handleMessages() drops the suggestion strip update, which is the one that replaces the offer
+        repeat(3) {
+            val pending = messages.toList() + delayedMessages.toList()
+            messages.clear()
+            delayedMessages.clear()
+            pending.forEach { latinIME.mHandler.handleMessage(it) }
+        }
+        assertEquals("numbers", latinIME.mInputLogic.suggestedWords.getWord(1))
+    }
+
+    @Test fun `settings have the script of the layout switched to, not of the previous one`() {
+        reset()
+        currentScript = ScriptUtils.SCRIPT_LATIN
+        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("en_US".constructLocale()).first())
+        assertEquals(ScriptUtils.SCRIPT_LATIN, Settings.getValues().mCurrentKeyboardScript)
+        scriptAfterReload = ScriptUtils.SCRIPT_HANGUL
+        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("ko".constructLocale()).first())
+        assertEquals(ScriptUtils.SCRIPT_HANGUL, Settings.getValues().mCurrentKeyboardScript)
+        scriptAfterReload = ScriptUtils.SCRIPT_LATIN
+        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("en_US".constructLocale()).first())
+        assertEquals(ScriptUtils.SCRIPT_LATIN, Settings.getValues().mCurrentKeyboardScript)
+    }
+
+    @Test fun `space does not repeat a reverted expansion made on space`() {
+        setUpRevertableShortcut(immediate = false)
+        typeNoAssert("brb ")
+        assertEquals("be right back ", text)
+        functionalKeyPress(KeyCode.DELETE) // the space
+        functionalKeyPress(KeyCode.DELETE) // the expansion
+        assertEquals("brb", text)
+        typeNoAssert(" ")
+        assertEquals("brb ", text)
     }
 
     @Test fun `immediate text expansion uses full segmented thai word`() {
@@ -1431,6 +1801,54 @@ class InputLogicTest {
         assertEquals("hello ", text)
     }
 
+    @Test fun `deleting a lone Hangul letter does not start the double space period`() {
+        reset()
+        chainInput("word")
+        currentScript = ScriptUtils.SCRIPT_HANGUL
+        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("ko".constructLocale()).first())
+        setText("word ")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5)) // the timeout also counts from 0
+        chainInput("ㄱ")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("word ", text)
+        input(' ')
+        assertEquals("word  ", text)
+    }
+
+    @Test fun `delete removes a lone dead key and then the character before it`() {
+        reset()
+        setText("a ")
+        latinIME.onEvent(Event.createDeadEvent(0xB4, KeyCode.UNSPECIFIED, 0, null))
+        handleMessages()
+        assertEquals("a \u00B4", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("a ", text)
+        assertFalse(connection.hasComposingText())
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("a", text)
+    }
+
+    @Test fun `a cursor move ends the word of a physical keyboard while nothing is shown`() {
+        reset()
+        setText("hi ")
+        chainInput("hel")
+        assertEquals("hel", composingText)
+        inputViewShown = false
+        try {
+            latinIME.settings.current.let { settings ->
+                val field = settings.javaClass.getDeclaredField("mHasHardwareKeyboard").apply { isAccessible = true }
+                val old = field.getBoolean(settings)
+                field.setBoolean(settings, true)
+                setCursorPosition(0)
+                field.setBoolean(settings, old)
+            }
+            input('x')
+            assertEquals("xhi hel", text)
+        } finally {
+            inputViewShown = true
+        }
+    }
+
     @Test fun `no weird space inside multi-"`() {
         reset()
         chainInput("\"\"\"")
@@ -1518,6 +1936,25 @@ class InputLogicTest {
         assertEquals("\uD83E\uDEC6\uD83E\uDEC6", text)
     }
 
+    @Test fun `reverted autocorrect stays rejected until it is picked by hand`() {
+        val history = helium314.keyboard.latin.utils.RevertedCorrectionHistory
+        history.clear()
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true) } // off by default in FlexyType
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("hullo")
+        getAutocorrectedWithSpaceAfter("hello", "hullo")
+        functionalKeyPress(KeyCode.DELETE)
+
+        chainInput(" hullo")
+        pickSuggestion("hullo")
+        assertTrue(history.isRecentlyReverted("hullo", "hello"))
+
+        chainInput("hullo")
+        pickSuggestion("hello")
+        kotlin.test.assertFalse(history.isRecentlyReverted("hullo", "hello"))
+    }
+
     @Test fun `revert autocorrect on delete`() {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true) }
@@ -1527,6 +1964,7 @@ class InputLogicTest {
         assertEquals("hello ", text)
         functionalKeyPress(KeyCode.DELETE)
         assertEquals("hullo", text)
+        assertTrue(helium314.keyboard.latin.utils.RevertedCorrectionHistory.isRecentlyReverted("hullo", "hello"))
 
         reset()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
@@ -1537,6 +1975,35 @@ class InputLogicTest {
         assertEquals("hello", text)
     }
 
+    @Test fun `backspace edits a suggestion picked over a typed prefix instead of reverting it`() {
+        reset()
+        chainInput("compa")
+        pickSuggestion("company")
+        assertEquals("company", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("compan", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("compa", text)
+    }
+
+    @Test fun `backspace still takes back a suggestion picked without typing`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true) } // off by default in FlexyType
+        chainInput("hello how are ")
+        pickSuggestion("you")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hello how are ", text)
+    }
+
+    @Test fun `backspace after a manual pick deletes one letter when the setting is off`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, false) }
+        chainInput("compa")
+        pickSuggestion("company")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("compan", text)
+    }
+
     @Test fun `remove glide typing word on delete`() {
         reset()
         glideTypingInput("hello")
@@ -1544,6 +2011,151 @@ class InputLogicTest {
         functionalKeyPress(KeyCode.DELETE)
         assertEquals("", text)
 
+    }
+
+    @Test fun `deleted swipe retyped as one of its candidates is learned`() {
+        reset()
+        chainInput("say ")
+        glideTypingInput("hall", "hello", "hill")
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("say ", text)
+        chainInput("hello ")
+        assertEquals("say hello ", text)
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe retyped is learned when the next swipe commits it`() {
+        reset()
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello")
+        // starting the next swipe commits the typed word
+        latinIME.mInputLogic.onStartBatchInput(settingsValues, KeyboardSwitcher.getInstance(), latinIME.handler)
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+        // and a word typed after that swipe is not a correction of the first one
+        glideTypingInput("there", "then")
+        chainInput(" hall ")
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe replaced by a word that was no candidate is not learned`() {
+        reset()
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("goodbye ")
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleting more after a deleted swipe is not learned`() {
+        reset()
+        chainInput("say ")
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE) // removes the space: editing more than the swiped word
+        chainInput(" hello ")
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `only the first word after a deleted swipe counts`() {
+        reset()
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hi hello ")
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe retyped is not learned in incognito mode or without personalized suggestions`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello ")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false) }
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello ")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true) }
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe retyped is learned when suggestions are hidden`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHOW_SUGGESTIONS, false) }
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello ")
+        latinIME.prefs().edit { putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true) }
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+    }
+
+    // suggestions hidden and auto-correct off: no suggestion lookups, typed letters are committed one by one
+    private fun disableSuggestionLookups() = latinIME.prefs().edit {
+        putBoolean(Settings.PREF_SHOW_SUGGESTIONS, false)
+        putBoolean(Settings.PREF_AUTO_CORRECTION, false)
+    }
+
+    @Test fun `deleted swipe retyped without suggestion lookups is learned`() {
+        reset()
+        disableSuggestionLookups()
+        chainInput("say ")
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello ")
+        assertEquals("say hello ", text)
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe retyped with a fixed typo without suggestion lookups is learned`() {
+        reset()
+        disableSuggestionLookups()
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("helk")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("lo,")
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe without suggestion lookups is not learned from other text`() {
+        reset()
+        disableSuggestionLookups()
+        chainInput("say ")
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("goodbye ") // no candidate
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        functionalKeyPress(KeyCode.DELETE) // deletes the space before the swipe
+        chainInput(" hello ")
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hi hello ") // the first word counts
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `moving the cursor after a deleted swipe learns nothing and does not crash`() {
+        reset()
+        disableSuggestionLookups()
+        setText("I - ok")
+        setCursorPosition(1)
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        // move right past the existing space, then type a separator: only a space lies between
+        setCursorPosition(connection.expectedSelectionStart + 1)
+        typeNoAssert(",")
+        checkConnectionConsistency()
+        assertEquals(emptyList<Pair<String, String>>(), ShadowFacilitator2.gestureCorrections)
+    }
+
+    @Test fun `deleted swipe retyped without suggestion lookups is learned when the next swipe starts`() {
+        reset()
+        disableSuggestionLookups()
+        glideTypingInput("hall", "hello")
+        functionalKeyPress(KeyCode.DELETE)
+        chainInput("hello")
+        latinIME.mInputLogic.onStartBatchInput(settingsValues, KeyboardSwitcher.getInstance(), latinIME.handler)
+        assertEquals(listOf("hello" to "hall"), ShadowFacilitator2.gestureCorrections)
     }
 
     @Test fun `held backspace accelerates composing word deletion past threshold`() {
@@ -1651,6 +2263,40 @@ class InputLogicTest {
         assertEquals("", text)
     }
 
+    @Test fun `held backspace sends no extra deletes while the editor lags behind`() {
+        reset()
+        setText("x".repeat(120) + " ")
+        connection.onEditorReportedSelection(selectionStart) // the test field reports no initial cursor
+        // the editor applies nothing it is sent, so 20 single deletes are still in flight
+        for (i in 1..20) {
+            functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true, editorReports = false)
+        }
+        assertEquals(101, text.length)
+        // accelerated repeat, but the editor has not caught up: only the normal single delete
+        functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true, editorReports = false)
+        assertEquals(100, text.length)
+        functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true) // editor catches up after this one
+        assertEquals(99, text.length)
+        // caught up: acceleration is back (1 + 1 extra)
+        functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true)
+        assertEquals(97, text.length)
+    }
+
+    @Test fun `held backspace in a lagging web editor queues at most one repeat of extra deletes`() {
+        reset()
+        currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        setText("x".repeat(200) + " ")
+        connection.onEditorReportedSelection(selectionStart) // the test field reports no initial cursor
+        for (i in 1..60) {
+            functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true, editorReports = false)
+        }
+        // 60 normal deletes plus the one extra that still fit (unthrottled: 60 + 105 extra)
+        assertEquals(201 - 61, text.length)
+        connection.onEditorReportedSelection(selectionStart) // the editor catches up
+        functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true)
+        assertEquals(201 - 61 - 7, text.length) // 61st delete: 1 + 6 extra
+    }
+
     @Test fun `key repeat backspace does not restart intermediate composing words`() {
         reset()
         setText("first second ")
@@ -1723,6 +2369,56 @@ class InputLogicTest {
         assertEquals("", remaining("Hallo"))
         assertEquals("eins ", remaining("eins zwei"))
         assertEquals("", remaining("   "))
+        // marks and joiners are part of the word
+        assertEquals("मैं ", remaining("मैं नमस्ते"))
+        assertEquals("un ", remaining("un cafe\u0301"))
+        assertEquals("un ", remaining("un e\u0301te\u0301, "))
+        assertEquals("אב ", remaining("אב שָׁלוֹם"))
+        assertEquals("من ", remaining("من می\u200Cخواهم"))
+        assertEquals("hi ", remaining("hi ❤️"))
+        assertEquals("hi ", remaining("hi 👩‍💻"))
+        assertEquals("a ", remaining("a \u0301"))
+        assertEquals("", remaining("\u0301\u200D"))
+    }
+
+    @Test fun `web editors get one delete key per emoji or codepoint`() {
+        assertEquals(0, InputLogic.countBackspaces(""))
+        assertEquals(5, InputLogic.countBackspaces("word "))
+        assertEquals(6, InputLogic.countBackspaces("नमस्ते"))
+        assertEquals(3, InputLogic.countBackspaces("😀❤️👩‍💻"))
+    }
+
+    @Test fun `live text style inserts at the cursor and spaces like normal text`() {
+        fun type(chars: String) = chars.forEach {
+            latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(it.code))
+            handleMessages()
+            checkConnectionConsistency()
+        }
+        try {
+            reset()
+            chainInput("hello")
+            setCursorPosition(2)
+            UnicodeStyleEngine.activeLiveStyleId = "math_bold"
+            type("x")
+            assertEquals("he𝐱llo", text)
+
+            fun afterPick(chars: String): String {
+                UnicodeStyleEngine.activeLiveStyleId = null
+                reset()
+                chainInput("hel")
+                pickSuggestion("hello")
+                UnicodeStyleEngine.activeLiveStyleId = "math_bold"
+                type(chars)
+                return text
+            }
+            assertEquals("hello 𝐱", afterPick("x"))
+            assertEquals("hello,", afterPick(","))
+            assertEquals("hello, 𝐱", afterPick(",x"))
+            assertEquals("hello (", afterPick("("))
+            assertEquals("hello'𝐬", afterPick("'s"))
+        } finally {
+            UnicodeStyleEngine.activeLiveStyleId = null
+        }
     }
 
     @Test fun `held backspace deletes characters only when word deletion is disabled`() {
@@ -1734,6 +2430,30 @@ class InputLogicTest {
             functionalKeyPress(KeyCode.DELETE, isKeyRepeat = true)
         }
         assertEquals("ein", text) // with word deletion, "eins" would be gone completely
+    }
+
+    @Test fun `delete word swipe deletes the composing word`() {
+        reset()
+        setText("hello ")
+        chainInput("there")
+        assertEquals("there", composingText)
+        inputLogic.deleteWordBeforeCursor()
+        handleMessages()
+        checkConnectionConsistency()
+        assertEquals("hello ", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `delete word swipe inside a composing word deletes up to the cursor`() {
+        reset()
+        setText("hello there")
+        setCursorPosition(8) // after h in there
+        assertEquals("there", composingText)
+        inputLogic.deleteWordBeforeCursor()
+        handleMessages()
+        checkConnectionConsistency()
+        assertEquals("hello ere", text)
+        assertEquals(6, cursor)
     }
 
     @Test fun timestamp() {
@@ -1769,6 +2489,225 @@ class InputLogicTest {
         assertEquals(null, InputLogic.getInlineEmojiSearchString(":("))
         assertEquals(null, InputLogic.getInlineEmojiSearchString("2606:127.0.0.1::/48"))
     }
+    private fun replaceLast(old: Char, new: Char): Boolean {
+        val replaced = inputLogic.replaceLastTyped(settingsValues, old.code, new.toString())
+        handleMessages()
+        checkConnectionConsistency()
+        return replaced
+    }
+
+    @Test fun longPressReplacementReplacesLetterInComposingWord() {
+        reset()
+        chainInput("sch")
+        input('o')
+        assertTrue(replaceLast('o', 'ö'))
+        assertEquals("schö", textBeforeCursor)
+        assertEquals("schö", composingText)
+        chainInput("n")
+        assertEquals("schön", composingText)
+    }
+
+    @Test fun longPressReplacementKeepsCapitalization() {
+        reset()
+        input('A')
+        assertTrue(replaceLast('A', 'Ä'))
+        assertEquals("Ä", composingText)
+        val composer = InputLogic::class.java.getDeclaredField("mWordComposer").apply { isAccessible = true }
+            .get(inputLogic) as WordComposer
+        assertTrue(composer.isOrWillBeOnlyFirstCharCapitalized())
+        assertFalse(composer.isMostlyCaps())
+    }
+
+    @Test fun longPressReplacementReplacesCommittedLetter() {
+        reset()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        chainInput("pa")
+        assertTrue(replaceLast('a', 'ä'))
+        assertEquals("pä", getText())
+    }
+
+    @Test fun longPressReplacementLeavesTextAloneWhenItCannotApply() {
+        reset()
+        chainInput("ab")
+        assertFalse(replaceLast('a', 'ä')) // not the character before the cursor
+        assertEquals("ab", getText())
+        setText("")
+        setInputType(InputType.TYPE_NULL)
+        typeNoAssert("a")
+        val before = text
+        assertFalse(inputLogic.replaceLastTyped(settingsValues, 'a'.code, "ä"))
+        assertEquals(before, text)
+    }
+
+    // a held physical key: the press, then the system's key repeats, then the release
+    private fun holdPhysicalKey(keyCode: Int, repeats: Int) {
+        for (repeat in 0..repeats) {
+            val event = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, repeat)
+            // the framework types the key itself if the keyboard doesn't consume it
+            if (!latinIME.onKeyDown(keyCode, event)) text += event.unicodeChar.toChar()
+            handleMessages()
+        }
+        latinIME.onKeyUp(keyCode, KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        handleMessages()
+    }
+
+    private fun shownSumResult() = MathSuggestionManager(latinIME)
+        .getMathSuggestionView(android.widget.FrameLayout(latinIME))!!
+        .findViewById<android.view.View>(R.id.inline_suggestion_text)
+
+    @Test fun `the calculator result replaces the sum`() {
+        reset()
+        setText("Test is 12+30=")
+        shownSumResult().performClick()
+        assertEquals("Test is 42", text)
+        checkConnectionConsistency()
+    }
+
+    @Test fun `the calculator result replaces the whole sum when a space follows it`() {
+        reset()
+        setText("Test is 12+30= ")
+        shownSumResult().performClick()
+        assertEquals("Test is 42 ", text)
+        checkConnectionConsistency()
+    }
+
+    @Test fun `the calculator result changes nothing after the cursor moved away from the sum`() {
+        reset()
+        setText("Test is 12+30=")
+        val result = shownSumResult()
+        setCursorPosition(7)
+        result.performClick()
+        result.performLongClick()
+        assertEquals("Test is 12+30=", text)
+        checkConnectionConsistency()
+    }
+
+    // an on-screen keyboard, a visible suggestion strip and the option, so held keys can show their popup
+    private fun setUpPhysicalKeyChoices(): SuggestionStripView {
+        ShadowKeyboardSwitcher.keyboard = KeyboardLayoutSet.Builder(latinIME, latinIME.currentInputEditorInfo)
+            .setKeyboardGeometry(500, 300)
+            .setSubtype(RichInputMethodManager.getInstance().currentSubtype)
+            .build()
+            .getKeyboard(KeyboardId.ELEMENT_ALPHABET)
+        // like Android, and unlike the shadow's default, return the same object while the field stays the same
+        editorInfoOverride = EditorInfo().apply { inputType = currentInputType }
+        latinIME.prefs().edit { putBoolean(Settings.PREF_PHYSICAL_KEY_LONG_PRESS_POPUP, true) }
+        setText("")
+        val strip = Mockito.mock(SuggestionStripView::class.java)
+        Mockito.`when`(strip.isShown).thenReturn(true)
+        LatinIME::class.java.getDeclaredField("suggestionStripView").apply { isAccessible = true }.set(latinIME, strip)
+        return strip
+    }
+
+    private fun shownChoices(strip: SuggestionStripView) = Mockito.mockingDetails(strip).invocations
+        .filter { it.method.name == "setSuggestions" }.map { it.arguments[0] }.filterIsInstance<PhysicalKeyChoices>().last()
+
+    private fun pickChoice(choices: PhysicalKeyChoices, word: String) {
+        val info = (0 until choices.size()).map { choices.getInfo(it) }.first { it.mWord == word }
+        latinIME.pickSuggestionManually(info)
+        handleMessages()
+        checkConnectionConsistency()
+    }
+
+    @Test fun holdingPhysicalKeyKeepsRepeatingWhenDisabled() {
+        reset()
+        setUpPhysicalKeyChoices()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_PHYSICAL_KEY_LONG_PRESS_POPUP, false) }
+        holdPhysicalKey(KeyEvent.KEYCODE_A, 3)
+        assertEquals("aaaa", getText())
+        assertFalse(latinIME.isShowingPhysicalKeyChoices)
+    }
+
+    @Test fun holdingPhysicalKeyShowsChoicesAndPickingReplacesTheLetter() {
+        reset()
+        val strip = setUpPhysicalKeyChoices()
+        holdPhysicalKey(KeyEvent.KEYCODE_A, 3)
+        assertEquals("a", getText()) // kept until a choice is picked, and no repeats
+        assertTrue(latinIME.isShowingPhysicalKeyChoices) // also after releasing the key
+        val choices = shownChoices(strip)
+        pickChoice(choices, "@")
+        assertEquals("@", getText()) // no space added
+        assertFalse(latinIME.isShowingPhysicalKeyChoices)
+        pickChoice(choices, "@") // a choice from a view that was not updated yet does nothing
+        assertEquals("@", getText())
+    }
+
+    @Test fun typingOnKeepsTheLetterAndDismissesPhysicalKeyChoices() {
+        reset()
+        setUpPhysicalKeyChoices()
+        holdPhysicalKey(KeyEvent.KEYCODE_A, 1)
+        assertTrue(latinIME.isShowingPhysicalKeyChoices)
+        holdPhysicalKey(KeyEvent.KEYCODE_B, 0)
+        assertEquals("ab", getText())
+        assertFalse(latinIME.isShowingPhysicalKeyChoices)
+    }
+
+    @Test fun movingTheCursorDismissesPhysicalKeyChoices() {
+        reset()
+        val strip = setUpPhysicalKeyChoices()
+        setText("xy")
+        holdPhysicalKey(KeyEvent.KEYCODE_A, 1)
+        assertTrue(latinIME.isShowingPhysicalKeyChoices)
+        assertTrue(shownChoices(strip).size() > 0)
+        latinIME.onUpdateSelection(1, 1, 2, 2, -1, -1) // a late report on the way to the cursor
+        assertTrue(latinIME.isShowingPhysicalKeyChoices)
+        latinIME.onUpdateSelection(3, 3, 1, 1, -1, -1)
+        handleMessages()
+        assertFalse(latinIME.isShowingPhysicalKeyChoices)
+        assertEquals("xya", text)
+    }
+
+    @Test fun hiddenSuggestionStripLetsPhysicalKeyRepeat() {
+        reset()
+        val strip = setUpPhysicalKeyChoices()
+        Mockito.`when`(strip.isShown).thenReturn(false)
+        holdPhysicalKey(KeyEvent.KEYCODE_A, 2)
+        assertEquals("aaa", getText())
+        assertFalse(latinIME.isShowingPhysicalKeyChoices)
+    }
+
+    @Test fun symbolReplacementEndsTheComposingWordAsTyped() {
+        reset()
+        chainInput("teh")
+        assertTrue(inputLogic.replaceLastTyped(settingsValues, 'h'.code, "#"))
+        handleMessages()
+        assertEquals("te#", getText())
+        assertEquals("", composingText)
+        checkConnectionConsistency()
+    }
+
+    @Test fun unmappedPhysicalButtonKeepsRepeating() {
+        reset()
+        for (repeat in 0..2) {
+            assertFalse(latinIME.onKeyDown(KeyEvent.KEYCODE_UNKNOWN, KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_UNKNOWN, repeat)))
+        }
+    }
+
+    @Test fun movingTheCursorCancelsPhysicalLongPress() {
+        reset()
+        setUpPhysicalKeyChoices()
+        setText("ba ")
+        val keyDownField = editorInfoOverride
+        latinIME.onKeyDown(KeyEvent.KEYCODE_A, KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 0))
+        handleMessages()
+        // the user taps behind the other "a" before the key repeats
+        val typed = text
+        setCursorPosition(2) // behind the "a" of "ba"
+        editorInfoOverride = keyDownField // only the cursor moved, the field is the same
+        latinIME.onKeyDown(KeyEvent.KEYCODE_A, KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A, 1))
+        handleMessages()
+        assertEquals("baa " + typed.substring(3), text) // a plain repeat at the new position, nothing replaced
+    }
+
+    @Test fun longPressReplacementWorksInTheMiddleOfText() {
+        reset()
+        setText("xy")
+        setCursorPosition(1)
+        input('o')
+        assertTrue(replaceLast('o', 'ö'))
+        assertEquals("xöy", text)
+    }
+
     private fun typeNoAssert(text: String) {
         text.forEach {
             latinIME.onEvent(Event.createEventForCodePointFromUnknownSource(it.code))
@@ -1838,15 +2777,20 @@ class InputLogicTest {
     // should be called before every test, so the same state is guaranteed
     private fun reset() {
         // reset input connection & facilitator
+        ShadowKeyboardSwitcher.keyboard = null
         currentScript = ScriptUtils.SCRIPT_LATIN
         text = ""
         batchEdit = 0
+        arrowKeysSent = 0
+        delKeysSent = 0
+        ignoreSetSelection = false
         currentInputType = InputType.TYPE_CLASS_TEXT
         editorInfoOverride = null
         lastAddedWord = ""
         lastNgramContext = ""
         addedWords.clear()
         ngramContexts.clear()
+        ShadowFacilitator2.gestureCorrections.clear()
         messages.clear()
         delayedMessages.clear()
 
@@ -1864,6 +2808,445 @@ class InputLogicTest {
 
     /** Without the mark written in background when a dictionary has been extracted, which can happen at any time. */
     private fun currentPrefs() = latinIME.prefs().all.filterKeys { !it.startsWith("pref_extracted_asset_") }
+
+    // the editor reports a selection made from right to left with its start after its end
+    private fun selectBackwards(from: Int, to: Int) {
+        val oldStart = selectionStart
+        val oldEnd = selectionEnd
+        selectionStart = to
+        selectionEnd = from
+        latinIME.onUpdateSelection(oldStart, oldEnd, from, to, -1, -1)
+        handleMessages()
+    }
+
+    private fun pressKey(keyCode: Int, isKeyRepeat: Boolean = false) {
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, keyCode, 0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, isKeyRepeat))
+        handleMessages()
+    }
+
+    @Test fun `shift changes the case of a word selected from left to right`() {
+        reset()
+        setText("test")
+        setCursorPosition(0, 4)
+        pressKey(KeyCode.SHIFT)
+        assertEquals("Test", text)
+        pressKey(KeyCode.SHIFT)
+        assertEquals("TEST", text)
+    }
+
+    @Test fun `shift changes the case of a word selected from right to left`() { // #1354
+        reset()
+        setText("test")
+        selectBackwards(4, 0)
+        pressKey(KeyCode.SHIFT)
+        val first = text
+        pressKey(KeyCode.SHIFT)
+        assertEquals("Test, TEST", "$first, $text")
+    }
+
+    // a terminal: no input class, and it never tells its text or cursor
+    private fun holdDeleteInTerminal(deleteWords: Boolean): Int {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS, deleteWords) }
+        currentInputType = InputType.TYPE_NULL
+        editorHidesText = true
+        try {
+            setText("")
+            text = "git status --short"
+            selectionStart = text.length
+            selectionEnd = text.length
+            delKeysSent = 0
+            pressKey(KeyCode.DELETE)
+            repeat(10) { pressKey(KeyCode.DELETE, isKeyRepeat = true) }
+            return delKeysSent
+        } finally {
+            editorHidesText = false
+        }
+    }
+
+    @Test fun `holding delete in a terminal keeps deleting characters`() =
+        assertEquals(11, holdDeleteInTerminal(deleteWords = false))
+
+    @Test fun `holding delete in a terminal keeps deleting when it deletes words`() { // #1356
+        val deleted = holdDeleteInTerminal(deleteWords = true)
+        assertTrue(deleted >= 11, "only $deleted delete key presses")
+    }
+
+    @Test fun `a suggestion replaces the whole touched word`() {
+        reset()
+        setText("the defalt value")
+        setCursorPosition(6)
+        pickSuggestion("default")
+        assertEquals("the default value", text)
+    }
+
+    @Test fun `a suggestion replaces the whole touched word with a digit in it`() { // #1343
+        val results = listOf(6, 8, 9, 10).map { cursor -> // before, beside and after the digit
+            reset()
+            setText("the defa8ot value")
+            setCursorPosition(cursor)
+            pickSuggestion("default")
+            text
+        }
+        assertEquals(List(4) { "the default value" }, results)
+    }
+
+    // how visible the clipboard suggestion is right after it appears, once shown, and right after each key
+    private fun clipboardSuggestionAlphas(type: Int): List<Float> {
+        reset()
+        currentInputType = type
+        val clipboard = latinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "copied"))
+        android.content.ClipDescription::class.java.getDeclaredMethod("setTimestamp", Long::class.javaPrimitiveType)
+            .invoke(clipboard.primaryClipDescription, System.currentTimeMillis())
+        val stripField = LatinIME::class.java.getDeclaredField("suggestionStripView").apply { isAccessible = true }
+        val originalStrip = stripField.get(latinIME)
+        val strip = SuggestionStripView(latinIME, null)
+        strip.setListener(latinIME, MainKeyboardView(latinIME, null).apply { id = R.id.keyboard_view })
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup()
+        activity.get().setContentView(strip) // the fade only runs in a window
+        stripField.set(latinIME, strip)
+        try {
+            setText("")
+            fun chip() = strip.findViewById<android.view.ViewGroup>(R.id.suggestions_strip).getChildAt(0)
+            fun finishFade() { chip().animate().cancel(); chip().alpha = 1f }
+            val appearing = chip().alpha
+            finishFade()
+            return listOf(appearing) + listOf<() -> Unit>({ typeNoAssert("a") }, { typeNoAssert("b") }, { pressKey(KeyCode.DELETE) }).map { key ->
+                key()
+                // handleMessages skips the delayed update of the strip
+                inputLogic.performUpdateSuggestionStripSync(settingsValues, SuggestedWords.INPUT_STYLE_TYPING)
+                handleMessages()
+                chip().alpha.also { finishFade() }
+            }
+        } finally {
+            stripField.set(latinIME, originalStrip)
+            activity.close()
+            clipboard.clearPrimaryClip()
+        }
+    }
+
+    @Test fun `the clipboard suggestion does not fade in again with every key`() { // #1347
+        val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        assertEquals(listOf(0.3f, 1f, 1f, 1f), clipboardSuggestionAlphas(password))
+    }
+
+    @Test fun `holding delete in a terminal continues after the typed text when it deletes words`() { // #1356
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS, true) }
+        currentInputType = InputType.TYPE_NULL
+        editorHidesText = true
+        try {
+            setText("")
+            text = "old output "
+            selectionStart = text.length
+            selectionEnd = text.length
+            "ls foo".forEach { typeNoAssert(it.toString()) }
+            assertEquals("old output ls foo", text)
+            pressKey(KeyCode.DELETE)
+            repeat(40) { pressKey(KeyCode.DELETE, isKeyRepeat = true) }
+            assertEquals("", text)
+        } finally {
+            editorHidesText = false
+        }
+    }
+
+    @Test fun `holding delete in an empty text field sends no delete keys when it deletes words`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REPEAT_DELETES_WORDS, true) }
+        setText("one two")
+        pressKey(KeyCode.DELETE)
+        repeat(15) { pressKey(KeyCode.DELETE, isKeyRepeat = true) }
+        assertEquals("", text)
+        delKeysSent = 0
+        repeat(5) { pressKey(KeyCode.DELETE, isKeyRepeat = true) }
+        assertEquals(0, delKeysSent)
+    }
+
+    @Test fun `numbers next to letters stay out of the touched word`() {
+        val touched = listOf("10am" to 3, "mp3" to 1, "defa12ot" to 2, "3old" to 2).map { (field, cursor) ->
+            reset()
+            setText(field)
+            setCursorPosition(cursor)
+            getWordAtCursor().toString()
+        }
+        assertEquals(listOf("am", "mp", "defa", "old"), touched)
+    }
+
+    @Test fun `an appended result goes after a selection made from right to left`() { // like #1354
+        reset()
+        setText("one two three")
+        selectBackwards(7, 4)
+        inputLogic.insertCustomAiResult("new", true, true)
+        assertEquals("one two new three", text.replace("\n", " ").replace("  ", " "))
+    }
+
+    @Test fun `quotes are removed around a word selected from right to left`() { // like #1354
+        val results = listOf(false, true).map { backwards ->
+            reset()
+            setText("a \"word\" b")
+            if (backwards) selectBackwards(7, 3) else setCursorPosition(3, 7)
+            latinIME.onEvent(Event.createEventForCodePointFromUnknownSource('"'.code))
+            handleMessages()
+            text
+        }
+        assertEquals(results[0], results[1])
+    }
+
+    @Test fun `typing over a selection after a digit replaces the selection`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS, true) }
+        setText("buy 3 old")
+        setCursorPosition(5, 9)
+        input('x')
+        assertEquals("buy 3x", text)
+    }
+
+    @Test fun `rotation keeps the cursor inside the word`() {
+        reset()
+        chainInput("hello")
+        setCursorPosition(2)
+        assertTrue(composer.isComposingWord())
+        inputLogic.onOrientationChange(settingsValues)
+        assertEquals("hello", text)
+        assertEquals(2, selectionStart)
+        assertEquals("", composingText)
+        assertFalse(composer.isComposingWord())
+    }
+
+    @Test fun `an email address is recognized in a web editor`() {
+        reset()
+        currentInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+        setText("")
+        // a page that changes its text without telling the keyboard
+        text = "write me@example."
+        selectionStart = text.length
+        selectionEnd = text.length
+        assertTrue(connection.wordBeforeCursorMayBeEmail())
+        text = "me@example.com ok"
+        selectionStart = text.length
+        selectionEnd = text.length
+        assertFalse(connection.wordBeforeCursorMayBeEmail())
+    }
+
+    @Test fun `a locked Ctrl key locks again after a reset`() {
+        reset()
+        val listener = latinIME.mKeyboardActionListener as KeyboardActionListenerImpl
+        val state = KeyboardActionListenerImpl::class.java.getDeclaredField("metaState").apply { isAccessible = true }
+        listener.onPressKey(KeyCode.CTRL_LOCK, 0, true, HapticEvent.NO_HAPTICS)
+        listener.onReleaseKey(KeyCode.CTRL_LOCK, false)
+        assertTrue(state.getInt(listener) != 0)
+        listener.resetMetaState()
+        assertEquals(0, state.getInt(listener))
+        listener.onPressKey(KeyCode.CTRL_LOCK, 0, true, HapticEvent.NO_HAPTICS)
+        listener.onReleaseKey(KeyCode.CTRL_LOCK, false)
+        assertTrue(state.getInt(listener) != 0)
+    }
+
+    @Test @Config(qualifiers = "land") fun `docking a landscape floating keyboard lasts until it is shown again`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_FLOATING_KEYBOARD_LANDSCAPE, true) }
+        val floating = FloatingKeyboardManager(latinIME, latinIME)
+        assertTrue(floating.isFloatingMode())
+        FloatingKeyboardManager::class.java.getDeclaredField("isFloating").apply { isAccessible = true }.setBoolean(floating, true)
+        floating.hide(showDockedKeyboard = true)
+        assertFalse(floating.isFloatingMode())
+        floating.forgetDocking()
+        assertTrue(floating.isFloatingMode())
+    }
+
+    @Test fun `a single digit before a letter joins the word with auto-correction of numbers`() {
+        // typed text to composing word
+        fun composingAfter(typed: String, numbers: Boolean = true): String {
+            reset()
+            latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_CORRECT_WORDS_WITH_NUMBERS, numbers) }
+            setText("")
+            chainInput(typed)
+            assertEquals(typed, text)
+            checkConnectionConsistency()
+            return composingText
+        }
+        assertEquals("5o", composingAfter("5o"))
+        assertEquals("5he", composingAfter("hi 5he"))
+        assertEquals("5others", composingAfter("hi 5others"))
+        assertEquals("o", composingAfter("5o", numbers = false))
+        assertEquals("am", composingAfter("10am")) // more than one digit
+        assertEquals("", composingAfter("hi 5"))
+    }
+
+    @Test fun `punctuation after a word delete swipe attaches to the previous word`() {
+        for (punctuation in listOf(".", ",", "?", "!")) {
+            swipeDeleteLastWord(byWord = true)
+            typeNoAssert(punctuation) // input() expects a plain append, but the space is removed here
+            assertEquals("Hello how are$punctuation", text)
+            checkConnectionConsistency()
+        }
+    }
+
+    @Test fun `other punctuation after a word delete swipe keeps the space`() {
+        for (punctuation in listOf(":", ";", ")", "]", "}")) {
+            swipeDeleteLastWord(byWord = true)
+            typeNoAssert(punctuation)
+            assertEquals("Hello how are $punctuation", text)
+        }
+    }
+
+    @Test fun `punctuation on the symbol layer still attaches after a word delete swipe`() {
+        swipeDeleteLastWord(byWord = true)
+        functionalKeyPress(KeyCode.SYMBOL)
+        typeNoAssert("?")
+        assertEquals("Hello how are?", text)
+    }
+
+    // e0fb5fe2b: a space that is not part of the current typing is never removed
+    @Test fun `a space already in the text is kept before punctuation`() {
+        for (punctuation in listOf(".", ",", "?", "!")) {
+            reset()
+            setText("hello ")
+            typeNoAssert(punctuation)
+            assertEquals("hello $punctuation", text)
+        }
+    }
+
+    @Test fun `a typed space is only replaced by sentence punctuation`() {
+        for (punctuation in listOf(")", "]", "}", ":", ";")) {
+            reset()
+            chainInput("hello ")
+            typeNoAssert(punctuation)
+            assertEquals("hello $punctuation", text)
+        }
+        for (punctuation in listOf(".", ",", "?", "!")) {
+            reset()
+            chainInput("hello ")
+            typeNoAssert(punctuation)
+            assertEquals("hello$punctuation", text)
+        }
+    }
+
+    @Test fun `moving the cursor after a word delete swipe keeps the space before punctuation`() {
+        swipeDeleteLastWord(byWord = true)
+        setCursorPosition(6)
+        typeNoAssert(".")
+        assertEquals("Hello .how are ", text)
+    }
+
+    @Test fun `word can be retyped directly after a word delete swipe`() {
+        swipeDeleteLastWord(byWord = true)
+        chainInput("you")
+        assertEquals("Hello how are you", text)
+    }
+
+    @Test fun `word delete swipe respects preserving the space before punctuation`() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_PRESERVE_SPACE_BEFORE_PUNCTUATION, true) }
+        swipeDeleteLastWord(byWord = true, resetFirst = false)
+        chainInput(".")
+        assertEquals("Hello how are .", text)
+    }
+
+    @Test fun `character delete swipe keeps a space before punctuation`() {
+        swipeDeleteLastWord(byWord = false)
+        chainInput(".")
+        assertEquals("Hello how are .", text)
+    }
+
+    // auto-correction alone is enough to learn, the suggestions don't need to be shown (#1042)
+    @Test fun learnsWordsWithAutoCorrectionWhileSuggestionsAreHidden() {
+        for ((autoCorrect, learned) in listOf(true to "hello", false to "")) {
+            reset()
+            latinIME.prefs().edit {
+                putBoolean(Settings.PREF_SHOW_SUGGESTIONS, false)
+                putBoolean(Settings.PREF_AUTO_CORRECTION, autoCorrect)
+            }
+            setText("")
+            chainInput("hello ")
+            handleMessages()
+            assertEquals(learned, lastAddedWord, "auto-correction $autoCorrect")
+        }
+    }
+
+    // terminals declare no input class and report no text around the cursor, the swipe must still move (#1038)
+    @Test fun spaceSwipeSendsArrowsToTerminalAndStopsAtEdgeOfTextField() {
+        for ((inputType, arrows) in listOf(InputType.TYPE_NULL to 4,
+                (InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) to 4,
+                InputType.TYPE_CLASS_TEXT to 0)) {
+            reset()
+            latinIME.prefs().edit { putString(Settings.PREF_SPACE_HORIZONTAL_SWIPE, "move_cursor") } // not the default in FlexyType
+            setInputType(inputType)
+            val listener = KeyboardActionListenerImpl(latinIME, inputLogic)
+            listener.onHorizontalSpaceSwipe(-2)
+            listener.onVerticalSpaceSwipe(-2, KeyboardActionListener.SWIPE_MOVE_CURSOR)
+            handleMessages()
+            assertEquals(arrows, arrowKeysSent, "input type $inputType")
+        }
+    }
+
+    @Test fun spaceSwipeSelectionLastsOnlyForTheSwipe() {
+        reset()
+        setText("hello world")
+        val listener = KeyboardActionListenerImpl(latinIME, inputLogic)
+        listener.onVerticalSpaceSwipe(-1, KeyboardActionListener.SWIPE_SELECT_TEXT)
+        assertTrue(KeyboardActionListenerImpl.sPersistentSelectionModeActive)
+        listener.onEndSpaceSwipe()
+        assertFalse(KeyboardActionListenerImpl.sPersistentSelectionModeActive)
+    }
+
+    // releases a delete swipe that has selected the last word
+    private fun swipeDeleteLastWord(byWord: Boolean, resetFirst: Boolean = true) {
+        if (resetFirst) reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_DELETE_SWIPE_WORD_BY_WORD, byWord) }
+        setText("Hello how are yuo")
+        setCursorPosition(14, 17)
+        KeyboardActionListenerImpl(latinIME, inputLogic).onUpWithDeletePointerActive()
+        handleMessages()
+        assertEquals("Hello how are ", text)
+    }
+
+    @Test fun `delete swipe deletes the selection without a key event`() {
+        for (byWord in listOf(false, true)) {
+            for (suggestions in listOf(true, false)) {
+                swipeFromEnd(byWord, suggestions)
+                assertEquals(if (byWord) "Hello how are " else "Hello how are ", text)
+                assertEquals(0, delKeysSent)
+                checkConnectionConsistency()
+            }
+        }
+    }
+
+    @Test fun `delete swipe uses the delete key if the editor ignores the selection`() {
+        swipeFromEnd(byWord = false, suggestions = true, ignoreSelection = true)
+        assertEquals(1, delKeysSent)
+    }
+
+    @Test fun `a late report of an earlier delete swipe step does not move the selection`() {
+        reset()
+        setText("Hello how are you")
+        val listener = KeyboardActionListenerImpl(latinIME, inputLogic)
+        listener.onMoveDeletePointer(-3)
+        val firstStart = inputLogic.connection.expectedSelectionStart
+        listener.onMoveDeletePointer(-2)
+        val start = inputLogic.connection.expectedSelectionStart
+        // a slow editor reports the first step only now
+        latinIME.onUpdateSelection(17, 17, firstStart, 17, -1, -1)
+        assertEquals(start, inputLogic.connection.expectedSelectionStart)
+    }
+
+    private fun swipeFromEnd(byWord: Boolean, suggestions: Boolean, ignoreSelection: Boolean = false) {
+        reset()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_DELETE_SWIPE_WORD_BY_WORD, byWord)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, suggestions)
+            putBoolean(Settings.PREF_AUTO_CORRECTION, suggestions)
+        }
+        setText("Hello how are you")
+        ignoreSetSelection = ignoreSelection
+        val listener = KeyboardActionListenerImpl(latinIME, inputLogic)
+        listener.onMoveDeletePointer(if (byWord) -1 else -3)
+        listener.onUpWithDeletePointerActive()
+        // right after the swipe, before anything reloads the cache (a slow editor doesn't answer that fast)
+        if (!ignoreSelection) checkConnectionConsistency()
+        handleMessages()
+    }
 
     private fun chainInput(text: String) = text.forEach { input(it.code) }
 
@@ -1888,7 +3271,12 @@ class InputLogicTest {
             else // in some cases autospace might be suppressed
                 assert(oldBefore + phantomSpaceToInsert + insert == textBeforeCursor || oldBefore + insert == textBeforeCursor)
         }
-        assertEquals(oldAfter, textAfterCursor)
+        val cp = if (insert.isNotEmpty()) insert.codePointAt(0) else Constants.NOT_A_CODE
+        val isClosingStepOver = latinIME.settings.current.mAutoPairSymbols && latinIME.settings.current.mSpacingAndPunctuations.isClosingSymbolInPair(cp)
+        val isOpeningPair = latinIME.settings.current.mAutoPairSymbols && latinIME.settings.current.mSpacingAndPunctuations.getSecondInSymbolPair(cp) != Constants.NOT_A_CODE
+        if (!isClosingStepOver && !isOpeningPair) {
+            assertEquals(oldAfter, textAfterCursor)
+        }
         assertEquals(textBeforeCursor + textAfterCursor, getText())
         checkConnectionConsistency()
     }
@@ -1899,10 +3287,12 @@ class InputLogicTest {
         functionalKeyPress(KeyCode.SHIFT)
     }
 
-    private fun functionalKeyPress(keyCode: Int, isKeyRepeat: Boolean = false) {
+    // editorReports = false: the editor has not yet told the keyboard where its cursor is now, like a slow app
+    private fun functionalKeyPress(keyCode: Int, isKeyRepeat: Boolean = false, editorReports: Boolean = true) {
         require(keyCode < 0) { "not a functional key code: $keyCode" }
         latinIME.onEvent(Event.createSoftwareKeypressEvent(Event.NOT_A_CODE_POINT, keyCode, 0, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, isKeyRepeat))
         handleMessages()
+        if (editorReports) connection.onEditorReportedSelection(selectionStart)
         checkConnectionConsistency()
     }
 
@@ -1920,7 +3310,12 @@ class InputLogicTest {
         else // in some cases autospace might be suppressed
             assert(oldBefore + phantomSpaceToInsert + insert == textBeforeCursor || oldBefore + insert == textBeforeCursor)
         assert(oldBefore + insert == textBeforeCursor || "$oldBefore $insert" == textBeforeCursor)
-        assertEquals(oldAfter, textAfterCursor)
+        val cp = if (insert.isNotEmpty()) insert.codePointAt(0) else Constants.NOT_A_CODE
+        val isClosingStepOver = latinIME.settings.current.mAutoPairSymbols && latinIME.settings.current.mSpacingAndPunctuations.isClosingSymbolInPair(cp)
+        val isOpeningPair = latinIME.settings.current.mAutoPairSymbols && latinIME.settings.current.mSpacingAndPunctuations.getSecondInSymbolPair(cp) != Constants.NOT_A_CODE
+        if (!isClosingStepOver && !isOpeningPair) {
+            assertEquals(oldAfter, textAfterCursor)
+        }
         assertEquals(textBeforeCursor + textAfterCursor, getText())
         checkConnectionConsistency()
     }
@@ -2003,9 +3398,11 @@ class InputLogicTest {
         checkConnectionConsistency()
     }
 
-    private fun glideTypingInput(word: String) {
+    private fun glideTypingInput(word: String, vararg otherCandidates: String) {
         val info = SuggestedWordInfo(word, "", 0, 0, Mockito.mock(Dictionary::class.java), 0, 0)
-        val sw = SuggestedWords(ArrayList(listOf(info)), null, info, true, false, false, 0, 0)
+        val others = otherCandidates.map { SuggestedWordInfo(it, "", 0, 0, Mockito.mock(Dictionary::class.java), 0, 0) }
+        val sw = SuggestedWords(ArrayList(listOf(info) + others), null, info, true, false, false, 0, 0)
+        latinIME.mInputLogic.setSuggestedWords(sw) // the suggestions are set before the word, as in InputLogicHandler
         latinIME.mInputLogic.onUpdateTailBatchInputCompleted(settingsValues, sw, KeyboardSwitcher.getInstance())
     }
 
@@ -2076,6 +3473,103 @@ class InputLogicTest {
         assertEquals(8, connection.expectedSelectionEnd)
     }
 
+    @Test fun `custom AI key result replaces all text while a word is composing`() {
+        reset()
+        chainInput("hello wor")
+        assertEquals("wor", composingText)
+        // the result arrives while "wor" is still composing (the user typed during the request)
+        latinIME.mInputLogic.insertCustomAiResult("Hello world.", shouldAppend = false, hasSelection = false)
+        assertEquals("Hello world.", text)
+        assertEquals("", composingText)
+        // suggestions for "wor" are gone, picking one can't add it to the result
+        assertTrue(latinIME.mInputLogic.suggestedWords.isEmpty)
+        // typing continues normally
+        chainInput(" ok")
+        assertEquals("Hello world. ok", text)
+    }
+
+    @Test fun `custom AI key result does not replace text typed during the request`() {
+        reset()
+        chainInput("hello wor")
+        val logic = latinIME.mInputLogic
+        logic.applyCustomAiResult("Hello world.", "hello w", shouldAppend = false, hasSelection = false)
+        assertEquals("hello wor", text)
+        logic.applyCustomAiResult("", "hello wor", shouldAppend = false, hasSelection = false)
+        assertEquals("hello wor", text)
+        // appending keeps the new text, and unchanged text is replaced
+        logic.applyCustomAiResult("Yes.", "hello w", shouldAppend = true, hasSelection = false)
+        assertEquals("hello wor\n\nYes.", text)
+        logic.applyCustomAiResult("Done", "hello wor\n\nYes.", shouldAppend = false, hasSelection = false)
+        assertEquals("Done", text)
+        // the selection was given up
+        logic.applyCustomAiResult("Other", "Done", shouldAppend = false, hasSelection = true)
+        assertEquals("Done", text)
+    }
+
+    @Test fun `dictated text does not replace the word being typed`() {
+        reset()
+        chainInput("hello wor")
+        assertEquals("wor", composingText)
+        val voice = VoiceInputManager(latinIME, VoicePluginManager(latinIME, checkSignature = false))
+        voice.syncRecognizedText("", isFinal = true)
+        assertEquals("wor", composingText) // nothing recognized, nothing changes
+        voice.syncRecognizedText("Good.", isFinal = true)
+        assertEquals("hello wor Good. ", text)
+        assertEquals("", composingText)
+        assertFalse(composer.isComposingWord())
+    }
+
+    @Test fun `only the cancel button removes the live text of a dictation`() {
+        val voice = VoiceInputManager(latinIME, VoicePluginManager(latinIME, checkSignature = false))
+        val recording = VoiceInputManager::class.java.getDeclaredField("isRecording").apply { isAccessible = true }
+            .get(voice) as java.util.concurrent.atomic.AtomicBoolean
+        fun dictate() {
+            reset()
+            chainInput("hello wor")
+            recording.set(true)
+            voice.syncRecognizedText("Good mor", isFinal = false)
+            assertEquals("hello wor Good mor", text)
+        }
+        dictate()
+        voice.discardVoice()
+        assertEquals("hello wor ", text)
+        dictate()
+        voice.cancelVoice() // the keyboard was closed
+        assertEquals("hello wor Good mor", text)
+    }
+
+    @Test fun `custom AI key result is appended after a composing word`() {
+        reset()
+        chainInput("hello wor")
+        latinIME.mInputLogic.insertCustomAiResult("Answer.", shouldAppend = true, hasSelection = false)
+        assertEquals("hello wor\n\nAnswer.", text)
+        assertEquals("", composingText)
+    }
+
+    @Test fun `custom AI key result is appended at the end of the text, not at the cursor`() {
+        reset()
+        setText("first line")
+        setCursorPosition(5) // after "first"
+        latinIME.mInputLogic.insertCustomAiResult("Answer.", shouldAppend = true, hasSelection = false)
+        assertEquals("first line\n\nAnswer.", text)
+    }
+
+    @Test fun `custom AI key result does not overwrite text selected during the request when appending`() {
+        reset()
+        setText("first line")
+        setCursorPosition(6, 10) // "line", up to the end of the text
+        latinIME.mInputLogic.insertCustomAiResult("Answer.", shouldAppend = true, hasSelection = false)
+        assertEquals("first line\n\nAnswer.", text)
+    }
+
+    @Test fun `custom AI key result replaces the selection`() {
+        reset()
+        setText("one teh two")
+        setCursorPosition(4, 7) // "teh"
+        latinIME.mInputLogic.insertCustomAiResult("the", shouldAppend = false, hasSelection = true)
+        assertEquals("one the two", text)
+    }
+
     @Test
     fun testCommitTextWithSelection() {
         reset()
@@ -2091,18 +3585,63 @@ class InputLogicTest {
         assertEquals("prefix replacement", connection.getTextBeforeCursor(100, 0)?.toString())
     }
 
+    @Test
+    fun testAutoPairSymbols() {
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTO_PAIR_SYMBOLS, true) }
+        setText("")
+        input('(')
+        assertEquals("()", text)
+        val connection = latinIME.mInputLogic.connection
+        assertEquals(1, connection.expectedSelectionStart)
+        assertEquals(1, connection.expectedSelectionEnd)
+
+        // Type inside parentheses
+        input('a')
+        assertEquals("(a)", text)
+        assertEquals(2, connection.expectedSelectionStart)
+
+        // Step over closing bracket
+        input(')')
+        assertEquals("(a)", text)
+        assertEquals(3, connection.expectedSelectionStart)
+
+        // Test backspace deletes both when empty
+        setText("")
+        input('(')
+        assertEquals("()", text)
+        assertEquals(1, connection.expectedSelectionStart)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("", text)
+
+        // Test Chinese book quote 《》
+        setText("")
+        input('《')
+        assertEquals("《》", text)
+        assertEquals(1, connection.expectedSelectionStart)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("", text)
+    }
+
 }
 
 private var currentInputType = InputType.TYPE_CLASS_TEXT
+private var inputViewShown = true
 private var editorInfoOverride: EditorInfo? = null
 private var currentScript = ScriptUtils.SCRIPT_LATIN
-private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
-private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
+// the script the layout set gets once the keyboard is reloaded, like the real keyboard switcher
+private var scriptAfterReload: String? = null
+private val messages = java.util.concurrent.CopyOnWriteArrayList<Message>() // for latinIME / ShadowInputMethodService, coroutines post from other threads
+private val delayedMessages = java.util.concurrent.CopyOnWriteArrayList<Message>() // for latinIME / ShadowInputMethodService, coroutines post from other threads
 // inputconnection stuff
 private var batchEdit = 0
 private var text = ""
 private var selectionStart = 0
 private var selectionEnd = 0
+private var arrowKeysSent = 0
+private var delKeysSent = 0
+private var ignoreSetSelection = false
+private var editorHidesText = false
 private var composingStart = -1
 private var composingEnd = -1
 // convenience for access
@@ -2119,9 +3658,9 @@ private val composingText get() = if (composingStart == -1 || composingEnd == -1
 private val ic = object : InputConnection {
     // pretty clear (though this may be slow depending on the editor)
     // bad return value here is likely the cause for that weird bug improved/fixed by fixIncorrectLength
-    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence = textBeforeCursor.take(p0)
+    override fun getTextBeforeCursor(p0: Int, p1: Int): CharSequence = if (editorHidesText) "" else textBeforeCursor.takeLast(p0)
     // pretty clear (though this may be slow depending on the editor)
-    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence = textAfterCursor.take(p0)
+    override fun getTextAfterCursor(p0: Int, p1: Int): CharSequence = if (editorHidesText) "" else textAfterCursor.take(p0)
     // pretty clear
     override fun getSelectedText(p0: Int): CharSequence? = if (selectionStart == selectionEnd) null
         else text.substring(selectionStart, selectionEnd)
@@ -2193,6 +3732,7 @@ private val ic = object : InputConnection {
         return false
     }
     override fun setSelection(p0: Int, p1: Int): Boolean {
+        if (ignoreSetSelection) return true
         selectionStart = p0
         selectionEnd = p1
         // todo: call InputMethodService.onUpdateSelection(int, int, int, int, int, int), but only after batch edit is done!
@@ -2227,7 +3767,9 @@ private val ic = object : InputConnection {
     }
     override fun sendKeyEvent(p0: KeyEvent): Boolean {
         if (p0.action != KeyEvent.ACTION_DOWN) return true // only change the text on key down, like RichInputConnection does
+        if (p0.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) arrowKeysSent++
         if (p0.keyCode == KeyEvent.KEYCODE_DEL) {
+            delKeysSent++
             if (selectionEnd == 0) return true // nothing to delete
             if (selectedText.isEmpty()) {
                 text = text.substring(0, selectionStart - 1) + text.substring(selectionEnd)
@@ -2254,7 +3796,8 @@ private val ic = object : InputConnection {
         return true
     }
     // implementation is only to work with getTextBeforeCursorAndDetectLaggyConnection
-    override fun getExtractedText(p0: ExtractedTextRequest?, p1: Int): ExtractedText {
+    override fun getExtractedText(p0: ExtractedTextRequest?, p1: Int): ExtractedText? {
+        if (editorHidesText) return null
         return ExtractedText().also {
             it.startOffset = 0
             it.selectionStart = selectionStart
@@ -2301,7 +3844,7 @@ class ShadowInputMethodService {
     @Implementation
     fun getCurrentInputConnection() = ic
     @Implementation
-    fun isInputViewShown() = true // otherwise selection updates will do nothing
+    fun isInputViewShown() = inputViewShown // if false, selection updates do nothing without a physical keyboard
 }
 
 @Implements(Handler::class)
@@ -2318,6 +3861,17 @@ class ShadowHandler {
 
 @Implements(KeyboardSwitcher::class)
 class ShadowKeyboardSwitcher {
+    companion object {
+        // stands in for the on-screen keyboard in tests that have no keyboard view
+        var keyboard: Keyboard? = null
+    }
+
+    @RealObject
+    private lateinit var switcher: KeyboardSwitcher
+
+    @Implementation
+    fun getKeyboard(): Keyboard? = keyboard ?: switcher.activeMainKeyboardView?.keyboard
+
     @Implementation
     // basically only needed for null check
     fun getMainKeyboardView(): MainKeyboardView = Mockito.mock(MainKeyboardView::class.java)
@@ -2329,6 +3883,11 @@ class ShadowKeyboardSwitcher {
     fun setOneHandedModeEnabled(enabled: Boolean) = Unit
     @Implementation
     fun getCurrentKeyboardScript() = currentScript
+    @Implementation
+    fun reloadMainKeyboard() {
+        scriptAfterReload?.let { currentScript = it }
+        scriptAfterReload = null
+    }
 }
 
 @Implements(DictionaryFacilitatorImpl::class)
@@ -2342,7 +3901,15 @@ class ShadowFacilitator2 {
         addedWords.add(suggestion)
         ngramContexts.add(lastNgramContext)
     }
+    @Implementation
+    fun isValidSpellingWord(word: String) = word in validWords
+    @Implementation
+    fun recordGestureCorrection(picked: String, replaced: String) {
+        gestureCorrections.add(picked to replaced)
+    }
     companion object {
+        val validWords = mutableSetOf<String>()
+        val gestureCorrections = mutableListOf<Pair<String, String>>()
         var lastAddedWord = ""
         var lastNgramContext = ""
         val addedWords = mutableListOf<String>()

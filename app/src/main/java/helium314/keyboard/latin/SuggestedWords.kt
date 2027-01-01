@@ -50,7 +50,7 @@ open class SuggestedWords(
         get() = mTypedWordInfo
 
     open fun getWord(index: Int): String = mSuggestedWordInfoList[index].mWord
-    open fun getLabel(index: Int): String = mSuggestedWordInfoList[index].mWord
+    open fun getLabel(index: Int): String = mSuggestedWordInfoList[index].mDisplayLabel ?: mSuggestedWordInfoList[index].mWord
     open fun getInfo(index: Int): SuggestedWordInfo = mSuggestedWordInfoList[index]
     open fun indexOf(suggestedWordInfo: SuggestedWordInfo): Int = mSuggestedWordInfoList.indexOf(suggestedWordInfo)
 
@@ -90,6 +90,9 @@ open class SuggestedWords(
 
         private var mDebugString = ""
         private var mIsEmoji: Boolean? = null
+        var mDisplayLabel: String? = null
+        var mShortcutPrefixLength: Int = 0
+        var mImageUri: String? = null
 
         constructor(
             word: String,
@@ -109,6 +112,23 @@ open class SuggestedWords(
             mCodePointCount = StringUtils.codePointCount(mWord)
             mIndexOfTouchPointOfSecondWord = indexOfTouchPointOfSecondWord
             mAutoCommitFirstWordConfidence = autoCommitFirstWordConfidence
+        }
+
+        constructor(
+            word: String,
+            prevWordsContext: String,
+            score: Int,
+            kindAndFlags: Int,
+            sourceDict: Dictionary,
+            indexOfTouchPointOfSecondWord: Int,
+            autoCommitFirstWordConfidence: Int,
+            displayLabel: String?,
+            shortcutPrefixLength: Int = 0,
+            imageUri: String? = null
+        ) : this(word, prevWordsContext, score, kindAndFlags, sourceDict, indexOfTouchPointOfSecondWord, autoCommitFirstWordConfidence) {
+            mDisplayLabel = displayLabel
+            mShortcutPrefixLength = shortcutPrefixLength
+            mImageUri = imageUri
         }
 
         constructor(applicationSpecifiedCompletion: CompletionInfo) {
@@ -286,7 +306,9 @@ open class SuggestedWords(
             for (index in 1 until previousSize) {
                 val prevWordInfo = previousSuggestions.getInfo(index)
                 val prevWord = prevWordInfo.mWord
-                if (!alreadySeen.contains(prevWord)) {
+                // a text expander offer belongs to what was typed then, tapping it later would replace other text
+                val isExpanderOffer = prevWordInfo.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) && prevWordInfo.mDisplayLabel != null
+                if (!isExpanderOffer && !alreadySeen.contains(prevWord)) {
                     suggestionsList.add(prevWordInfo)
                     alreadySeen.add(prevWord)
                 }

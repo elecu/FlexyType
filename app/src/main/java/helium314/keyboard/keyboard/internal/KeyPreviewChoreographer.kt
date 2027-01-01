@@ -8,11 +8,15 @@ package helium314.keyboard.keyboard.internal
 
 import android.graphics.Color
 import android.util.TypedValue
+import android.graphics.drawable.Drawable
+import android.text.SpannableString
+import android.text.style.ImageSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import helium314.keyboard.keyboard.FleksyPalettes
 import helium314.keyboard.keyboard.Key
+import helium314.keyboard.keyboard.KeyFlick
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.CoordinateUtils
 import helium314.keyboard.latin.settings.Settings
@@ -55,6 +59,13 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
 
     fun isShowingKeyPreview(key: Key?): Boolean {
         return key != null && mShowingKeyPreviewViews.containsKey(key)
+    }
+
+    fun showFlick(key: Key, flick: KeyFlick?, icon: Drawable?) {
+        val view = mShowingKeyPreviewViews[key] ?: return
+        // as text, because a compound drawable is not centered
+        view.text = if (icon != null) SpannableString(" ").apply { setSpan(ImageSpan(icon, ImageSpan.ALIGN_BASELINE), 0, 1, 0) }
+            else if (flick == null) key.previewLabel else flick.label
     }
 
     fun dismissKeyPreview(key: Key?) {

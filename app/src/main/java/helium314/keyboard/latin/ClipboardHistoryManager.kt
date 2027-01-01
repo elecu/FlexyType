@@ -2,6 +2,7 @@
 
 package helium314.keyboard.latin
 
+import helium314.keyboard.latin.utils.keyboardCornerRadiusPx
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
@@ -35,6 +36,7 @@ import android.os.Looper
 import android.widget.Toast
 import kotlin.concurrent.thread
 import helium314.keyboard.latin.utils.ExecutorUtils
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
 
 class ClipboardHistoryManager(
@@ -62,8 +64,10 @@ class ClipboardHistoryManager(
     private var dontShowCurrentSuggestion: Boolean = false
     // ponytail: track last clip state to avoid resetting dismiss state on duplicate events
     private var lastPrimaryClipText: String? = null
+    private var lastDismissedClipText: String? = null // only in memory, it can be a password
     private var lastPrimaryClipUri: String? = null
     private var lastPrimaryClipTimestamp: Long = 0L
+    private var isListening = false
 
     private data class ScreenshotInfo(
         val uri: Uri,
@@ -193,22 +197,13 @@ class ClipboardHistoryManager(
                                 fullPath = it.getString(dataIndex) ?: ""
                             }
 
-                            val isScreenshot = fileName.contains("Screenshot", ignoreCase = true)
-                                || fileName.contains("Screen", ignoreCase = true)
-                                || fullPath.contains("Screenshot", ignoreCase = true)
-                                || fullPath.contains("Screenshots", ignoreCase = true)
-                                || fullPath.contains("Pictures", ignoreCase = true)
-                                || fullPath.contains("DCIM", ignoreCase = true)
-                            if (isScreenshot) {
+                            if (ScreenshotHelper.isScreenshot(fileName, fullPath)) {
                                 val idIndex = it.getColumnIndexOrThrow(android.provider.MediaStore.Images.Media._ID)
                                 val id = it.getLong(idIndex)
                                 val contentUri = android.content.ContentUris.withAppendedId(
                                     android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id
                                 )
-                                val prefs = latinIME.prefs()
-                                val rawDeletedSet = prefs.getStringSet("deleted_screenshot_uris", emptySet()) ?: emptySet()
-                                val deletedSet = rawDeletedSet.filter { it.startsWith("content://") || it.contains("clipboard_images") }.toSet()
-                                if (deletedSet.contains(contentUri.toString())) {
+                                if (isScreenshotDeleted(contentUri)) {
                                     continue
                                 }
 
@@ -219,8 +214,10 @@ class ClipboardHistoryManager(
                                 
                                 if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
                                     val cachedPath = cacheImage(contentUri)
-                                    if (cachedPath != null && !deletedSet.contains(cachedPath) && !deletedSet.contains(contentUri.toString())) {
-                                        clipboardDao?.addClip(System.currentTimeMillis(), false, "[Screenshot]", cachedPath)
+                                    // it may have been deleted while it was copied
+                                    if (cachedPath != null && !isScreenshotDeleted(contentUri)) {
+                                        // its own time: this runs on every keyboard open and must not move it to the top
+                                        clipboardDao?.addClip(dateAdded, false, SCREENSHOT_CLIP_TEXT, cachedPath)
                                     }
                                 }
 
@@ -255,14 +252,31 @@ class ClipboardHistoryManager(
         } catch (e: Exception) {
             // Ignore
         }
+        isListening = false
+    }
+
+    /** Registers or removes the clip change listener to match the setting, which can change while the service runs. */
+    private fun updateListener() {
+        val enabled = latinIME.prefs().getBoolean(helium314.keyboard.latin.settings.Settings.PREF_ENABLE_CLIPBOARD_LISTENER,
+            helium314.keyboard.latin.settings.Defaults.PREF_ENABLE_CLIPBOARD_LISTENER)
+        if (enabled == isListening) return
+        if (enabled) {
+            clipboardManager.addPrimaryClipChangedListener(this)
+            isListening = true
+        } else {
+            stopListening()
+        }
     }
 
     fun onCreate() {
-        clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        if (latinIME.prefs().getBoolean(helium314.keyboard.latin.settings.Settings.PREF_ENABLE_CLIPBOARD_LISTENER, helium314.keyboard.latin.settings.Defaults.PREF_ENABLE_CLIPBOARD_LISTENER)) {
-            clipboardManager.addPrimaryClipChangedListener(this)
-        }
+        // the system can hold on to the manager long after the listener is removed, so it must not know this service
+        clipboardManager = latinIME.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        updateListener()
         clipboardDao = ClipboardDao.getInstance(latinIME)
+        // versions up to 4.4.6-beta4 stored the text of a dismissed suggestion, which can be a password
+        val prefs = latinIME.prefs()
+        if (prefs.contains("last_dismissed_clipboard_text"))
+            prefs.edit().remove("last_dismissed_clipboard_text").apply()
         // ponytail: initialize last clip state
         try {
             val clipData = clipboardManager.primaryClip
@@ -280,6 +294,8 @@ class ClipboardHistoryManager(
     }
 
     fun onStartInputView() {
+        updateListener()
+        clearExpiredPrimaryClip()
         val prefs = latinIME.prefs()
         val lastDismissed = prefs.getString("last_dismissed_screenshot_uri", "")
         if (cachedScreenshotInfo != null && cachedScreenshotInfo?.uri?.toString() != lastDismissed) {
@@ -295,8 +311,7 @@ class ClipboardHistoryManager(
         } else {
             null
         }
-        val lastDismissedClipboard = prefs.getString("last_dismissed_clipboard_text", "")
-        if (!currentText.isNullOrEmpty() && currentText != lastDismissedClipboard && currentText != lastPrimaryClipText) {
+        if (!currentText.isNullOrEmpty() && currentText != lastDismissedClipText && currentText != lastPrimaryClipText) {
             dontShowCurrentSuggestion = false
         }
         if (latinIME.mSettings.current.mSuggestScreenshots) {
@@ -317,16 +332,15 @@ class ClipboardHistoryManager(
         mainHandler.removeCallbacksAndMessages(null)
     }
 
+    // images live in filesDir: cache cleaners wipe cacheDir and would blank pinned images (#1094); cacheDir is the old location
     private fun cleanUpImageCache() {
         try {
-            val cacheDir = java.io.File(latinIME.cacheDir, "clipboard_images")
-            if (!cacheDir.exists()) return
-            
-            val validUris = clipboardDao?.getClips()?.mapNotNull { it.imageUri }?.toSet() ?: emptySet()
-            
-            cacheDir.listFiles()?.forEach { file ->
-                if (!validUris.contains(file.absolutePath)) {
-                    file.delete()
+            val validUris = (clipboardDao?.getClips() ?: return).mapNotNull { it.imageUri }.toSet()
+            for (base in listOf(latinIME.filesDir, latinIME.cacheDir)) {
+                java.io.File(base, "clipboard_images").listFiles()?.forEach { file ->
+                    // a young temp file is still being written
+                    val inProgress = file.name.endsWith(".tmp") && System.currentTimeMillis() - file.lastModified() < 60_000
+                    if (!inProgress && !validUris.contains(file.absolutePath)) file.delete()
                 }
             }
         } catch (e: Exception) {
@@ -336,19 +350,25 @@ class ClipboardHistoryManager(
 
     fun onDestroy() {
         unregisterScreenshotObserver()
-        clipboardManager.removePrimaryClipChangedListener(this)
+        stopListening()
         mainHandler.removeCallbacksAndMessages(null)
+        ClipboardDao.closeInstance()
     }
 
     override fun onPrimaryClipChanged() {
+        mainHandler.post { latinIME.keyboardSwitcher.suggestionStripView?.updateClipboardKeysDimmed() }
         // Read clipboard content if history or suggestion setting is enabled
         if (latinIME.mSettings.current.mClipboardHistoryEnabled || latinIME.mSettings.current.mSuggestClipboardContent) {
             // ponytail: ignore duplicate events where clipboard contents didn't actually change
             val clipData = try {
                 clipboardManager.primaryClip
             } catch (e: Exception) {
+                helium314.keyboard.latin.utils.Log.w("ClipboardHistoryManager", "can't read clip on change: ${e.message}")
                 null
             }
+            // some systems deny clipboard access while the keyboard is hidden, then such clips can't be added to history (#911)
+            if (clipData == null)
+                helium314.keyboard.latin.utils.Log.w("ClipboardHistoryManager", "clip changed, but no readable clip")
             val currentText = if (clipData != null && clipData.itemCount > 0) {
                 clipData.getItemAt(0)?.coerceToText(latinIME)?.toString()
             } else {
@@ -374,8 +394,7 @@ class ClipboardHistoryManager(
                 lastPrimaryClipUri = currentUri
                 lastPrimaryClipTimestamp = currentTimestamp
                 dontShowCurrentSuggestion = false
-                val prefs = latinIME.prefs()
-                prefs.edit().remove("last_dismissed_clipboard_text").apply()
+                lastDismissedClipText = null
 
                 // Immediately update suggestion strip on UI thread without waiting for background DB I/O
                 mainHandler.post {
@@ -384,6 +403,7 @@ class ClipboardHistoryManager(
                     }
                 }
 
+                mainHandler.post { if (latinIME.isInputViewShown) clearExpiredPrimaryClip() }
                 if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
                     ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
                         fetchPrimaryClip()
@@ -424,7 +444,7 @@ class ClipboardHistoryManager(
             
             if (hasImage && clipItem.uri != null) {
                 // Determine mime type and copy to local cache
-                imageUri = cacheImage(clipItem.uri)
+                imageUri = cacheImage(clipItem.uri, uriReused = true)
                 if (imageUri != null) {
                     content = "[Image]"
                 }
@@ -441,65 +461,64 @@ class ClipboardHistoryManager(
         }
     }
 
-    private fun cacheImage(uri: android.net.Uri): String? {
+    /** Copies the image to the app files. [uriReused]: apps can copy another image with the same uri, so its content is compared. */
+    private fun cacheImage(uri: android.net.Uri, uriReused: Boolean = false): String? {
+        var original: java.io.File? = null
+        var compressed: java.io.File? = null
         try {
-            val resolver = latinIME.contentResolver
-            val cacheDir = java.io.File(latinIME.cacheDir, "clipboard_images")
+            val cacheDir = java.io.File(latinIME.filesDir, "clipboard_images")
             if (!cacheDir.exists()) cacheDir.mkdirs()
             
-            val md = java.security.MessageDigest.getInstance("MD5")
-            val digest = md.digest(uri.toString().toByteArray())
-            val hash = digest.joinToString("") { "%02x".format(it) }
-            val suffix = if (latinIME.mSettings.current.mCompressScreenshots) "_compressed" else ""
-            val file = java.io.File(cacheDir, "img_${hash}${suffix}.jpg")
-            if (file.exists() && file.length() > 0) {
+            val compress = latinIME.mSettings.current.mCompressScreenshots
+            val name = "img_${md5(uri)}"
+            val suffix = if (compress) "_compressed" else ""
+            var file = java.io.File(cacheDir, "$name$suffix.jpg")
+            if (!uriReused && file.exists() && file.length() > 0) {
                 return file.absolutePath
             }
-            
-            if (!latinIME.mSettings.current.mCompressScreenshots) {
-                resolver.openInputStream(uri)?.use { input ->
-                    file.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                    return file.absolutePath
-                }
-                return null
+            // unique, as two copies of one image can run at once
+            original = java.io.File.createTempFile(name, ".tmp", cacheDir)
+            val digest = java.security.MessageDigest.getInstance("MD5")
+            java.security.DigestInputStream(latinIME.contentResolver.openInputStream(uri) ?: return null, digest).use { input ->
+                original.outputStream().use { input.copyTo(it) }
             }
-            
-            resolver.openInputStream(uri)?.use { input ->
-                val options = android.graphics.BitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
-                }
-                android.graphics.BitmapFactory.decodeStream(input, null, options)
-                
-                resolver.openInputStream(uri)?.use { actualInput ->
-                    val reqWidth = 1024
-                    val reqHeight = 1024
-                    var inSampleSize = 1
-                    if (options.outHeight > reqHeight || options.outWidth > reqWidth) {
-                        val halfHeight = options.outHeight / 2
-                        val halfWidth = options.outWidth / 2
-                        while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
-                            inSampleSize *= 2
-                        }
-                    }
-                    
-                    val decodeOptions = android.graphics.BitmapFactory.Options().apply {
-                        this.inSampleSize = inSampleSize
-                    }
-                    val bitmap = android.graphics.BitmapFactory.decodeStream(actualInput, null, decodeOptions)
-                    if (bitmap != null) {
-                        file.outputStream().use { output ->
-                            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, output)
-                        }
-                        bitmap.recycle()
-                        return file.absolutePath
-                    }
+            if (original.length() == 0L) return null
+            if (uriReused) {
+                file = java.io.File(cacheDir, "${name}_${digest.digest().joinToString("") { "%02x".format(it) }}$suffix.jpg")
+                if (file.exists() && file.length() > 0) return file.absolutePath
+            }
+            if (!compress) return file.absolutePath.takeIf { original.renameTo(file) }
+
+            val options = android.graphics.BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            android.graphics.BitmapFactory.decodeFile(original.path, options)
+            val reqWidth = 1024
+            val reqHeight = 1024
+            var inSampleSize = 1
+            if (options.outHeight > reqHeight || options.outWidth > reqWidth) {
+                val halfHeight = options.outHeight / 2
+                val halfWidth = options.outWidth / 2
+                while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                    inSampleSize *= 2
                 }
             }
-            return null
+
+            val decodeOptions = android.graphics.BitmapFactory.Options().apply {
+                this.inSampleSize = inSampleSize
+            }
+            val bitmap = android.graphics.BitmapFactory.decodeFile(original.path, decodeOptions) ?: return null
+            compressed = java.io.File.createTempFile(name, ".tmp", cacheDir)
+            val written = compressed.outputStream().use { output ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, output)
+            }
+            bitmap.recycle()
+            return file.absolutePath.takeIf { written && compressed.renameTo(file) }
         } catch (e: Exception) {
             return null
+        } finally { // nothing is left to delete after a rename
+            original?.delete()
+            compressed?.delete()
         }
     }
 
@@ -508,11 +527,32 @@ class ClipboardHistoryManager(
     }
 
     fun clearHistory() {
+        val (pinned, removed) = clipboardDao?.getClips().orEmpty().partition { it.isPinned }
+        // or the next keyboard open would add the recent ones again
+        val screenshots = removed.filter { it.text == SCREENSHOT_CLIP_TEXT }.mapNotNullTo(mutableSetOf()) { it.imageUri }
+        cachedScreenshotInfo?.uri?.let { uri ->
+            if (pinned.none { it.imageUri?.contains(cachedImageName(uri)) == true }) screenshots.add(uri.toString())
+        }
+        if (screenshots.isNotEmpty())
+            latinIME.prefs().edit().putStringSet("deleted_screenshot_uris", deletedScreenshots() + screenshots).apply()
         clipboardDao?.clearNonPinned()
         cachedScreenshotInfo = null
         ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
     }
+
+    private fun deletedScreenshots(): Set<String> =
+        latinIME.prefs().getStringSet("deleted_screenshot_uris", emptySet()).orEmpty()
+            .filterTo(mutableSetOf()) { it.startsWith("content://") || it.contains("clipboard_images") }
+
+    // the set has the uri, or the path of the cached image if it was deleted in the history
+    private fun isScreenshotDeleted(uri: android.net.Uri): Boolean {
+        val name = cachedImageName(uri)
+        return deletedScreenshots().any { it == uri.toString() || it.contains(name) }
+    }
+
+    /** Start of the file name of a cached image, which is named after the [uri] it was copied from */
+    private fun cachedImageName(uri: android.net.Uri) = "img_${md5(uri)}"
 
     private fun markScreenshotDeleted(imageUri: String) {
         val prefs = latinIME.prefs()
@@ -541,14 +581,7 @@ class ClipboardHistoryManager(
             if (entry.imageUri != null) {
                 markScreenshotDeleted(entry.imageUri)
             }
-            try {
-                val primaryText = retrieveClipboardContent().toString()
-                if (primaryText == entry.text || (entry.text == "[Screenshot]" && entry.imageUri != null)) {
-                    ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
-                }
-            } catch (e: Exception) {
-                // Ignore
-            }
+            clearPrimaryClipIfDeleted(entry)
         }
         return entry
     }
@@ -558,14 +591,59 @@ class ClipboardHistoryManager(
         if (entry.imageUri != null) {
             markScreenshotDeleted(entry.imageUri)
         }
-        try {
-            val primaryText = retrieveClipboardContent().toString()
-            if (primaryText == entry.text || (entry.text == "[Screenshot]" && entry.imageUri != null)) {
-                ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
-            }
-        } catch (_: Exception) {}
+        clearPrimaryClipIfDeleted(entry)
         return entry
     }
+
+    private fun clearPrimaryClipIfDeleted(entry: ClipboardHistoryEntry) {
+        try {
+            if (isPrimaryClip(entry)) ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
+        } catch (_: Exception) {
+            // the system may deny reading the clipboard, then there is nothing to compare
+        }
+    }
+
+    private fun isPrimaryClip(entry: ClipboardHistoryEntry): Boolean {
+        val uri = clipboardManager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        // a cached image is named after the uri it was copied from
+        val isImage = uri != null && entry.imageUri?.contains("img_${md5(uri)}") == true
+        return isImage || retrieveClipboardContent().toString() == entry.text
+    }
+
+    private val clearExpiredRunnable = Runnable { clearExpiredPrimaryClip() }
+
+    /**
+     * Android keeps the last copied clip, so it can be pasted after it is gone from the history (#1272).
+     * Checked when the keyboard opens and, while it stays open, when the clip expires.
+     */
+    private fun clearExpiredPrimaryClip() {
+        mainHandler.removeCallbacks(clearExpiredRunnable)
+        val settings = latinIME.mSettings.current
+        val retentionMinutes = settings.mClipboardHistoryRetentionTime
+        if (!settings.mClipboardHistoryEnabled || retentionMinutes == 121L) return // 121 is no limit
+        // the default limit is for the history only: users who never chose one would lose what they copied
+        if (!latinIME.prefs().contains(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME)) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return // the clip has no copy time
+        try {
+            val copied = clipboardManager.primaryClipDescription?.timestamp ?: return
+            if (copied <= 0L) return
+            val remaining = copied + retentionMinutes * 60 * 1000L - System.currentTimeMillis()
+            if (remaining > 0) {
+                mainHandler.postDelayed(clearExpiredRunnable, remaining)
+                return
+            }
+            // pinned clips do not expire
+            if (clipboardDao?.getClips()?.any { it.isPinned && isPrimaryClip(it) } == true) return
+            ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
+            if (clipboardSuggestionView?.isShown == true) removeClipboardSuggestion()
+        } catch (e: Exception) {
+            // some systems deny access to the clipboard
+            helium314.keyboard.latin.utils.Log.w("ClipboardHistoryManager", "can't check the age of the clip: ${e.message}")
+        }
+    }
+
+    private fun md5(uri: android.net.Uri) = java.security.MessageDigest.getInstance("MD5")
+        .digest(uri.toString().toByteArray()).joinToString("") { "%02x".format(it) }
 
     fun deleteEntries(ids: Collection<Long>): List<ClipboardHistoryEntry> {
         return ids.mapNotNull { deleteEntryById(it) }
@@ -632,16 +710,18 @@ class ClipboardHistoryManager(
         var textClipContent: CharSequence? = null
         var textClipTimestamp: Long = 0L
         if (suggestText) {
-            val clipData = clipboardManager.primaryClip
+            val clipData = try {
+                clipboardManager.primaryClip
+            } catch (e: Exception) {
+                null // the system may deny reading the clipboard
+            }
             if (clipData != null && clipData.itemCount > 0 && clipData.description?.hasMimeType("text/*") != false) {
                 val clipItem = clipData.getItemAt(0)
                 val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
                 if (System.currentTimeMillis() - timeStamp <= RECENT_TIME_MILLIS) {
                     val content = clipItem?.coerceToText(latinIME)
-                    val prefs = latinIME.prefs()
-                    val lastDismissedText = prefs.getString("last_dismissed_clipboard_text", "")
                     val numberOk = !InputTypeUtils.isNumberInputType(inputType) || content?.isValidNumber() == true
-                    if (!TextUtils.isEmpty(content) && content.toString() != lastDismissedText && numberOk) {
+                    if (!TextUtils.isEmpty(content) && content.toString() != lastDismissedClipText && numberOk) {
                         textClipContent = content
                         textClipTimestamp = timeStamp
                     }
@@ -701,19 +781,17 @@ class ClipboardHistoryManager(
         latinIME.mSettings.getCustomTypeface()?.let { textView.typeface = it }
         textView.text = (if (isClipSensitive(inputType)) "*".repeat(content.length) else content)
             .take(200) // truncate displayed text for performance reasons
-        val clipIcon = latinIME.mKeyboardSwitcher.keyboard?.mIconsSet?.getIconDrawable(ToolbarKey.PASTE.name.lowercase())
-        textView.setCompoundDrawablesRelativeWithIntrinsicBounds(clipIcon, null, null, null)
         textView.setOnClickListener {
             dontShowCurrentSuggestion = true
             latinIME.onTextInput(content.toString())
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
-            binding.root.isGone = true
+            // not only hide the view: this also removes the external suggestion from the strip and brings the toolbar back
+            removeClipboardSuggestion()
         }
         val closeButton = binding.clipboardSuggestionClose
         closeButton.setImageDrawable(latinIME.mKeyboardSwitcher.keyboard?.mIconsSet?.getIconDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase()))
         closeButton.setOnClickListener {
-            val prefs = latinIME.prefs()
-            prefs.edit().putString("last_dismissed_clipboard_text", content.toString()).apply()
+            lastDismissedClipText = content.toString()
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
             binding.root.isGone = true
             removeClipboardSuggestion()
@@ -721,14 +799,10 @@ class ClipboardHistoryManager(
 
         val colors = latinIME.mSettings.current.mColors
         textView.setTextColor(colors.get(ColorType.KEY_TEXT))
-        clipIcon?.let { colors.setColor(it, ColorType.KEY_ICON) }
         colors.setColor(closeButton, ColorType.REMOVE_SUGGESTION_ICON)
-        colors.setBackground(binding.root, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
 
         return binding.root
     }
-
-    private var lastSuggestedScreenshotUri: String? = null
 
     private fun getScreenshotSuggestionView(parent: ViewGroup?): View? {
         if (parent == null || dontShowCurrentSuggestion) return null
@@ -765,22 +839,6 @@ class ClipboardHistoryManager(
         }
 
         val contentUri = screenshotInfo.uri
-        val isAlreadySuggested = contentUri.toString() == lastSuggestedScreenshotUri
-
-        if (!isAlreadySuggested) {
-            if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
-                ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
-                    val cachedPath = cacheImage(contentUri)
-                    if (cachedPath != null) {
-                        mainHandler.post {
-                            clipboardDao?.addClip(System.currentTimeMillis(), false, "[Screenshot]", cachedPath)
-                        }
-                    }
-                }
-            }
-            lastSuggestedScreenshotUri = contentUri.toString()
-        }
-
         val ocrEnabled = OcrPluginLoader.hasPlugin(latinIME) && latinIME.prefs().getBoolean(OcrPluginLoader.PREF_OCR_SUGGEST_SCREENSHOT_TEXT, true)
         val binding = ScreenshotSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val pasteButton = binding.screenshotPasteButton
@@ -788,7 +846,7 @@ class ClipboardHistoryManager(
         val extractButton = binding.screenshotExtractTextButton
         val closeButton = binding.screenshotSuggestionClose
 
-        val cornerRadius = 8.dpToPx(latinIME.resources).toFloat()
+        val cornerRadius = keyboardCornerRadiusPx(latinIME.resources)
         pasteButton.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, cornerRadius)
@@ -812,7 +870,6 @@ class ClipboardHistoryManager(
 
             extractButton.setOnClickListener {
                 dontShowCurrentSuggestion = true
-                lastSuggestedScreenshotUri = contentUri.toString()
                 AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
                 binding.root.isGone = true
 
@@ -848,8 +905,7 @@ class ClipboardHistoryManager(
                 .putString("last_dismissed_screenshot_uri", contentUri.toString()).apply()
             cachedScreenshotInfo = null
             dontShowCurrentSuggestion = true
-            lastSuggestedScreenshotUri = contentUri.toString()
-            latinIME.onImageSelected(contentUri.toString())
+            pasteScreenshot(contentUri)
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
             binding.root.isGone = true
             removeClipboardSuggestion()
@@ -867,18 +923,31 @@ class ClipboardHistoryManager(
                 .putString("last_dismissed_screenshot_uri", contentUri.toString()).apply()
             cachedScreenshotInfo = null
             dontShowCurrentSuggestion = true
-            lastSuggestedScreenshotUri = contentUri.toString()
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
             binding.root.isGone = true
             removeClipboardSuggestion() 
         }
 
         val colors = latinIME.mSettings.current.mColors
-        colors.setBackground(binding.root, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
         colors.setColor(extractButton, ColorType.REMOVE_SUGGESTION_ICON)
         colors.setColor(closeButton, ColorType.REMOVE_SUGGESTION_ICON)
 
         return binding.root
+    }
+
+    private fun pasteScreenshot(uri: android.net.Uri) {
+        if (!latinIME.mSettings.current.mCompressScreenshots) {
+            latinIME.onImageSelected(uri.toString())
+            return
+        }
+        val editorInfo = latinIME.currentInputEditorInfo
+        ExecutorUtils.getBackgroundExecutor(ExecutorUtils.KEYBOARD).execute {
+            val image = cacheImage(uri) ?: uri.toString()
+            mainHandler.post {
+                // not if the user moved to another field in the meantime
+                if (latinIME.currentInputEditorInfo === editorInfo) latinIME.onImageSelected(image)
+            }
+        }
     }
 
     private fun removeClipboardSuggestion() {
@@ -889,6 +958,7 @@ class ClipboardHistoryManager(
     }
 
     companion object {
+        private const val SCREENSHOT_CLIP_TEXT = "[Screenshot]"
         const val RECENT_TIME_MILLIS = 1 * 60 * 1000L // 1 minute (for clipboard suggestions)
         const val RECENT_SCREENSHOT_TIME_MILLIS = 5 * 60 * 1000L // 5 minutes
         private val ONE_TIME_CODE = Regex("\\d{4,8}")

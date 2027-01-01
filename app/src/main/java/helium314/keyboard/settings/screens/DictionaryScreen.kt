@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.dictionary.DictPackInstaller
+import helium314.keyboard.latin.dictionary.MainDictChoice
 import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
@@ -54,9 +56,9 @@ import helium314.keyboard.latin.utils.getDictionaryLocales
 import helium314.keyboard.latin.utils.htmlToAnnotated
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.withHtmlLink
+import helium314.keyboard.settings.dictionaryPickerIntent
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.Theme
-import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.DictionaryDialog
 import helium314.keyboard.settings.dictionaryFilePicker
 import helium314.keyboard.settings.initPreview
@@ -137,6 +139,14 @@ fun DictionaryScreen(
                             value = { NextScreenIcon() }
                         )
 
+                        Preference(
+                            name = stringResource(R.string.learned_words),
+                            description = stringResource(R.string.learned_words_summary),
+                            icon = R.drawable.ic_dictionary,
+                            onClick = { SettingsDestination.navigateTo(SettingsDestination.LearnedWords) },
+                            value = { NextScreenIcon() }
+                        )
+
                         // Dictionary Source Entry
                         Preference(
                             name = stringResource(R.string.dictionary_source_title),
@@ -166,8 +176,8 @@ fun DictionaryScreen(
                         PreferenceCategory(stringResource(R.string.word_learning_category))
 
                         SwitchPreference(
-                            name = stringResource(R.string.add_to_personal_dictionary),
-                            description = stringResource(R.string.add_to_personal_dictionary_summary),
+                            name = stringResource(R.string.auto_add_learned_words),
+                            description = stringResource(R.string.auto_add_learned_words_summary),
                             key = Settings.PREF_ADD_TO_PERSONAL_DICTIONARY,
                             default = Defaults.PREF_ADD_TO_PERSONAL_DICTIONARY,
                             icon = R.drawable.ic_settings_correction,
@@ -248,15 +258,16 @@ fun DictionaryScreen(
                             val (dicts, hasInternal) = getUserAndInternalDictionaries(ctx, locale)
                             val mainDictLabel = stringResource(R.string.main_dictionary)
                             val internalDictLabel = stringResource(R.string.internal_dictionary_summary)
-                            val types = dicts.mapTo(mutableListOf()) { file ->
-                                if (file.name == DictionaryInfoUtils.MAIN_DICT_FILE_NAME) {
+                            val types = dicts.filterNot { it.name == DictPackInstaller.NGRAM_DICT }.mapTo(mutableListOf()) { file ->
+                                if (MainDictChoice.isMain(file)) {
                                     mainDictLabel
                                 } else {
                                     file.name.substringBefore("_${DictionaryInfoUtils.USER_DICTIONARY_SUFFIX}")
                                 }
                             }
-                            if (hasInternal && !types.contains(Dictionary.TYPE_MAIN) && !types.contains(mainDictLabel))
-                                types.add(0, internalDictLabel)
+                            val shown = types.distinct().toMutableList()
+                            if (hasInternal && !shown.contains(Dictionary.TYPE_MAIN) && !shown.contains(mainDictLabel))
+                                shown.add(0, internalDictLabel)
                             
                             // Render active dictionaries as stylized badges
                             androidx.compose.foundation.layout.FlowRow(
@@ -264,14 +275,14 @@ fun DictionaryScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                if (types.isEmpty()) {
+                                if (shown.isEmpty()) {
                                     Text(
                                         text = stringResource(R.string.dictionary_no_active),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                     )
                                 } else {
-                                    types.forEach { type ->
+                                    shown.forEach { type ->
                                         val badgeColor = when (type.lowercase()) {
                                             "main", internalDictLabel.lowercase(), mainDictLabel.lowercase() -> MaterialTheme.colorScheme.primaryContainer
                                             "user" -> MaterialTheme.colorScheme.secondaryContainer
@@ -322,23 +333,11 @@ fun DictionaryScreen(
                 }
             },
             buttons = {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = {
-                            showAddDictDialog = false
-                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("application/octet-stream")
-                            dictPicker.launch(intent)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.load_gesture_library_button_load))
-                    }
-                    OutlinedButton(
                         onClick = {
                             showAddDictDialog = false
                             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Links.DICTIONARY_URL)).apply {
@@ -348,9 +347,18 @@ fun DictionaryScreen(
                                 ctx.startActivity(intent)
                             } catch (_: Exception) {}
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(stringResource(R.string.dictionary_download_from_github))
+                        Text(stringResource(R.string.download))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showAddDictDialog = false
+                            dictPicker.launch(dictionaryPickerIntent)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.button_import))
                     }
                 }
             }
@@ -363,6 +371,12 @@ fun DictionaryScreen(
             locale = currentSelectedLocale
         )
     }
+}
+
+internal fun dictionaryRank(fileName: String): Int = when {
+    fileName.startsWith(Dictionary.TYPE_MAIN) -> 0
+    fileName.startsWith(Dictionary.TYPE_EMOJI) -> 1
+    else -> 2
 }
 
 fun getUserAndInternalDictionaries(context: Context, locale: Locale): Pair<List<File>, Boolean> {
@@ -415,7 +429,9 @@ fun getUserAndInternalDictionaries(context: Context, locale: Locale): Pair<List<
         }
     }
 
-    return userDicts to (hasInternalDict || hasAsset)
+    // the files are in no useful order: main first, then emoji, then the rest by name
+    val sorted = userDicts.sortedWith(compareBy({ dictionaryRank(it.name) }, { it.name }))
+    return sorted to (hasInternalDict || hasAsset)
 }
 
 @Preview

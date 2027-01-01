@@ -87,3 +87,24 @@ docs/superpowers/
 
 # Temporary generated files
 docs/releasenote/release_notes_temp.md
+
+# AI / assistant files (Claude Code and others, local only)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.claudeignore
+.mcp.json
+.windsurf*
+.roo*
+.clinerules
+.codex/
+.kiro/
+.github/copilot-instructions.md
+
+# Python caches
+__pycache__/
+*.pyc
+
+# local auto-correction benchmark for Waydroid and devices (debug receiver and host scripts)
+tools/autocorrect_bench/
+app/src/debug/java/helium314/keyboard/latin/bench/

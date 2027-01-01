@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">"Cerca noms de contactes"</string>
     <string name="vibrate_on_keypress">"Vibra en prémer tecles"</string>
     <string name="sound_on_keypress">"So en prémer tecles"</string>
     <string name="popup_on_keypress">"Amplia en prémer tecles"</string>
     <string name="settings_screen_preferences">"Preferències"</string>
-    <string name="settings_screen_gesture">"Escriptura gestual"</string>
     <string name="settings_screen_correction">"Correcció de textos"</string>
     <string name="settings_screen_advanced">"Configuració avançada"</string>
     <string name="settings_screen_theme">"Tema"</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">"Tecla de canvi d\'idioma"</string>
     <string name="abbreviation_unit_milliseconds">%s ms</string>
     <string name="settings_system_default">"Predeterminat"</string>
-    <string name="use_contacts_dict_summary">"Utilitza els noms de contactes per fer suggeriments i correccions"</string>
     <string name="use_personalized_dicts">"Suggeriments personalitzats"</string>
     <string name="use_double_space_period">"Doble espai per punt"</string>
     <string name="use_double_space_period_summary">"Fer dos tocs a la barra d\'espai insereix punt seguit d\'un espai"</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Molt agressiu"</string>
     <string name="bigram_prediction">Suggeriments de paraula següent</string>
     <string name="bigram_prediction_summary">"Utilitza la paraula anterior per fer suggeriments"</string>
-    <string name="gesture_input">"Activa l\'escriptura gestual"</string>
-    <string name="gesture_input_summary">"Escriu una paraula fent lliscar el dit per les lletres"</string>
     <string name="gesture_preview_trail">Mostra el rastre del gest</string>
     <string name="gesture_floating_preview_text">"Previsualització dinàmica flotant"</string>
     <string name="gesture_space_aware">"Gest de frase"</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">Cap idioma</string>
     <string name="subtype_emoji">Emojis</string>
     <string name="add">"Afegeix"</string>
-    <string name="remove">"Elimina"</string>
     <string name="save">"Desa"</string>
     <string name="subtype_locale">"Idioma"</string>
     <string name="keyboard_layout_set">"Disposició"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">Amb la tecla Alt del teclat físic es mostra la paleta d\'emojis</string>
     <string name="button_default">"Predeterminat"</string>
     <string name="setup_welcome_title">Us donem la benvinguda a %s</string>
-    <string name="setup_welcome_additional_description">amb escriptura gestual</string>
     <string name="setup_start_action">"Comença"</string>
     <string name="setup_steps_title">S\'està configurant %s</string>
     <string name="setup_step1_title">Habilitar %s</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"Enhorabona, ja has acabat!"</string>
     <string name="setup_step3_instruction">Ara ja podeu escriure en totes les vostres aplicacions preferides amb %s.</string>
     <string name="setup_finish_action">"Finalitzat"</string>
-    <string name="show_setup_wizard_icon">"Mostra la icona de l\'aplicació"</string>
-    <string name="show_setup_wizard_icon_summary">"Mostra la icona de l\'aplicació al menú d\'aplicacions"</string>
     <string name="dictionary_category_title">"Diccionaris complementaris"</string>
     <string name="dictionary_available">"Diccionari disponible"</string>
     <string name="settings">"Configuració"</string>
@@ -89,11 +80,10 @@
     <string name="user_dict_settings_add_shortcut_hint">"Drecera opcional"</string>
     <string name="user_dict_settings_edit_dialog_title">"Edició de la paraula"</string>
     <string name="user_dict_settings_all_languages">"Per a tots els idiomes"</string>
-    <string name="user_dict_settings_more_languages">"Més idiomes…"</string>
     <string name="settings_category_clipboard_history">Historial del porta-retalls</string>
     <string name="settings_no_limit">Sense límit</string>
     <string name="enable_clipboard_history_summary">Si es desactiva, la tecla del porta-retalls enganxarà el contingut del porta-retalls si n\'hi ha</string>
-    <string name="clipboard_history_retention_time">Temps de manteniment a l\'historial</string>
+    <string name="clipboard_history_retention">Conservació de l\'historial</string>
     <string name="delete_swipe_summary">Llisqueu damunt de la tecla d\'esborrar per seleccionar i treure grans parts de text d\'un sol cop</string>
     <string name="incognito">Força el mode d\'incògnit</string>
     <string name="abbreviation_unit_minutes">%s min</string>
@@ -104,9 +94,7 @@
     <string name="prefs_force_incognito_mode_summary">Desactiva l\'aprenentatge de paraules noves</string>
     <string name="number_row">Fila de nombres</string>
     <string name="number_row_summary">Mostra sempre la fila de nombres</string>
-    <string name="ime_settings">Configuració de l\'LeanType</string>
-    <string name="settings_category_input">Entrada</string>
-    <string name="settings_category_miscellaneous">Miscel·lània</string>
+    <string name="ime_settings">LeanType</string>
     <string name="key_borders">Vores del teclat</string>
     <string name="day_night_mode">Mode dia/nit automàtic</string>
     <string name="settings_category_additional_keys">Tecles addicionals</string>
@@ -146,8 +134,6 @@
     <string name="switch_language">Canvia l\'idioma</string>
     <string name="vibrate_in_dnd_mode">Vibra en mode No Molestar</string>
     <string name="language_switch_key_switch_both">Canvia ambdós</string>
-    <string name="add_to_personal_dictionary">Afegeix paraules al diccionari personal</string>
-    <string name="add_to_personal_dictionary_summary">Utilitza el diccionari personal del dispositiu per desar les paraules apreses</string>
     <string name="prefs_always_show_suggestions">Mostra suggeriments sempre</string>
     <string name="more_autocorrect_summary">Autocorrecció fins i tot quan no ho sol·liciti explícitament el camp d\'entrada</string>
     <string name="gesture_floating_preview_dynamic_summary">Mou la vista prèvia durant un gest</string>
@@ -157,7 +143,6 @@
     <string name="suggest_clipboard_content">Suggereix contingut del porta-retalls</string>
     <string name="suggest_clipboard_content_summary">Mostra el contingut del porta-retalls copiat recentment com a suggeriment</string>
     <string name="language_switch_key_behavior">Comportament de la tecla de canvi d\'idioma</string>
-    <string name="disable_personalized_dicts_message">Avís: si desactiveu aquesta opció s\'esliminaran les dades apreses</string>
     <string name="gesture_trail_fadeout_duration">Vida útil del rastre de gestos</string>
     <string name="gesture_fast_typing_cooldown">Temps d\'aturada d\'escriptura ràpida</string>
     <string name="gesture_fast_typing_cooldown_instant">Inicia sempre a l\'instant</string>
@@ -181,13 +166,11 @@
     <string name="select_word" tools:keep="@string/select_word">Selecciona la paraula</string>
     <string name="layout_clip_bottom_row" tools:keep="@string/layout_clip_bottom_row">Fila inferior del porta-retalls</string>
     <string name="layout_emoji_bottom_row" tools:keep="@string/layout_emoji_bottom_row">Fila inferior d\'emojis</string>
-    <string name="setup_step3_action">Configura el teclat</string>
     <string name="internal_dictionary_summary">Diccionari principal intern</string>
     <string name="add_new_dictionary_title">Afegeix diccionari des de fitxer</string>
     <string name="button_select_language">Selecciona l\'idioma</string>
     <string name="replace_dictionary_message">Realment substituir el diccionari afegit per l\'usuari «%1$s»?\n\nDiccionari actual:\n%2$s\n\nNou diccionari:\n%3$s</string>
     <string name="replace_dictionary">Substitueix diccionari</string>
-    <string name="remove_dictionary_message">Eliminar realment el diccionari afegit per l\'usuari «%s»?</string>
     <string name="clipboard_toolbar_keys">Selecciona les tecles de la barra d\'eines del porta-retalls</string>
     <string name="close_history" tools:keep="@string/close_history">Tanca l\'historial del porta-retalls</string>
     <string name="layout_symbols_arabic" tools:keep="@string/layout_symbols_arabic">Símbols (Àrab)</string>
@@ -210,7 +193,6 @@
     <string name="language_and_layouts_title">Idiomes i disposicions</string>
     <string name="subtype_xdq">Kaytak</string>
     <string name="subtype_generic_extended">%s (Estès)</string>
-    <string name="button_load_custom">Carrega fitxer</string>
     <string name="subtype_generic_phonetic">%s (Fonètic)</string>
     <string name="button_title_add_custom_layout">Afegeix una disposició personalitzada</string>
     <string name="copy_to_clipboard">Copia al porta-retalls</string>
@@ -228,7 +210,6 @@
     <string name="button_backup">Còpia de seguretat</string>
     <string name="button_restore">Restaura</string>
     <string name="secondary_locale">Escriptura multilingüe</string>
-    <string name="load_gesture_library_summary">Proporciona una biblioteca nativa per habilitar l\'escriptura per gestos</string>
     <string name="show_popup_keys_normal">Mostra les variants definides en els idiomes del teclat</string>
     <string name="show_popup_keys_more">Afegeix variants habituals</string>
     <string name="show_popup_keys_all">Afegeix totes les variants disponibles</string>
@@ -245,8 +226,6 @@
     <string name="prefs_bottom_padding_scale">Escala de farciment inferior</string>
     <string name="load_gesture_library">Carrega la biblioteca d\'escriptura gestual</string>
     <string name="load_gesture_library_message">Necessitareu la biblioteca per a \'%s\'. Les biblioteques incompatibles poden fallar quan s\'utilitza l\'escriptura gestual. \n\nAvís: carregar codi extern pot suposar un risc de seguretat. Utilitzeu només una biblioteca d\'una font de confiança.</string>
-    <string name="load_gesture_library_button_load">Carregar biblioteca</string>
-    <string name="load_gesture_library_button_delete">Suprimir la biblioteca</string>
     <string name="checksum_mismatch_message">Fitxer de biblioteca desconegut. Segur que l\'heu obtingut d\'una font de confiança i que és per a «%s»?</string>
     <string name="popup_keys_symbols" tools:keep="@string/popup_keys_symbols">Símbols</string>
     <string name="toolbar_keys">Selecciona les tecles de la barra d\'eines</string>
@@ -285,7 +264,6 @@
     <string name="dictionary_file_wrong_script">Error: l\'script no és compatible amb aquest teclat</string>
     <string name="no_dictionary_message">"Sense un diccionari, només rebràs suggeriments per al text que has introduït abans.&lt;br&gt;\n         Podeu baixar els diccionaris %1$s o comprovar si un diccionari per a «%2$s» es pot baixar directament %3$s."</string>
     <string name="user_dict_settings_add_weight_value">Pes:</string>
-    <string name="auto_show_toolbar">Mostra automàtica de la barra d\'eines</string>
     <string name="auto_show_toolbar_summary">Mostra la barra d\'eines si s\'inicia l\'entrada o si selecciona text</string>
     <string name="var_toolbar_direction_summary">Inverteix la direcció quan es selecciona un subtipus de teclat de dreta a esquerra</string>
     <string name="dictionary_load_error">Error en carregar el fitxer del diccionari</string>
@@ -320,15 +298,11 @@
     <string name="action_none">Cap</string>
     <string name="key_code">Codi de tecla</string>
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">Arrodonit</string>
-    <string name="main_colors">Mostra només els colors principals</string>
-    <string name="all_colors_warning">Aquesta configuració exposa tots els colors que s\'utilitzen internament. La llista de colors pot canviar en qualsevol moment. El color predeterminat és derivat dels colors normals i els noms no es traduiran.</string>
     <string name="hidden_features_title">Descripció de les característiques ocultes</string>
-    <string name="no_dictionary_dont_show_again_button">No tornis a mostrar</string>
     <string name="add_dictionary">Seleccioneu un diccionari per afegir. Els diccionaris en format .dict es poden baixar %s.</string>
     <string name="dictionary_link_text">aquí</string>
     <string name="available_dictionary_experimental">%s (experimental)</string>
     <string name="user_dict_word_already_present">Aquesta paraula ja està present al diccionari de l\'usuari %s. Escriu-ne una altra.</string>
-    <string name="user_dict_add_word_button">Afegeix una paraula</string>
     <string name="theme_colors">Colors</string>
     <string name="theme_navbar">Barra de navegació en color</string>
     <string name="theme_name_holo_white" tools:keep="@string/theme_name_holo_white">Holo Blanc</string>
@@ -338,8 +312,6 @@
     <string name="theme_name_brown" tools:keep="@string/theme_name_brown">Marró</string>
     <string name="theme_name_user" tools:keep="@string/theme_name_user">Definit per l\'usuari</string>
     <string name="auto_user_color">Tria el color automàticament</string>
-    <string name="more_colors">Mostra més colors</string>
-    <string name="all_colors">Mostra tots els colors</string>
     <string name="select_color_key_hint">Text de la pista de la tecla</string>
     <string name="select_color_suggestion">Text de la tira de suggeriments</string>
     <string name="select_color_key_background">Fons de la tecla</string>
@@ -383,7 +355,6 @@
     <string name="settings_screen_secondary_layouts">Disposicions secundàries</string>
     <string name="layout_functional_keys_tablet" tools:keep="@string/layout_functional_keys_tablet">Tecles de funció (pantalla gran)</string>
     <string name="name_invalid">Nom no vàlid</string>
-    <string name="custom_subtype">Subtipus personalitzat</string>
     <string name="subtype_baishakhi_bn_IN">%s (Baishakhi)</string>
     <string name="layout_in_use">Avís: la disposició s\'està utilitzant actualment</string>
     <string name="locales_with_dict">Idiomes amb diccionaris</string>
@@ -427,8 +398,6 @@
     <string name="space_swipe_hide_keyboard_entry">Amaga el teclat</string>
     <string name="suggest_punctuation_summary">Mostra la puntuació quan no hi ha altres suggeriments disponibles</string>
     <string name="suggest_punctuation">Suggeriments de puntuació</string>
-    <string name="about_wiki_link">Anar al Wiki</string>
-    <string name="about_wiki_link_description">Qualsevol compte de GitHub pot millorar el Wiki!</string>
     <string name="save_subtype_per_app">Recordar idioma per app</string>
     <string name="subtype_khipro_bn">%s (Khipro)</string>
     <string name="clipboard_history_pinned_first">Mostrar els elements fixats a dalt</string>
@@ -441,9 +410,4 @@
     <string name="number_row_in_symbols">Mostra una línia de nombres a la vista de símbols</string>
     <string name="custom_emoji_font">Aplica una font d\'emoticones personalitzada des d\'un fitxer</string>
     <string name="layout_functional_keys_khipro" tools:keep="@string/layout_functional_keys">Tecles funcionals (Khipro)</string>
-    <string name="timestamp_description">Podeu afegir la tecla de marca de temps mitjançant un disseny personalitzat amb la tecla «timestamp» o el codi de tecla -10043</string>
-    <string name="emoji_search_title">Cerca emojis</string>
-    <string name="search_field_placeholder">Cerca</string>
-    <string name="gesture_data_screen">Recopilació de dades gestuals</string>
-    <string name="gesture_data_description">Benvinguts a la pantalla de recopilació de dades de gestos!&lt;br/&gt;&lt;br/&gt; Això forma part d\'un &lt;a href=https://nlnet.nl/project/GestureTyping&gt;projecte finançat per NLnet&lt;/a&gt; que s\'esforça per produir una biblioteca de mecanografia gestual de codi obert completament capaç de substituir la biblioteca de codi tancat de Google.&lt;br/&gt; Es preveu que el resultat sigui un substitut senzill per als teclats basats en AOSP, però també utilitzable amb altres teclats, p. ex. FlorisBoard.&lt;br/&gt;&lt;br/&gt; Per desenvolupar la biblioteca, és tremendament útil tenir disponibles dades gestuals detallades en diferents idiomes i per diferents usuaris.&lt;br/&gt; En recopilar i enviar dades de mecanografia gestual, podeu contribuir a un conjunt obert de dades gestuals que s\'utilitzaran per al desenvolupament de la biblioteca. El conjunt de dades es publicarà sota una llicència CC BY-SA 4.0 un temps després que la fase de recopilació de dades s\'hagi finalitzat el %s. Un cop hàgiu recopilat les dades, les podeu enviar mitjançant la icona de compartir a la part inferior d\'aquesta pantalla.</string>
 </resources>

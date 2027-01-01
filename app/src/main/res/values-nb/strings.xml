@@ -4,12 +4,10 @@
     modified
     SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 --><resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" xmlns:tools="http://schemas.android.com/tools">
-    <string name="use_contacts_dict">"Slå opp kontaktnavn"</string>
     <string name="vibrate_on_keypress">"Vibrer ved tastetrykk"</string>
     <string name="sound_on_keypress">"Lyd ved tastetrykk"</string>
     <string name="popup_on_keypress">"Forgrunnsvindu ved tastetrykk"</string>
     <string name="settings_screen_preferences">"Innstillinger"</string>
-    <string name="settings_screen_gesture">"Ordføring"</string>
     <string name="settings_screen_correction">"Tekstkorrigering"</string>
     <string name="settings_screen_advanced">"Avansert"</string>
     <string name="settings_screen_theme">"Tema"</string>
@@ -18,7 +16,6 @@
     <string name="show_language_switch_key">Knapp for språkskifte</string>
     <string name="abbreviation_unit_milliseconds">"%s ms"</string>
     <string name="settings_system_default">"Systemstandard"</string>
-    <string name="use_contacts_dict_summary">"Bruk navn fra Kontakter til forslag og korrigeringer"</string>
     <string name="use_personalized_dicts">"Spesialtilpassede forslag"</string>
     <string name="use_double_space_period">"Punktum ved doble mellomrom"</string>
     <string name="use_double_space_period_summary">"Dobbeltrykk på mellomromstasten for punktum etterfulgt av mellomrom"</string>
@@ -37,8 +34,6 @@
     <string name="auto_correction_threshold_mode_very_aggressive">"Veldig omfattende"</string>
     <string name="bigram_prediction">"Forslag til neste ord"</string>
     <string name="bigram_prediction_summary">"Bruk forrige ord til å lage forslag"</string>
-    <string name="gesture_input">"Aktiver ordføring"</string>
-    <string name="gesture_input_summary">"Skriv inn et ord ved å sveipe langsmed bokstavene"</string>
     <string name="gesture_preview_trail">"Vis bevegelsesspor"</string>
     <string name="gesture_floating_preview_text">"Dynamiske ordforslag"</string>
     <string name="gesture_space_aware">"Frasebevegelse"</string>
@@ -53,7 +48,6 @@
     <string name="subtype_no_language">"Ingen språk"</string>
     <string name="subtype_emoji">"Emoji"</string>
     <string name="add">"Legg til"</string>
-    <string name="remove">"Fjern"</string>
     <string name="save">"Lagre"</string>
     <string name="subtype_locale">"Språk"</string>
     <string name="keyboard_layout_set">"Oppsett"</string>
@@ -64,7 +58,6 @@
     <string name="prefs_enable_emoji_alt_physical_key_summary">"Fysisk Alt-tast som viser emojiutvalget"</string>
     <string name="button_default">"Standard"</string>
     <string name="setup_welcome_title">"Velkommen til %s"</string>
-    <string name="setup_welcome_additional_description">"med Ordføring"</string>
     <string name="setup_start_action">"Startveiledning"</string>
     <string name="setup_steps_title">Sett opp %s</string>
     <string name="setup_step1_title">Skru på %s</string>
@@ -76,8 +69,6 @@
     <string name="setup_step3_title">"Gratulerer, du er klar!"</string>
     <string name="setup_step3_instruction">"Nå kan du skrive inn alle favorittappene dine med %s."</string>
     <string name="setup_finish_action">"Ferdig"</string>
-    <string name="show_setup_wizard_icon">"Vis app-ikonet"</string>
-    <string name="show_setup_wizard_icon_summary">"Vis app-ikonet i appoversikten"</string>
     <string name="dictionary_category_title">"Tilleggsordlister"</string>
     <string name="dictionary_available">"Ordliste tilgjengelig"</string>
     <string name="settings">"Innstillinger"</string>
@@ -89,12 +80,11 @@
     <string name="user_dict_settings_add_shortcut_hint">"Valgfri snarvei"</string>
     <string name="user_dict_settings_edit_dialog_title">"Rediger ord"</string>
     <string name="user_dict_settings_all_languages">"For alle språk"</string>
-    <string name="user_dict_settings_more_languages">Flere språk…</string>
     <string name="day_night_mode_summary">Basert på systeminnstillinger</string>
     <string name="number_row_summary">Alltid vis tallraden</string>
     <string name="day_night_mode">Automatisk dag/nattmodus</string>
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Langtrykke på mellomromstasten for inndatametode-valgmeny</string>
-    <string name="ime_settings">LeanType-innstillinger</string>
+    <string name="ime_settings">LeanType</string>
     <string name="spell_checker_service_name">LeanType-stavekontroll</string>
     <string name="android_spell_checker_settings">Innstillinger for LeanType-stavekontroll</string>
     <string name="delete_swipe">Slettingsdragning</string>
@@ -103,8 +93,6 @@
     <string name="settings_category_additional_keys">Ytterligere taster</string>
     <string name="settings_category_correction">Korrigeringer</string>
     <string name="settings_category_experimental">Eksperimentelt</string>
-    <string name="settings_category_input">Inndata</string>
-    <string name="settings_category_miscellaneous">Ymse</string>
     <string name="settings_category_suggestions">Forslag</string>
     <string name="prefs_long_press_keyboard_to_change_lang">Endre inndatametode med mellomromstast</string>
     <string name="prefs_force_incognito_mode_summary">Skru av innlæring av nye ord</string>
@@ -133,17 +121,14 @@
     <string name="settings_category_clipboard_history">Utklippstavlehistorikk</string>
     <string name="split_spacer_scale">Delingsmellomrom</string>
     <string name="settings_no_limit">Uten begrensninger</string>
-    <string name="disable_personalized_dicts_message">Advarsel: Ved å skru av dette slettes også de lærte dataene</string>
-    <string name="add_to_personal_dictionary">Legg til ord i personlig ordbok</string>
     <string name="prefs_always_show_suggestions">Vis alltid forslag</string>
-    <string name="add_to_personal_dictionary_summary">Bruk enhetens personlige ordbok for å lagre lærte ord</string>
     <string name="more_autocorrect">Mer autokorrektur</string>
     <string name="more_autocorrect_summary">Autokorrekt selv om det ikke er eksplisitt forespurt av inndatafeltet</string>
     <string name="auto_correction_confidence">Selvsikkerhet for autokorrektur</string>
     <string name="enable_clipboard_history">Tillate utklippstavlehistorikk</string>
     <string name="button_backup">Sikkerhetskopi</string>
     <string name="enable_clipboard_history_summary">Hvis deaktivert så vil utklippstavlen lime inn innhold hvis det finnes</string>
-    <string name="clipboard_history_retention_time">Bevaringstid for utklipptavle</string>
+    <string name="clipboard_history_retention">Bevaring av utklippstavle</string>
     <string name="backup_restore_title">Sikkerhetskopiering og gjenooppretting</string>
     <string name="backup_restore_message">Lagre eller last fra fil. Advarsel: gjenoppretting vil overskrive gjeldende data</string>
     <string name="backup_error">Sikkerhetskopieringsfeil: %s</string>
@@ -161,7 +146,6 @@
     <string name="voice" tools:keep="@string/voice">Stemmestyring</string>
     <string name="full_left" tools:keep="@string/full_left">Helt venstre</string>
     <string name="full_right" tools:keep="@string/full_right">Helt høyre</string>
-    <string name="setup_step3_action">Konfigurere tastaturet</string>
     <string name="internal_dictionary_summary">Intern hovedordbok</string>
     <string name="add_new_dictionary_title">Legg til ordbok fra fil</string>
     <string name="dictionary_link_text">her</string>
@@ -170,8 +154,6 @@
     <string name="theme_name_sand" tools:keep="@string/theme_name_sand">Sand</string>
     <string name="theme_name_pink" tools:keep="@string/theme_name_pink">Rosa</string>
     <string name="auto_user_color">Velge farge automatisk</string>
-    <string name="main_colors">Vi bare hovedfarger</string>
-    <string name="all_colors">Vis alle farger</string>
     <string name="settings_screen_about">Om</string>
     <string name="text_tap_languages">Trykk på språket for å åpne innstillingene</string>
     <string name="settings_screen_appearance">Utseende</string>
@@ -194,13 +176,10 @@
     <string name="dictionary_load_error">Feil ved innlasting av ordbok-fil</string>
     <string name="switch_language">Bytt språk</string>
     <string name="load_gesture_library">Last inn bevegelsesskrivebibliotek</string>
-    <string name="load_gesture_library_summary">Definer et innebygd bibliotek for å aktivere bevegelsesskriving</string>
     <string name="load_gesture_library_message">Du trenger bibliotek for \'%s\'. Ukompatible bibliotek kan tryne når man bruker bevegelsesskriving
 \n
 \nAdvarsel: Å laste inn ukompabile bibliotek kan være en sikkerhetsrisiko. Bru kun bibliotek fra kilder du stoler på.</string>
     <string name="checksum_mismatch_message">Ukjent bibliotekfil. Er du sikker på at kilden for \'%s\' er sikker?</string>
-    <string name="load_gesture_library_button_load">Last inn bibliotek</string>
-    <string name="load_gesture_library_button_delete">Slett bibliotek</string>
     <string name="autospace_after_punctuation">Automatisk mellomrom etter punktum</string>
     <string name="autospace_after_punctuation_summary">Automatisk mellomrom etter punktum når man skriver et nytt ord</string>
     <string name="show_popup_keys_normal">Vise varianter definert i tastaturspråk (standard)</string>
@@ -224,7 +203,6 @@
     <string name="subtype_akkhor_bn_BD">%s (Akkhor)</string>
     <string name="about_github_link">Se på GitHub</string>
     <string name="subtype_generic_sebeolsik_final">%s (Sebeolsik Final)</string>
-    <string name="button_load_custom">Last inn fil</string>
     <string name="layout_error">Oppsettsfeil: %s</string>
     <string name="customize_background_image">Sett bakgrunnsbilde</string>
     <string name="day_or_night_image">Sett bilde for dag- eller natt-modus?</string>
@@ -239,11 +217,8 @@
 \nNy ordbok:
 \n%3$s</string>
     <string name="replace_dictionary">Erstatt ordbok</string>
-    <string name="remove_dictionary_message">Virkelig fjerne brukertillagt ordbok \"%s\"?</string>
-    <string name="no_dictionary_dont_show_again_button">Ikke vis igjen</string>
     <string name="available_dictionary_experimental">%s (eksperimentell)</string>
     <string name="user_dict_settings_add_weight_value">Vekt:</string>
-    <string name="user_dict_add_word_button">Legg til ord</string>
     <string name="theme_style">Stil</string>
     <string name="style_name_Rounded" tools:keep="@string/style_name_Rounded">Avrundet</string>
     <string name="theme_colors">Farger</string>

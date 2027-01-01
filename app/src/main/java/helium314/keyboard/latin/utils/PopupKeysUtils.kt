@@ -4,6 +4,7 @@ package helium314.keyboard.latin.utils
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.internal.KeySpecParser
 import helium314.keyboard.keyboard.internal.KeyboardParams
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyLabel
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyLabel.rtlLabel
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.PopupSet
 import helium314.keyboard.latin.common.Constants.Separators
@@ -12,22 +13,25 @@ const val POPUP_KEYS_NUMBER = "number"
 private const val POPUP_KEYS_LANGUAGE_PRIORITY = "language_priority"
 const val POPUP_KEYS_LAYOUT = "layout"
 private const val POPUP_KEYS_SYMBOLS = "symbols"
+private const val POPUP_KEYS_MORE_SYMBOLS = "more_symbols" // not in the defaults, see withMoreSymbols
 private const val POPUP_KEYS_LANGUAGE = "language"
 const val POPUP_KEYS_LABEL_DEFAULT = POPUP_KEYS_NUMBER + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE_PRIORITY +
         Separators.KV + false + Separators.ENTRY + POPUP_KEYS_LAYOUT + Separators.KV + true + Separators.ENTRY +
         POPUP_KEYS_SYMBOLS + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE + Separators.KV + false
 const val POPUP_KEYS_ORDER_DEFAULT = POPUP_KEYS_LANGUAGE_PRIORITY + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_NUMBER +
-        Separators.KV + true + Separators.ENTRY + POPUP_KEYS_SYMBOLS + Separators.KV + true + Separators.ENTRY +
-        POPUP_KEYS_LAYOUT + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE + Separators.KV + true
+        Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LAYOUT + Separators.KV + true + Separators.ENTRY +
+        POPUP_KEYS_SYMBOLS + Separators.KV + true + Separators.ENTRY + POPUP_KEYS_LANGUAGE + Separators.KV + true
 
 private val allPopupKeyTypes = listOf(POPUP_KEYS_NUMBER, POPUP_KEYS_LAYOUT, POPUP_KEYS_SYMBOLS, POPUP_KEYS_LANGUAGE, POPUP_KEYS_LANGUAGE_PRIORITY)
 
-fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: String): Array<String>? {
+fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: String,
+    layoutPopups: Collection<String>?): Array<String>? {
     // often PopupKeys are empty, so we want to avoid unnecessarily creating sets
     val popupKeysDelegate = lazy { mutableSetOf<String>() }
     val popupKeys by popupKeysDelegate
     val baseTypes = if (params.mId.isAlphabetKeyboard) params.mPopupKeyTypes else allPopupKeyTypes
-    val types = if (params.isHexagonal) {
+    // hex layouts and kana grids need their layout popups even if the user turned them off: the kana grid can't be typed without
+    val types = if (params.isHexagonal || params.mId.isKanaGrid) {
         listOf(POPUP_KEYS_LAYOUT) + (baseTypes - POPUP_KEYS_LAYOUT)
     } else {
         baseTypes
@@ -35,8 +39,9 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
     types.forEach { type ->
         when (type) {
             POPUP_KEYS_NUMBER -> popupSet?.numberLabel?.let { popupKeys.add(it) }
-            POPUP_KEYS_LAYOUT -> popupSet?.getPopupKeyLabels(params)?.let { popupKeys.addAll(it) }
+            POPUP_KEYS_LAYOUT -> layoutPopups?.let { popupKeys.addAll(it) }
             POPUP_KEYS_SYMBOLS -> popupSet?.symbols?.let { popupKeys.addAll(it) }
+            POPUP_KEYS_MORE_SYMBOLS -> popupSet?.moreSymbols?.let { popupKeys.addAll(it) }
             POPUP_KEYS_LANGUAGE -> params.mLocaleKeyboardInfos.getPopupKeys(label)?.let { popupKeys.addAll(it) }
             POPUP_KEYS_LANGUAGE_PRIORITY -> params.mLocaleKeyboardInfos.getPriorityPopupKeys(label)?.let { popupKeys.addAll(it) }
         }
@@ -73,7 +78,14 @@ fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: 
     return array
 }
 
-fun getHintLabel(popupSet: PopupSet<*>?, params: KeyboardParams, label: String): String? {
+fun getHintLabel(popupSet: PopupSet<*>?, params: KeyboardParams, label: String,
+    layoutPopups: Collection<String>?): String? {
+    if (params.mId.isAlphabetKeyboard
+        && (label == "." || label == KeyLabel.PERIOD || label == params.mLocaleKeyboardInfos.labelPeriod)
+        && params.mLocaleKeyboardInfos.labelPeriodHint != null
+    ) {
+        return params.mLocaleKeyboardInfos.labelPeriodHint
+    }
     var hintLabel: String? = null
     val sources = if (params.isHexagonal) {
         listOf(POPUP_KEYS_LAYOUT) + (params.mPopupKeyLabelSources - POPUP_KEYS_LAYOUT)
@@ -83,8 +95,8 @@ fun getHintLabel(popupSet: PopupSet<*>?, params: KeyboardParams, label: String):
     for (type in sources) {
         when (type) {
             POPUP_KEYS_NUMBER -> popupSet?.numberLabel?.let { hintLabel = it }
-            POPUP_KEYS_LAYOUT -> popupSet?.getPopupKeyLabels(params)?.let { hintLabel = it.firstOrNull() }
-            POPUP_KEYS_SYMBOLS -> popupSet?.symbols?.let {
+            POPUP_KEYS_LAYOUT -> layoutPopups?.let { hintLabel = it.firstOrNull() }
+            POPUP_KEYS_SYMBOLS, POPUP_KEYS_MORE_SYMBOLS -> (if (type == POPUP_KEYS_SYMBOLS) popupSet?.symbols else popupSet?.moreSymbols)?.let {
                 val filtered = if (params.mId.locale.language == "fa" && label == "ا") it.filterNot { s -> s == "&" } else it
                 hintLabel = filtered.firstOrNull()
             }
@@ -102,7 +114,7 @@ fun getHintLabel(popupSet: PopupSet<*>?, params: KeyboardParams, label: String):
         ?.takeIf { label -> !label.startsWith("!") || label.count { it == '!' } != 2 } // excluding the special labels
 }
 
-private fun transformLabel(label: String, params: KeyboardParams): String =
+fun transformLabel(label: String, params: KeyboardParams): String =
     if (label.startsWith("$$$")) { // currency keys, todo: handing is similar to textKeyData, could it be merged?
         if (label == "$$$") {
             if (params.mId.passwordInput()) "$"
@@ -117,9 +129,23 @@ private fun transformLabel(label: String, params: KeyboardParams): String =
         label.rtlLabel(params)
     } else label
 
+/**
+ * "Symbols" used to include the ones of the "More symbols" layout (#1124). An order without that entry gets it right
+ * after "Symbols" and in the same state, so orders saved before (also per language and in backups) work as they did.
+ */
+fun withMoreSymbols(order: String): String {
+    val entries = order.split(Separators.ENTRY)
+    if (entries.any { it.startsWith(POPUP_KEYS_MORE_SYMBOLS + Separators.KV) }) return order
+    return entries.flatMap {
+        if (it.startsWith(POPUP_KEYS_SYMBOLS + Separators.KV))
+            listOf(it, POPUP_KEYS_MORE_SYMBOLS + Separators.KV + it.substringAfter(Separators.KV))
+        else listOf(it)
+    }.joinToString(Separators.ENTRY)
+}
+
 /** returns a list of enabled popup keys */
 fun getEnabledPopupKeys(string: String): List<String> {
-    return string.split(Separators.ENTRY).mapNotNull {
+    return withMoreSymbols(string).split(Separators.ENTRY).mapNotNull {
         val split = it.split(Separators.KV)
         if (split.last() == "true") split.first() else null
     }

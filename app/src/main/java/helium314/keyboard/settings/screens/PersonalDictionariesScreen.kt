@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.PersonalDictionaryTransfer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,9 +67,60 @@ fun PersonalDictionariesScreen(
     val ctx = LocalContext.current
     val locales: MutableList<Locale?> = getSortedDictionaryLocales().toMutableList()
     locales.add(0, null)
+
+    var showImporting by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    val exportAllLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val count = exportAllDictionaries(ctx, uri)
+                    withContext(Dispatchers.Main) {
+                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_exported_count, count), true)
+                    }
+                } catch (e: Exception) {
+                    Log.e("ExportDict", "Failed to export", e)
+                    withContext(Dispatchers.Main) {
+                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_export_failed, e.message ?: ""), true)
+                    }
+                }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            showImporting = true
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val count = importGboardDictionary(ctx, uri)
+                    withContext(Dispatchers.Main) {
+                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_imported_count, count), true)
+                        showImporting = false
+                    }
+                } catch (e: Exception) {
+                    Log.e("ImportDict", "Failed to import", e)
+                    withContext(Dispatchers.Main) {
+                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_import_failed, e.message ?: ""), true)
+                        showImporting = false
+                    }
+                }
+            }
+        }
+    }
+
     SearchScreen(
         onClickBack = onClickBack,
         title = { Text(stringResource(R.string.edit_personal_dictionary)) },
+        menu = listOf(
+            stringResource(R.string.button_import) to {
+                importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/plain"))
+            },
+            stringResource(R.string.personal_dict_export) to {
+                exportAllLauncher.launch("dictionary_all.txt")
+            }
+        ),
         filteredItems = { term ->
             locales.filter { locale ->
                 locale.getLocaleDisplayNameForUserDictSettings(ctx).replace("(", "")
@@ -101,40 +153,8 @@ fun PersonalDictionariesScreen(
             }
         }
     )
-    
-    var showImporting by remember { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            showImporting = true
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val count = importGboardDictionary(ctx, uri)
-                    withContext(Dispatchers.Main) {
-                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_imported_count, count), true)
-                        showImporting = false
-                    }
-                } catch (e: Exception) {
-                    Log.e("ImportDict", "Failed to import", e)
-                    withContext(Dispatchers.Main) {
-                        KeyboardSwitcher.getInstance().showToast(ctx.getString(R.string.personal_dict_import_failed, e.message ?: ""), true)
-                        showImporting = false
-                    }
-                }
-            }
-        }
-    }
 
     Box(Modifier.fillMaxSize()) {
-        ExtendedFloatingActionButton(
-            onClick = { importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/plain")) },
-            text = { Text(stringResource(R.string.personal_dict_import_gboard)) },
-            icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.personal_dict_import_gboard)) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        )
         if (showImporting) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         }
@@ -178,75 +198,8 @@ private suspend fun importGboardDictionary(context: android.content.Context, uri
     return addedCount
 }
 
-private fun parseAndInsert(context: android.content.Context, reader: BufferedReader): Int {
-    val valuesList = mutableListOf<ContentValues>()
-    var line: String?
-    var wordIndex = 0
-    var shortcutIndex = 1
-    var localeIndex = 2
-    while (reader.readLine().also { line = it } != null) {
-        val currentLine = line ?: continue
-        if (currentLine.startsWith("#")) {
-            val formatPrefix = "# Gboard Dictionary format:"
-            if (currentLine.startsWith(formatPrefix)) {
-                val columnsStr = currentLine.substring(formatPrefix.length)
-                val columns = if (columnsStr.contains("\t")) {
-                    columnsStr.split("\t")
-                } else {
-                    columnsStr.split(Regex("\\s+"))
-                }.map { it.trim() }
-                val wIdx = columns.indexOf("word")
-                val sIdx = columns.indexOf("shortcut")
-                val lIdx = columns.indexOf("language_tag").let { if (it == -1) columns.indexOf("locale") else it }
-                if (wIdx != -1) {
-                    wordIndex = wIdx
-                    shortcutIndex = sIdx
-                    localeIndex = lIdx
-                }
-            }
-            continue
-        }
-        val parts = currentLine.split("\t")
-        if (parts.isNotEmpty()) {
-            val word = if (wordIndex in parts.indices) parts[wordIndex] else ""
-            if (word.isNotBlank()) {
-                val shortcut = if (shortcutIndex != -1 && shortcutIndex in parts.indices) parts[shortcutIndex].ifBlank { null } else null
-                val localeStr = if (localeIndex != -1 && localeIndex in parts.indices) parts[localeIndex].ifBlank { null } else null
-                
-                val locale = if (localeStr != null && localeStr != "all") {
-                    try { Locale.forLanguageTag(localeStr) } catch(_: Exception) { null }
-                } else null
-                
-                val values = ContentValues(5).apply {
-                    put(UserDictionary.Words.WORD, word)
-                    put(UserDictionary.Words.FREQUENCY, 250)
-                    put(UserDictionary.Words.LOCALE, locale?.toString())
-                    put(UserDictionary.Words.APP_ID, 0)
-                    put(UserDictionary.Words.SHORTCUT, shortcut)
-                }
-                valuesList.add(values)
-            }
-        }
-    }
-
-    if (valuesList.isEmpty()) return 0
-
-    return try {
-        context.contentResolver.bulkInsert(UserDictionary.Words.CONTENT_URI, valuesList.toTypedArray())
-    } catch (e: Exception) {
-        Log.e("ImportDict", "Bulk insert failed, falling back to one-by-one insert", e)
-        var successCount = 0
-        for (values in valuesList) {
-            try {
-                context.contentResolver.insert(UserDictionary.Words.CONTENT_URI, values)
-                successCount++
-            } catch (ex: Exception) {
-                Log.w("ImportDict", "Failed to add word ${values.getAsString(UserDictionary.Words.WORD)}", ex)
-            }
-        }
-        successCount
-    }
-}
+private fun parseAndInsert(context: android.content.Context, reader: BufferedReader): Int =
+    PersonalDictionaryTransfer.insert(context, PersonalDictionaryTransfer.parse(reader), skipExisting = false)
 
 fun getSortedDictionaryLocales(): TreeSet<Locale> {
     val sortedLocales = sortedSetOf<Locale>(compareBy { it.toLanguageTag().lowercase() })
@@ -266,6 +219,11 @@ fun getSortedDictionaryLocales(): TreeSet<Locale> {
 
     sortedLocales.addAll(getSystemLocales())
     return sortedLocales
+}
+
+private suspend fun exportAllDictionaries(context: android.content.Context, uri: android.net.Uri): Int = withContext(Dispatchers.IO) {
+    val entries = PersonalDictionaryTransfer.readAll(context)
+    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { PersonalDictionaryTransfer.write(entries.asSequence(), it) } ?: 0
 }
 
 @Preview

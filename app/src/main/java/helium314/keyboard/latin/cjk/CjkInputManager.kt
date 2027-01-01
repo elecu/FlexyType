@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.cjk
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -22,6 +23,8 @@ class CjkInputManager private constructor(private val context: Context) {
 
     private var uiListener: CjkUiListener? = null
     private var activeLocale: String? = null
+    // Engine instance that activeLocale was applied to; a reloaded engine starts from its default locale
+    private var localeEngine: ICjkEngine? = null
     var isComposing: Boolean = false
         internal set
 
@@ -47,9 +50,14 @@ class CjkInputManager private constructor(private val context: Context) {
     /**
      * Intercepts an input event if CJK is active.
      * Returns true if the event was consumed by the CJK engine and should bypass LatinIME InputLogic.
+     * Passwords never go to the engine, it may learn them.
      */
-    fun onEvent(event: Event, ic: InputConnection?, subtype: RichInputMethodSubtype?): Boolean {
+    fun onEvent(event: Event, ic: InputConnection?, subtype: RichInputMethodSubtype?, isPasswordField: Boolean): Boolean {
         if (!isCjkSubtypeActive(subtype)) return false
+        if (isPasswordField) {
+            if (isComposing) clearComposition(ic)
+            return false
+        }
 
         val engine = CjkPluginLoader.getEngine(context)
         if (engine == null) {
@@ -58,15 +66,32 @@ class CjkInputManager private constructor(private val context: Context) {
         }
 
         val lang = subtype?.locale?.language?.lowercase() ?: "zh"
-        if (activeLocale != lang) {
-            engine.setLocale(lang)
-            activeLocale = lang
+        // the region goes along, so the engine can tell Traditional (zh-TW, zh-HK) from Simplified Chinese
+        val localeTag = subtype?.locale?.toLanguageTag() ?: lang
+        if (activeLocale != localeTag || localeEngine !== engine) {
+            engine.setLocale(localeTag)
+            activeLocale = localeTag
+            localeEngine = engine
+        }
+
+        // the Japanese engine would turn the picked , or . back into 、 or 。
+        if (lang == "ja" && event.codePoint == pickedLatinPunctuation) {
+            if (isComposing) {
+                engine.processKey(KeycodeTranslator.XK_RETURN) // commit like Enter, so a final "n" becomes ん
+                syncStateWithInputConnection(engine, ic)
+                clearComposition(ic) // in case the engine did not commit
+            }
+            return false
         }
 
         val keysym = KeycodeTranslator.toKeysym(event)
         if (keysym == 0) return false
 
-        val mask = KeycodeTranslator.getModifierMask(event.metaState)
+        var metaState = event.metaState
+        if (event.codePoint in 'A'.code..'Z'.code) {
+            metaState = metaState or android.view.KeyEvent.META_SHIFT_ON
+        }
+        val mask = KeycodeTranslator.getModifierMask(metaState)
         val consumed = engine.processKey(keysym, mask)
         Log.d(TAG, "onEvent: keysym=0x${Integer.toHexString(keysym)}, consumed=$consumed, isComposing=$isComposing")
 
@@ -75,9 +100,11 @@ class CjkInputManager private constructor(private val context: Context) {
             return true
         }
 
-        // If the engine did not consume the key, but we were composing, check if backspace or enter cleared it
         if (isComposing) {
-            syncStateWithInputConnection(engine, ic)
+            // older plugins leave backspace at the start of the composition to the editor, where it deletes other text
+            if (keysym == KeycodeTranslator.XK_BACKSPACE) return true
+            // the key goes to the editor: keep what is shown as text, or the engine adds it again with the next letter
+            clearComposition(ic)
         }
 
         return false
@@ -98,7 +125,8 @@ class CjkInputManager private constructor(private val context: Context) {
         if (ctx != null && (ctx.preedit.isNotEmpty() || ctx.candidates.isNotEmpty())) {
             isComposing = true
             if (ctx.preedit.isNotEmpty()) {
-                ic?.setComposingText(ctx.preedit, 1)
+                val composingText = ctx.preedit.replace("|", "")
+                ic?.setComposingText(composingText, 1)
             }
             uiListener?.onSetCandidateStripVisibility(true)
             uiListener?.onUpdateCandidates(ctx.candidates, ctx.selectedIndex, ctx.preedit)
@@ -161,6 +189,13 @@ class CjkInputManager private constructor(private val context: Context) {
             return
         }
 
+        // The app emptied the field, e.g. after sending a message: the engine would add the old text again with the next key.
+        // Ask the editor, because the update can also be a late one from before the current composition.
+        if (newSelStart == 0 && composingSpanStart < 0 && isEmptyBeforeCursor(ic)) {
+            clearComposition(ic)
+            return
+        }
+
         // Only validate cursor bounds if editor accurately reports the composing span
         if (composingSpanStart >= 0 && composingSpanEnd >= composingSpanStart) {
             if (newSelStart < composingSpanStart || newSelEnd > composingSpanEnd) {
@@ -170,9 +205,12 @@ class CjkInputManager private constructor(private val context: Context) {
         }
     }
 
-    fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
-        // Ready for new input view session
+    fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean, ic: InputConnection? = null) {
+        // an app that sets a new text restarts the input, often without a selection update
+        if (isComposing && isEmptyBeforeCursor(ic)) clearComposition(ic)
     }
+
+    private fun isEmptyBeforeCursor(ic: InputConnection?) = ic?.getTextBeforeCursor(1, 0)?.isEmpty() == true
 
     fun onFinishInputView(finishingInput: Boolean, ic: InputConnection? = null) {
         if (isComposing) {
@@ -180,11 +218,31 @@ class CjkInputManager private constructor(private val context: Context) {
         }
         uiListener?.onSetCandidateStripVisibility(false)
         CjkPluginLoader.getEngine(context)?.destroySession()
+        // destroySession may reset the engine to its default locale (zh), so force setLocale on the next key
+        activeLocale = null
     }
 
     companion object {
         private const val TAG = "CjkInputManager"
 
+        private const val NONE = -2 // not a code point, and not Event.NOT_A_CODE_POINT
+
+        /** Set while the Latin comma or period of a 、 or 。 popup is being typed. */
+        var pickedLatinPunctuation = NONE
+            private set
+
+        /** Runs [send] for the popup key [code] of the key [parentCode], remembering a picked Latin , or . */
+        fun sendPopupKey(parentCode: Int?, code: Int, send: Runnable) {
+            val isLatin = (parentCode == '、'.code && code == ','.code) || (parentCode == '。'.code && code == '.'.code)
+            if (isLatin) pickedLatinPunctuation = code
+            try {
+                send.run()
+            } finally {
+                pickedLatinPunctuation = NONE
+            }
+        }
+
+        @SuppressLint("StaticFieldLeak") // holds the application context
         @Volatile
         private var instance: CjkInputManager? = null
 

@@ -113,14 +113,25 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             params.mAbsolutePopupKeyWidth = (params.mDefaultKeyWidth * params.mBaseWidth).toInt()
         }
 
+        // Ethiopic rows have at most 9 letters, so keys made for 10 columns would leave gaps at both sides
+        val layoutName = params.mId.mSubtype.mainLayoutName
+        if (params.mId.isAlphabetKeyboard && (layoutName == "amharic" || layoutName == "tigrinya")) {
+            params.mDefaultKeyWidth *= 10f / 9f
+            params.mDefaultAbsoluteKeyWidth = (params.mDefaultKeyWidth * params.mBaseWidth).toInt()
+        }
+
+        // the kana grid is complete as written: 4 rows with its own side keys, and popups holding only kana
+        val isKanaGrid = params.mId.isKanaGrid
+        val isCompleteGrid = params.isHexagonal || isKanaGrid
+
         val numberRows = getNumberRows()
         val numberRow = numberRows.first()
-        if (!params.isHexagonal) {
+        if (!isCompleteGrid) {
             addNumberRowOrPopupKeys(baseKeys, numberRow)
         }
-        if (!params.isHexagonal && params.mId.isAlphabetKeyboard)
+        if (!isCompleteGrid && params.mId.isAlphabetKeyboard)
             addSymbolPopupKeys(baseKeys)
-        if (!params.isHexagonal && params.mId.isAlphaOrSymbolKeyboard && (params.mId.mNumberRowEnabled
+        if (!isCompleteGrid && params.mId.isAlphaOrSymbolKeyboard && (params.mId.mNumberRowEnabled
                 || (params.mId.mElementId == KeyboardId.ELEMENT_SYMBOLS && params.mId.mNumberRowInSymbols && !params.mId.mCompactNumberRowInSymbols))) {
             val newLabelFlags = defaultLabelFlags or
                     if (Settings.getValues().mShowNumberRowHints) 0 else Key.LABEL_FLAGS_DISABLE_HINT_LABEL
@@ -131,7 +142,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         if (!params.mAllowRedundantPopupKeys)
             params.baseKeys = baseKeys.flatMap { row -> row.map { it.toKeyParams(params) } }
 
-        val allFunctionalKeys = if (params.isHexagonal && baseKeys.size >= 5) mutableListOf()
+        val allFunctionalKeys = if (isKanaGrid || (params.isHexagonal && baseKeys.size >= 5)) mutableListOf()
             else LayoutParser.parseLayout(LayoutType.FUNCTIONAL, params, context)
         adjustBottomFunctionalRowAndBaseKeys(allFunctionalKeys, baseKeys)
 
@@ -146,7 +157,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
         val functionalKeys = mutableListOf<Pair<List<KeyParams>, List<KeyParams>>>()
         val baseKeyParams = baseKeys.mapIndexed { i, it ->
-            val row: List<KeyData> = if (params.mId.isAlphaOrSymbolKeyboard && i == baseKeys.lastIndex - 1 && params.setTabletExtraKeys) {
+            val row: List<KeyData> = if (params.mId.isAlphaOrSymbolKeyboard && i == baseKeys.lastIndex - 1 && params.setTabletExtraKeys && !isKanaGrid) {
                 // add bottom row extra keys
                 val tabletExtraKeys = params.mLocaleKeyboardInfos.getTabletExtraKeys(params.mId.mElementId)
                 tabletExtraKeys.first + it + tabletExtraKeys.second
@@ -303,8 +314,8 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 val symbolKey = symbolsRow.getOrNull(index) ?: return@forEachIndexed
                 val symbols = mutableListOf<String>()
                 symbolKey.label.takeIf { it.isNotEmpty() }?.let { symbols.add(it) }
-                symbolKey.popup.getPopupKeyLabels(params)?.let { symbols.addAll(it) }
-                if (symbols.isNotEmpty()) keyData.popup.symbols = symbols
+                symbolKey.popup.getPopupKeyLabels(params)?.let { symbols.addAll(it.filterNot(::isPopupKeysDirective)) }
+                if (symbols.isNotEmpty()) numberRowCopy[index] = keyData.copy(newPopup = keyData.popup.withExtraLabels(newSymbols = symbols))
             }
             if (symbolsRow.size > numberRowCopy.size) {
                 numberRowCopy.addAll(symbolsRow.subList(numberRowCopy.size, symbolsRow.size))
@@ -319,10 +330,18 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 }
             if (!hideNumberHintsOnTopRow) {
                 // add number to the first row
-                baseKeys.first().forEachIndexed { index, keyData -> keyData.popup.numberLabel = numberRow.getOrNull(index)?.label }
+                val firstRow = baseKeys.first()
+                firstRow.forEachIndexed { index, keyData ->
+                    val number = numberRow.getOrNull(index)?.label ?: return@forEachIndexed
+                    firstRow[index] = keyData.copy(newPopup = keyData.popup.withExtraLabels(newNumberLabel = number))
+                }
             }
         }
     }
+
+    /** directives like !fixedOrder!3 are only for the popup keys they are defined with */
+    private fun isPopupKeysDirective(label: String) = label.startsWith(Key.POPUP_KEYS_AUTO_ORDER) || label.startsWith(Key.POPUP_KEYS_FIXED_ORDER)
+        || (label.length > 2 && label.startsWith("!") && label.endsWith("!"))
 
     private fun addSymbolPopupKeys(baseKeys: MutableList<MutableList<KeyData>>) {
         val symbolsLayout = LayoutParser.parseLayout(LayoutType.SYMBOLS, params, context)
@@ -334,24 +353,20 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             baseRow.forEachIndexed { j, baseKey ->
                 if (baseKey.code == Constants.CODE_SPACE || baseKey.label == KeyLabel.SPACE || baseKey.label == " ") return@forEachIndexed
                 if (baseKey.label in nonSymbolLabels) return@forEachIndexed
-                val symbols = mutableListOf<String>()
-                val symbolKey = symbolsRow?.getOrNull(j)
-                if (symbolKey != null && symbolKey.code != Constants.CODE_SPACE && symbolKey.label != KeyLabel.SPACE && symbolKey.label != " " && symbolKey.label !in nonSymbolLabels) {
-                    symbolKey.label.takeIf { it.isNotEmpty() }?.let { symbols.add(it) }
-                    symbolKey.popup.getPopupKeyLabels(params)?.let { symbols.addAll(it) }
-                }
-                val moreSymbolKey = moreSymbolsRow?.getOrNull(j)
-                if (moreSymbolKey != null && moreSymbolKey.code != Constants.CODE_SPACE && moreSymbolKey.label != KeyLabel.SPACE && moreSymbolKey.label != " " && moreSymbolKey.label !in nonSymbolLabels) {
-                    moreSymbolKey.label.takeIf { it.isNotEmpty() && it !in symbols }?.let { symbols.add(it) }
-                    moreSymbolKey.popup.getPopupKeyLabels(params)?.let { morePopups ->
-                        morePopups.filterNot { it.startsWith("!") && it.endsWith("!") }.forEach {
-                            if (it !in symbols) symbols.add(it)
-                        }
-                    }
-                }
-                if (symbols.isNotEmpty()) baseKey.popup.symbols = symbols
+                if (!baseKey.popup.isEmpty()) return@forEachIndexed
+                val symbols = getSymbolLabels(symbolsRow?.getOrNull(j), nonSymbolLabels)
+                val moreSymbols = getSymbolLabels(moreSymbolsRow?.getOrNull(j), nonSymbolLabels)
+                if (symbols != null || moreSymbols != null)
+                    baseRow[j] = baseKey.copy(newPopup = baseKey.popup.withExtraLabels(newSymbols = symbols, newMoreSymbols = moreSymbols))
             }
         }
+    }
+
+    /** the label and popups of a key in a symbols layout, null if there are none */
+    private fun getSymbolLabels(key: KeyData?, nonSymbolLabels: Set<String>): List<String>? {
+        if (key == null || key.code == Constants.CODE_SPACE || key.label == KeyLabel.SPACE || key.label == " " || key.label in nonSymbolLabels) return null
+        val popups = key.popup.getPopupKeyLabels(params)?.filterNot(::isPopupKeysDirective).orEmpty()
+        return (listOf(key.label).filter { it.isNotEmpty() } + popups).ifEmpty { null }
     }
 
     private fun getNumberRows(): MutableList<MutableList<KeyData>> {
@@ -372,14 +387,14 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                             in 1..9 -> row[i] = key.copy(newLabel = localizedNumbers[number - 1], newCode = KeyCode.UNSPECIFIED, newPopup = SimplePopups(listOf(key.label)).merge(key.popup))
                         }
                     }
-                } else {
-                    // add localized numbers to popups on 0-9
+                } else if (Settings.getValues().mLocalizedNumbersInPopups) {
+                    // add localized numbers to popups on 0-9 after symbols
                     for (i in row.indices) {
                         val key = row[i]
                         val number = key.label.toIntOrNull() ?: continue
                         when (number) {
-                            0 -> row[i] = key.copy(newPopup = SimplePopups(listOf(localizedNumbers[9])).merge(key.popup))
-                            in 1..9 -> row[i] = key.copy(newPopup = SimplePopups(listOf(localizedNumbers[number - 1])).merge(key.popup))
+                            0 -> row[i] = key.copy(newPopup = key.popup.merge(SimplePopups(listOf(localizedNumbers[9]))))
+                            in 1..9 -> row[i] = key.copy(newPopup = key.popup.merge(SimplePopups(listOf(localizedNumbers[number - 1]))))
                         }
                     }
                 }
