@@ -807,7 +807,7 @@ class PointerTracker private constructor(
                 dismissPopupKeysPanel()
                 mCurrentKey?.let { setReleasedKeyGraphics(it, false) }
 
-                // Two-finger swipe gestures (horizontal = language, vertical = size / invisible mode)
+                // Two-finger swipe gestures (horizontal = prev/next language, vertical = size / invisible mode)
                 if (getActivePointerTrackerCount() >= 2) {
                     for (tracker in sTrackers) {
                         if (tracker.mKeySwipeAllowed) {
@@ -817,13 +817,27 @@ class PointerTracker private constructor(
                         }
                     }
                     if (absDx >= absDy && sv.mFleksyTwoFingerLang) {
-                        sListener.onCodeInput(KeyCode.LANGUAGE_SWITCH, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                        val step = if (dX > 0) 1 else -1
+                        sListener.onFullKeyboardSwipe(step, KeyboardActionListener.SWIPE_SWITCH_LANGUAGE)
+                        KeyboardView.triggerFleksySwipeFlash(
+                            if (dX > 0) KeyboardActionListener.FLEKSY_RIGHT else KeyboardActionListener.FLEKSY_LEFT
+                        )
                         return
                     } else if (absDy > absDx && sv.mFleksyTwoFingerVertical) {
                         val dir = if (dY > 0) KeyboardActionListener.FLEKSY_DOWN else KeyboardActionListener.FLEKSY_UP
                         sListener.onFleksySwipe(dir, 2)
                         return
                     }
+                }
+
+                // Classic Fleksy: horizontal swipe directly on the spacebar switches language left/right
+                if (code == Constants.CODE_SPACE && absDx >= absDy && sv.mSpaceSwipeHorizontal == KeyboardActionListener.SWIPE_SWITCH_LANGUAGE) {
+                    val step = if (dX > 0) 1 else -1
+                    sListener.onFullKeyboardSwipe(step, KeyboardActionListener.SWIPE_SWITCH_LANGUAGE)
+                    KeyboardView.triggerFleksySwipeFlash(
+                        if (dX > 0) KeyboardActionListener.FLEKSY_RIGHT else KeyboardActionListener.FLEKSY_LEFT
+                    )
+                    return
                 }
 
                 val direction = if (absDx >= absDy) {
