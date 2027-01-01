@@ -161,6 +161,12 @@ fun MainSettingsScreen(
                             icon = R.drawable.ic_settings_languages
                         ) { NextScreenIcon() }
                         Preference(
+                            name = "Dictado por voz (Whisper Offline)",
+                            description = "Reconocimiento de voz 100% local sin internet (ES-MX / EN-UK)",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.OfflineVoice) },
+                            icon = R.drawable.sym_keyboard_voice_rounded
+                        ) { NextScreenIcon() }
+                        Preference(
                             name = stringResource(R.string.settings_screen_preferences),
                             onClick = onClickPreferences,
                             icon = R.drawable.ic_settings_preferences
