@@ -359,18 +359,14 @@ private val excludedKeys by lazy {
 }
 
 val defaultToolbarPref by lazy {
-    val default = when (helium314.keyboard.latin.BuildConfig.FLAVOR) {
-        "offline" -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, INCOGNITO, COPY, PASTE, PROOFREAD, TRANSLATE, TEXT_EDIT, AUTOCORRECT)
-        else -> listOf(SETTINGS, VOICE, CLIPBOARD, HANDWRITING, OCR, GIF, CUSTOM_AI_1, CUSTOM_AI_2, CUSTOM_AI_3, UNDO, PROOFREAD, TRANSLATE, INCOGNITO, TOUCHPAD, TEXT_EDIT, AUTOCORRECT, FLOATING, NUMPAD, COPY, PASTE, SELECT_ALL, SELECT_MODE)
-    }
-        
+    val default = listOf(VOICE, PROOFREAD, CLIPBOARD, TEXT_EDIT, NUMPAD, UNDO, COPY, PASTE, SELECT_ALL, INCOGNITO, SETTINGS)
     val others = entries.filterNot { it in default || it in excludedKeys }
     default.joinToString(Separators.ENTRY) { it.name + Separators.KV + true } + Separators.ENTRY +
             others.joinToString(Separators.ENTRY) { it.name + Separators.KV + false }
 }
 
 val defaultPinnedToolbarPref by lazy {
-    val pinnedDefault = listOf(CLIPBOARD, PROOFREAD, TOUCHPAD, TEXT_EDIT, FLOATING)
+    val pinnedDefault = listOf(VOICE, PROOFREAD, CLIPBOARD, TEXT_EDIT)
 
     entries.filterNot { it in excludedKeys }.joinToString(Separators.ENTRY) {
         it.name + Separators.KV + (it in pinnedDefault)

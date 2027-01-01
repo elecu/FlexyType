@@ -126,11 +126,12 @@ android {
                 variant.proguardFiles.add(project.layout.buildDirectory.file(getDefaultProguardFile("proguard-android.txt").absolutePath))
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
             }
-            // Exclude all dictionary assets across all flavors (all downloaded on-demand)
+            // Keep core EN-GB, EN-US, and ES dictionaries bundled so autocorrection works out of the box
+            val bundledDicts = setOf("main_en-GB.dict", "main_en-US.dict", "main_es.dict")
             val dictsDir = project.file("src/main/assets/dicts")
             if (dictsDir.exists() && dictsDir.isDirectory) {
                 dictsDir.listFiles()?.forEach { file ->
-                    if (file.name.endsWith(".dict")) {
+                    if (file.name.endsWith(".dict") && file.name !in bundledDicts) {
                         patterns.add(file.name)
                     }
                 }

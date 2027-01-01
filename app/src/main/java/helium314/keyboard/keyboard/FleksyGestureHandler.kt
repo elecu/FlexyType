@@ -213,12 +213,26 @@ class FleksyGestureHandler(
         return false
     }
 
-    /** Commit the composing word through the normal space path, remembering the alternatives. */
+    /** Commit the composing word with Fleksy-style aggressive autocorrection, remembering alternatives. */
     private fun commitWithSpace() {
         val typed = inputLogic.wordComposer.getTypedWord()
         val suggested = inputLogic.suggestedWords
         val alternatives = (0 until suggested.size()).map { suggested.getWord(it) }
-        listener.onCodeInput(Constants.CODE_SPACE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        val shouldForceCorrect = Settings.getValues().mAutoCorrectEnabled &&
+            !suggested.mWillAutoCorrect &&
+            !suggested.mTypedWordValid &&
+            suggested.size() > 1 &&
+            suggested.getWord(1).isNotBlank() &&
+            !suggested.getWord(1).contains(' ')
+
+        if (shouldForceCorrect) {
+            latinIME.pickSuggestionManually(suggested.getInfo(1))
+            if (connection.getTextBeforeCursor(1, 0)?.toString() != " ") {
+                listener.onCodeInput(Constants.CODE_SPACE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            }
+        } else {
+            listener.onCodeInput(Constants.CODE_SPACE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        }
 
         val committed = lastWordBeforeTrailingSpace()
         if (committed == null || typed.isEmpty()) {
