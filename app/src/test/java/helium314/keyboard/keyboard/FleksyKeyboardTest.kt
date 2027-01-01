@@ -154,6 +154,41 @@ class FleksyKeyboardTest {
         }
     }
 
+    @Test fun appKeepsItsSizeBehindTransparentKeyboard() {
+        for (mode in FleksyTransparency.MODES.map { it.first }) {
+            ime.prefs().edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, mode) }
+            KeyboardSwitcher.getInstance().recreateViews(ime)
+            val view = KeyboardSwitcher.getInstance().onCreateInputView(ime, false)!!
+            ime.setInputView(view)
+            layout(view)
+            val insets = android.inputmethodservice.InputMethodService.Insets()
+            ime.onComputeInsets(insets)
+            val frameTop = view.findViewById<View>(R.id.main_keyboard_frame).top
+            assertTrue(frameTop < view.height, "$frameTop")
+            if (FleksyTransparency.isTransparent(mode)) assertTrue(insets.contentTopInsets >= view.height, "mode $mode")
+            else assertEquals(frameTop, insets.contentTopInsets, "mode $mode")
+        }
+    }
+
+    @Test fun chameleonRecreatesTheKeyboardInTheNewColor() {
+        ime.prefs().edit { putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_FLEKSY_CHAMELEON); putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_FLEKSY_CHAMELEON) }
+        val switcher = KeyboardSwitcher.getInstance()
+        switcher.recreateViews(ime)
+        ime.setInputView(switcher.onCreateInputView(ime, false)!!)
+        val colors = mutableSetOf<Int>()
+        for (app in listOf("com.discord", "com.whatsapp", "com.spotify.music")) {
+            FleksyChameleon.followApp(ime, app) {}
+            (FleksyChameleon::class.java.getDeclaredField("worker").apply { isAccessible = true }.get(FleksyChameleon) as java.util.concurrent.ExecutorService).submit {}.get()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            val old = switcher.mainKeyboardView
+            FleksyChameleon.applyFound()
+            switcher.recreateViews(ime)
+            assertFalse(old === switcher.mainKeyboardView)
+            colors.add(Settings.getValues().mColors.get(helium314.keyboard.latin.common.ColorType.MAIN_BACKGROUND))
+        }
+        assertEquals(3, colors.size)
+    }
+
     @Test fun twoFingerSwipeGoesThroughAllModesAndBack() {
         val down = generateSequence(Settings.FLEKSY_INVISIBLE_OFF) { FleksyTransparency.next(it, true)?.first }.toList()
         assertEquals(FleksyTransparency.MODES.map { it.first }, down)

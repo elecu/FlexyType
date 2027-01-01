@@ -63,6 +63,7 @@ import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.event.Event
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.event.InputTransaction
+import helium314.keyboard.keyboard.FleksyChameleon
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.FleksyGestureHandler
@@ -910,6 +911,8 @@ class LatinIME : InputMethodService(),
 
     fun onStartInputInternal(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
+        // comes as soon as an app is opened, usually well before the keyboard is needed
+        editorInfo?.packageName?.let { FleksyChameleon.followApp(this, it, ::applyChameleonColor) }
         floatingKeyboardManager?.resetDragAndResizeState()
         inputLogic.connection.onStartInput()
         
@@ -920,6 +923,26 @@ class LatinIME : InputMethodService(),
         if (subtypeForLocales != null) {
             handler.postSwitchLanguage(subtypeForLocales)
         }
+    }
+
+    /** Draws the keyboard in the color of the app: when possible while it is hidden, so that opening it is not slowed down. */
+    private fun applyChameleonColor() {
+        // changing the attributes of a window that is not added can throw (#1127)
+        if (window?.window?.decorView?.parent == null) return
+        // not in the middle of a word, the color is applied when the keyboard is hidden
+        if (isInputViewShown && inputLogic.wordComposer.isComposingWord()) return
+        if (!FleksyChameleon.hasNewColor(this)) return
+        FleksyChameleon.applyFound()
+        if (isInputViewShown && FloatingKeyboardManager.isFloatingMode(displayContext ?: this)) {
+            keyboardSwitcher.setThemeNeedsReload()
+            return
+        }
+        keyboardSwitcher.recreateViews(displayContext ?: this)
+        val editorInfo = currentInputEditorInfo ?: return
+        loadKeyboard()
+        if (!isInputViewShown) return
+        onStartInputViewInternal(editorInfo, true)
+        setNavigationBarColor()
     }
 
     fun onStartInputViewInternal(editorInfo: EditorInfo, restarting: Boolean) {
@@ -942,9 +965,6 @@ class LatinIME : InputMethodService(),
         }
 
         val switcher = keyboardSwitcher
-        if (helium314.keyboard.keyboard.FleksyChameleon.updateCurrentPackage(this, editorInfo.packageName)) {
-            switcher.setThemeNeedsReload()
-        }
         switcher.updateKeyboardTheme(displayContext ?: this)
         val mainKeyboardView = switcher.mainKeyboardView
         
@@ -1199,6 +1219,7 @@ class LatinIME : InputMethodService(),
         }
         clearNavigationBarColor()
         originalNavBarSaved = false
+        applyChameleonColor() // if it had to wait
     }
 
     fun onFinishInputInternal() {
@@ -1481,8 +1502,12 @@ class LatinIME : InputMethodService(),
             outInsets.touchableRegion.set(touchLeft, touchTop, touchRight, touchBottom)
         }
         
-        outInsets.contentTopInsets = visibleTopY
-        outInsets.visibleTopInsets = visibleTopY
+        // the point of a transparent keyboard is to see the app behind it, so the app keeps its full size
+        val appBottomY = if (Settings.getValues().mFleksyTransparent && !isFullscreenMode)
+            max(inputHeight, window?.window?.decorView?.height ?: 0)
+        else visibleTopY
+        outInsets.contentTopInsets = appBottomY
+        outInsets.visibleTopInsets = appBottomY
         insetsUpdater?.setInsets(outInsets)
     }
 

@@ -1541,6 +1541,12 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     val localeAndConfidenceInfo: String?
         get() = mLatinIME?.localeAndConfidenceInfo
 
+    /** Creates the views again with the current colors, without closing the keyboard like [setThemeNeedsReload]. */
+    fun recreateViews(displayContext: Context) {
+        mThemeNeedsReload = true
+        updateKeyboardTheme(displayContext)
+    }
+
     fun setThemeNeedsReload() {
         mThemeNeedsReload = true
         val latinIme = mLatinIME ?: return

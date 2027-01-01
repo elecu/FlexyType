@@ -8,11 +8,14 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.graphics.toColorInt
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
+import java.util.concurrent.Executors
 
 /**
  * Fleksy-style Chameleon theme: the keyboard takes the color of the app it is used in
@@ -50,45 +53,67 @@ object FleksyChameleon {
         "com.amazon.mShop.android.shopping" to "#FF9900".toColorInt(),
     )
 
+    /** The wallpaper is what is really visible behind the keyboard, so unlike app colors it's not darkened in dark mode. */
+    private data class AppColor(val color: Int?, val isWallpaper: Boolean)
+
     private val iconColorCache = HashMap<String, Int?>()
+    private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var currentPackageName: String? = null
 
-    /** Color of the current app, null if it has no usable one. */
-    @Volatile
-    private var currentColor: Int? = null
+    /** The color the keyboard is drawn with, null if it was not needed yet. */
+    private var applied: AppColor? = null
 
-    /** The wallpaper is what is really visible behind the keyboard, so unlike app colors it's not darkened in dark mode. */
-    @Volatile
-    private var isWallpaperColor = false
-
-    /** False while only the package is known: finding its color is slow, so it's done only when the theme needs it. */
-    private var isColorResolved = false
+    /** The color of the current app, replaces [applied] when the keyboard is drawn again. */
+    private var found: AppColor? = null
 
     /**
-     * Updates the active package. Returns true if the Chameleon theme is active
-     * and the resolved color changed (meaning the keyboard theme should reload).
-     * Runs each time the keyboard opens, so it must do nothing slow for the other themes.
+     * Looks up the color of the app in the background, as this is slow and the keyboard may be about to open.
+     * [onChanged] is called on the main thread if the keyboard should be drawn again after [applyFound].
      */
-    fun updateCurrentPackage(context: Context, packageName: String?): Boolean {
+    fun followApp(context: Context, packageName: String?, onChanged: () -> Unit) {
         val isSamePackage = packageName == currentPackageName
         currentPackageName = packageName
-        if (!isSamePackage) isColorResolved = false
-        if (!isActive(context)) return false
-
+        if (!isActive(context)) {
+            applied = null
+            found = null
+            return
+        }
         // the wallpaper may have changed since the launcher was last used
-        if (isColorResolved && !isWallpaperColor) return false
-        val previousColor = currentColor
-        val wasWallpaperColor = isWallpaperColor
-        resolveColor(context)
-        return currentColor != previousColor || isWallpaperColor != wasWallpaperColor
+        if (isSamePackage && found?.isWallpaper == false) {
+            if (hasNewColor(context)) onChanged()
+            return
+        }
+        worker.execute {
+            val color = findColor(context, packageName)
+            mainHandler.post {
+                if (packageName != currentPackageName || !isActive(context)) return@post
+                found = color
+                if (hasNewColor(context)) onChanged()
+            }
+        }
+    }
+
+    /** Whether the keyboard would look different after [applyFound]. */
+    fun hasNewColor(context: Context): Boolean {
+        val new = found ?: return false
+        return applied == null || paletteOf(new, context) != paletteOf(applied!!, context)
+    }
+
+    fun applyFound() {
+        found?.let { applied = it }
     }
 
     fun buildPalette(context: Context): FleksyPalette {
-        if (!isColorResolved) resolveColor(context)
+        val color = applied ?: findColor(context, currentPackageName).also { applied = it; found = it }
+        return paletteOf(color, context)
+    }
+
+    private fun paletteOf(appColor: AppColor, context: Context): FleksyPalette {
         val isNight = ResourceUtils.isNight(context.resources)
-        val color = currentColor ?: return FleksyPalettes.fromBackground(if (isNight) NEUTRAL_DARK else NEUTRAL_LIGHT)
-        return FleksyPalettes.fromBackground(FleksyPalettes.tame(color, isNight && !isWallpaperColor))
+        val color = appColor.color ?: return FleksyPalettes.fromBackground(if (isNight) NEUTRAL_DARK else NEUTRAL_LIGHT)
+        return FleksyPalettes.fromBackground(FleksyPalettes.tame(color, isNight && !appColor.isWallpaper))
     }
 
     private fun isActive(context: Context): Boolean {
@@ -97,11 +122,10 @@ object FleksyChameleon {
             || prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
     }
 
-    private fun resolveColor(context: Context) {
-        val packageName = currentPackageName
-        isWallpaperColor = packageName != null && packageName == getLauncherPackage(context)
-        currentColor = if (isWallpaperColor) getWallpaperColor(context) else resolveColorForPackage(context, packageName)
-        isColorResolved = true
+    @Synchronized
+    private fun findColor(context: Context, packageName: String?): AppColor {
+        val isWallpaper = packageName != null && packageName == getLauncherPackage(context)
+        return AppColor(if (isWallpaper) getWallpaperColor(context) else resolveColorForPackage(context, packageName), isWallpaper)
     }
 
     private fun getLauncherPackage(context: Context): String? = runCatching {

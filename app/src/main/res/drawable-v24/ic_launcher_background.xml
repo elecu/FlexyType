@@ -10,12 +10,16 @@
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="95"
-                android:startY="94"
-                android:endX="417"
-                android:endY="416"
-                android:startColor="#222229"
-                android:endColor="#08080A" />
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="512">
+                <item android:offset="0.209" android:color="#242428" />
+                <item android:offset="0.35" android:color="#1E1E22" />
+                <item android:offset="0.481" android:color="#18191C" />
+                <item android:offset="0.633" android:color="#111115" />
+                <item android:offset="0.754" android:color="#0E0D0F" />
+            </gradient>
         </aapt:attr>
     </path>
 </vector>

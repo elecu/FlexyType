@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <!-- the four dots of the logo: top, left, right, bottom -->
-    <path android:fillColor="#000000" android:pathData="M199,168a57,57 0,1 1,114 0a57,57 0,1 1,-114 0z"/>
-    <path android:fillColor="#000000" android:pathData="M111,256a57,57 0,1 1,114 0a57,57 0,1 1,-114 0z"/>
-    <path android:fillColor="#000000" android:pathData="M287,256a57,57 0,1 1,114 0a57,57 0,1 1,-114 0z"/>
-    <path android:fillColor="#000000" android:pathData="M199,344a57,57 0,1 1,114 0a57,57 0,1 1,-114 0z"/>
+    <!-- the four overlapping circles of the logo, the overlaps are left out (filled before Android 7) -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M184,184a72,72 0,1 1,144 0a72,72 0,1 1,-144 0z M112,256a72,72 0,1 1,144 0a72,72 0,1 1,-144 0z M256,256a72,72 0,1 1,144 0a72,72 0,1 1,-144 0z M184,328a72,72 0,1 1,144 0a72,72 0,1 1,-144 0z"
+        tools:targetApi="n" />
 </vector>
