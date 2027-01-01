@@ -24,17 +24,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
-      # A fixed debug key, so each new build installs as an update over the previous one.
-      - name: Install fixed debug signing key
-        run: |
-          mkdir -p ~/.android
-          cp .github/flexytype-debug.keystore ~/.android/debug.keystore
-
       - name: Build
         run: |
           chmod +x gradlew
           set -o pipefail
           ./gradlew assembleStandardOptimized --stacktrace 2>&1 | tee build.log
+
+      # An APK signed with another key can't be installed over the previous one.
+      - name: Check signing key
+        run: |
+          apk="$(find app/build/outputs/apk/standard/optimized -name '*.apk' | head -1)"
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$signer" verify --print-certs "$apk" | grep -q e6fa26ecaf2dd715a0400e53116bee0e6ca3a3e90977be4ed98478659700d4fd
 
       - name: Rename APK
         run: |
@@ -45,6 +46,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }} # the source code of this APK, not the default branch
           name: FlexyType build ${{ github.run_number }}
           files: out/FlexyType.apk
           make_latest: true

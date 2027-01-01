@@ -57,6 +57,13 @@ android {
     }
 
     signingConfigs {
+        // the key in the repository, wherever this is built: an APK with another key can't update an installed one
+        getByName("debug") {
+            storeFile = rootProject.file(".github/flexytype-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePropertiesFile.exists()) {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
