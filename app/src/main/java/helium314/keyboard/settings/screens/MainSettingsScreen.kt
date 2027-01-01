@@ -101,7 +101,7 @@ fun MainSettingsScreen(
                     .padding(innerPadding)
                     .padding(vertical = 8.dp)
             ) {
-                // Group 0: FlexyType — Modo Fleksy, Banco de Frases, Atajos y Diccionario
+                // Group 0: FlexyType core
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -112,39 +112,35 @@ fun MainSettingsScreen(
                 ) {
                     Column {
                         Preference(
-                            name = "Modo Fleksy (Gestos, Invisible, Temas y Tamaño)",
-                            description = "Gestos Fleksy, teclado invisible, modo sin espacio y extensiones",
+                            name = "Fleksy",
+                            description = "Gestures, invisible mode, themes & size",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyMode) },
                             icon = R.drawable.ic_settings_gesture
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Tutorial interactivo de gestos",
-                            description = "Guía y zona de práctica en vivo para los gestos Fleksy",
+                            name = "Tutorial",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyTutorial) },
                             icon = R.drawable.ic_settings_about
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Banco de Frases (Hotkeys)",
-                            description = "Frases rápidas de 1 toque en la barra superior",
+                            name = "Hotkeys",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PhraseBank) },
                             icon = R.drawable.ic_edit
                         ) { NextScreenIcon() }
                         Preference(
-                            name = stringResource(R.string.text_expander_title),
-                            description = "Atajos de texto que se expanden al escribir",
+                            name = "Shortcuts",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.TextExpander) },
                             icon = R.drawable.ic_settings_correction
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Diccionario personal (Importar / Exportar)",
-                            description = "Palabras guardadas e importación .txt sin cuentas",
+                            name = "Personal dictionary",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PersonalDictionaries) },
                             icon = R.drawable.ic_settings_languages
                         ) { NextScreenIcon() }
                     }
                 }
 
-                // Group 1: General (Languages, Preferences, Appearance, Toolbar)
+                // Group 1: Languages, Voice, AI & Appearance
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -161,20 +157,17 @@ fun MainSettingsScreen(
                             icon = R.drawable.ic_settings_languages
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Dictado por voz (Whisper Offline)",
-                            description = "Reconocimiento de voz 100% local sin internet (ES-MX / EN-UK)",
+                            name = "Voice (Whisper Offline)",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.OfflineVoice) },
                             icon = R.drawable.sym_keyboard_voice_rounded
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Corrector IA (Gemini Flash gratis · EN-UK / ES-MX)",
-                            description = "Corrige verbos y orden de palabras respetando inglés británico y modismos locales",
+                            name = "AI Proofread",
                             onClick = onClickAIIntegration,
                             icon = R.drawable.ic_proofread
                         ) { NextScreenIcon() }
                         Preference(
-                            name = "Cuaderno de Aprendizaje (Puntuación y errores)",
-                            description = "Precisión, racha limpia y repaso de correcciones",
+                            name = "Learning",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.LearningLog) },
                             icon = R.drawable.ic_edit
                         ) { NextScreenIcon() }

@@ -4,7 +4,6 @@ package helium314.keyboard.settings.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +43,7 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = "Banco de Frases (Hotkeys)",
+        title = "Hotkeys",
         settings = emptyList(),
     ) {
         Scaffold(
@@ -68,7 +67,7 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No tienes frases guardadas. Pulsa + para añadir frases rápidas que aparecerán en la barra superior.",
+                        text = "Tap + to add quick phrases.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -95,7 +94,7 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -108,7 +107,7 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
                                     FleksyPhraseBank.removePhrase(ctx, index)
                                     phrases = FleksyPhraseBank.getPhrases(ctx)
                                 }) {
-                                    Text("Borrar", color = MaterialTheme.colorScheme.error)
+                                    Text("Delete", color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -121,12 +120,12 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text(if (editingIndex == null) "Nueva frase rápida" else "Editar frase") },
+            title = { Text(if (editingIndex == null) "New hotkey" else "Edit hotkey") },
             text = {
                 OutlinedTextField(
                     value = draftText,
                     onValueChange = { draftText = it },
-                    label = { Text("Frase o emoji") },
+                    label = { Text("Phrase or emoji") },
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -142,12 +141,12 @@ fun PhraseBankScreen(onClickBack: () -> Unit) {
                     phrases = FleksyPhraseBank.getPhrases(ctx)
                     showDialog = false
                 }) {
-                    Text("Guardar")
+                    Text("Save")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false }) {
-                    Text("Cancelar")
+                    Text("Cancel")
                 }
             }
         )

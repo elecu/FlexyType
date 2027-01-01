@@ -36,13 +36,13 @@ private data class TutorialGestureItem(
 )
 
 private val TUTORIAL_ITEMS = listOf(
-    TutorialGestureItem("→", "Deslizar a la derecha", "Acepta la autocorrección e inserta un espacio."),
-    TutorialGestureItem("→ →", "Doble swipe a la derecha", "Añade punto y espacio automáticamente (. ) y activa mayúscula."),
-    TutorialGestureItem("←", "Deslizar a la izquierda", "Borra la palabra completa. Mantén arrastrando para borrar varias palabras seguidas."),
-    TutorialGestureItem("↓", "Deslizar hacia abajo", "Muestra la siguiente sugerencia de autocorrección, o cambia el signo de puntuación (. , ? ! : ;)."),
-    TutorialGestureItem("↑", "Deslizar hacia arriba", "Vuelve a la sugerencia o signo anterior. En la palabra original, guárdala o quítala de tu diccionario."),
-    TutorialGestureItem("⇄ 2 dedos", "2 dedos izquierda / derecha (o sobre espacio)", "Cambia al idioma anterior o siguiente al instante."),
-    TutorialGestureItem("⇅ 2 dedos", "2 dedos abajo / arriba", "Reduce el tamaño (Grande → Mediano → Pequeño) y activa Minimalista 30% / Teclado Invisible 0% al vuelo."),
+    TutorialGestureItem("→", "Swipe right", "Space & autocorrect"),
+    TutorialGestureItem("→ →", "Swipe right twice", "Insert full stop (. )"),
+    TutorialGestureItem("←", "Swipe left", "Delete word (hold to delete more)"),
+    TutorialGestureItem("↓", "Swipe down", "Next suggestion or punctuation"),
+    TutorialGestureItem("↑", "Swipe up", "Previous suggestion, or add / remove word"),
+    TutorialGestureItem("⇄", "Spacebar or 2 fingers", "Switch language"),
+    TutorialGestureItem("⇅", "2 fingers up / down", "Resize & toggle invisible mode"),
 )
 
 @Composable
@@ -51,7 +51,7 @@ fun FleksyTutorialScreen(onClickBack: () -> Unit) {
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = "Tutorial de Gestos Fleksy",
+        title = "Tutorial",
         settings = emptyList(),
     ) {
         Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
@@ -60,37 +60,37 @@ fun FleksyTutorialScreen(onClickBack: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Zona de práctica en vivo",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "TRY IT HERE",
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.primary
                             )
                             if (sandboxText.isNotEmpty()) {
                                 TextButton(onClick = { sandboxText = "" }) {
-                                    Text("Limpiar")
+                                    Text("Clear")
                                 }
                             }
                         }
                         OutlinedTextField(
                             value = sandboxText,
                             onValueChange = { sandboxText = it },
-                            placeholder = { Text("Toca aquí y practica los gestos con FlexyType...") },
+                            placeholder = { Text("Type and swipe...") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 2,
-                            maxLines = 4
+                            maxLines = 3
                         )
                     }
                 }
@@ -103,22 +103,18 @@ fun FleksyTutorialScreen(onClickBack: () -> Unit) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = item.icon,
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Text(text = item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                                 Text(
                                     text = item.description,
                                     style = MaterialTheme.typography.bodySmall,

@@ -193,9 +193,9 @@ object ProofreadHelper {
                 if (corrected.trim() != text.trim()) {
                     val rec = FleksyLearningLog.recordCorrection(context, text, corrected)
                     if (rec.isRelapse && rec.shortDiff.isNotBlank()) {
-                        KeyboardSwitcher.getInstance().showToast("Volvió a pasar (×${rec.timesMade}): ${rec.shortDiff}", false)
+                        KeyboardSwitcher.getInstance().showToast("Again (×${rec.timesMade}): ${rec.shortDiff}", false)
                     } else if (rec.isRepeat && rec.shortDiff.isNotBlank()) {
-                        KeyboardSwitcher.getInstance().showToast("Ojo (×${rec.timesMade}): ${rec.shortDiff}", false)
+                        KeyboardSwitcher.getInstance().showToast("Note (×${rec.timesMade}): ${rec.shortDiff}", false)
                     }
                 } else {
                     FleksyLearningLog.recordCleanCheck(context)

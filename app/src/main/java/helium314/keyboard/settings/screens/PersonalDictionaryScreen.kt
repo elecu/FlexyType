@@ -88,9 +88,9 @@ fun PersonalDictionaryScreen(
                 }
             }
             refreshTrigger++
-            Toast.makeText(ctx, "Importadas $count palabras", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Imported $count words", Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(ctx, "Error al importar: ${it.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Import failed: ${it.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -103,9 +103,9 @@ fun PersonalDictionaryScreen(
                     else writer.write("${w.word}\n")
                 }
             }
-            Toast.makeText(ctx, "Exportadas ${words.size} palabras", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Exported ${words.size} words", Toast.LENGTH_SHORT).show()
         }.onFailure {
-            Toast.makeText(ctx, "Error al exportar: ${it.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Export failed: ${it.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -124,8 +124,8 @@ fun PersonalDictionaryScreen(
             },
             menu = listOf(
                 stringResource(R.string.user_dict_sort_title) to { showSortDialog = true },
-                "Importar (.txt)" to { importLauncher.launch(arrayOf("text/plain", "text/*")) },
-                "Exportar (.txt)" to { exportLauncher.launch("flexytype_dictionary.txt") },
+                "Import (.txt)" to { importLauncher.launch(arrayOf("text/plain", "text/*")) },
+                "Export (.txt)" to { exportLauncher.launch("flexytype_dictionary.txt") },
                 stringResource(R.string.clear_all) to { showClearAllDialog = true }
             ),
             headerContent = {

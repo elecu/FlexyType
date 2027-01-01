@@ -87,41 +87,41 @@ class FleksyGestureHandler(
             when {
                 invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "big" -> {
                     Settings.applyFleksySizePreset(prefs, "medium")
-                    "Tamaño: Mediano"
+                    "Size: Medium"
                 }
                 invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "medium" -> {
                     Settings.applyFleksySizePreset(prefs, "small")
-                    "Tamaño: Pequeño"
+                    "Size: Small"
                 }
                 invMode == Settings.FLEKSY_INVISIBLE_OFF -> {
                     prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
-                    "Teclado Minimalista (30%)"
+                    "Minimal"
                 }
                 invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
                     prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_FULL) }
-                    "Teclado Invisible (0%)"
+                    "Invisible"
                 }
-                else -> "Teclado Invisible (0%)"
+                else -> "Invisible"
             }
         } else {
             when {
                 invMode == Settings.FLEKSY_INVISIBLE_FULL -> {
                     prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
-                    "Teclado Minimalista (30%)"
+                    "Minimal"
                 }
                 invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
                     prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_OFF) }
-                    "Teclado Visible"
+                    "Visible"
                 }
                 size == "small" -> {
                     Settings.applyFleksySizePreset(prefs, "medium")
-                    "Tamaño: Mediano"
+                    "Size: Medium"
                 }
                 size == "medium" -> {
                     Settings.applyFleksySizePreset(prefs, "big")
-                    "Tamaño: Grande"
+                    "Size: Large"
                 }
-                else -> "Tamaño: Grande"
+                else -> "Size: Large"
             }
         }
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
@@ -310,10 +310,10 @@ class FleksyGestureHandler(
                 arrayOf(word)
             )
             if (deleted > 0) {
-                Toast.makeText(latinIME, "\"$word\" eliminada ✕", Toast.LENGTH_SHORT).show()
+                Toast.makeText(latinIME, "\"$word\" removed", Toast.LENGTH_SHORT).show()
             } else {
                 UserDictionary.Words.addWord(latinIME, word, 250, null, locale)
-                Toast.makeText(latinIME, "\"$word\" guardada ✓", Toast.LENGTH_SHORT).show()
+                Toast.makeText(latinIME, "\"$word\" saved", Toast.LENGTH_SHORT).show()
             }
             if (isStateValid()) showStrip()
         }

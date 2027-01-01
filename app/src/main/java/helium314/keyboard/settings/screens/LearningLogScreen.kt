@@ -45,7 +45,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = "Cuaderno de Aprendizaje",
+        title = "Learning",
         settings = emptyList(),
     ) {
         Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
@@ -58,7 +58,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -70,10 +70,10 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Precisión de escritura",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "ACCURACY",
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = if (stats.totalChecks == 0) "—" else "${stats.scorePercent}%",
@@ -93,14 +93,14 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Racha limpia: ${stats.currentStreak} (mejor: ${stats.bestStreak})",
+                                text = "Streak: ${stats.currentStreak} (best ${stats.bestStreak})",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Dominadas: ${stats.masteredCount}",
+                                text = "Mastered: ${stats.masteredCount}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -114,7 +114,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tienes errores pendientes por repasar. Si vuelves a cometer un error que ya habías marcado como aprendido, volverá a aparecer aquí automáticamente.",
+                            text = "No mistakes to review. Repeated mistakes will resurface automatically.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -127,7 +127,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                     ) {
                         val repeatedCount = entries.count { it.timesMade > 1 }
                         Text(
-                            text = "${entries.size} por repasar" + if (repeatedCount > 0) " · $repeatedCount repetidas" else "",
+                            text = "${entries.size} to review" + if (repeatedCount > 0) " · $repeatedCount repeated" else "",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -135,7 +135,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                             FleksyLearningLog.clearAll(ctx)
                             refresh()
                         }) {
-                            Text("Reiniciar", color = MaterialTheme.colorScheme.error)
+                            Text("Reset", color = MaterialTheme.colorScheme.error)
                         }
                     }
 
@@ -166,7 +166,7 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                                             modifier = Modifier.weight(1f)
                                         )
                                         val badge = when {
-                                            item.relapses > 0 -> "Recaída ×${item.timesMade}"
+                                            item.relapses > 0 -> "Again ×${item.timesMade}"
                                             item.timesMade > 1 -> "×${item.timesMade}"
                                             else -> null
                                         }
@@ -194,13 +194,13 @@ fun LearningLogScreen(onClickBack: () -> Unit) {
                                             FleksyLearningLog.deleteEntry(ctx, item)
                                             refresh()
                                         }) {
-                                            Text("Descartar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Dismiss", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         TextButton(onClick = {
                                             FleksyLearningLog.markMastered(ctx, item)
                                             refresh()
                                         }) {
-                                            Text("Aprendido ✓")
+                                            Text("Learned ✓")
                                         }
                                     }
                                 }
