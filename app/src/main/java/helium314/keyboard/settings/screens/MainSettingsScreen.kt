@@ -149,6 +149,11 @@ fun MainSettingsScreen(
                             onClick = { SettingsDestination.navigateTo(SettingsDestination.LearningLog) },
                             icon = R.drawable.ic_edit
                         ) { NextScreenIcon() }
+                        Preference(
+                            name = "About",
+                            onClick = onClickAbout,
+                            icon = R.drawable.ic_settings_about
+                        ) { NextScreenIcon() }
                     }
                 }
             }

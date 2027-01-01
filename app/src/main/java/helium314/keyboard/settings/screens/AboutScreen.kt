@@ -68,8 +68,6 @@ fun AboutScreen(
         SettingsWithoutKey.APP,
         SettingsWithoutKey.VERSION,
         SettingsWithoutKey.LICENSE,
-        SettingsWithoutKey.HIDDEN_FEATURES,
-        SettingsWithoutKey.GITHUB_FEATURES,
         SettingsWithoutKey.GITHUB,
         SettingsWithoutKey.SAVE_LOG,
     )
@@ -83,8 +81,8 @@ fun AboutScreen(
 fun createAboutSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.APP, R.string.english_ime_name, R.string.app_slogan) {
         Preference(
-            name = it.title,
-            description = it.description,
+            name = "FlexyType",
+            description = "Open-source gesture keyboard · Fork of LeanType & HeliBoard",
             onClick = { },
             icon = R.mipmap.ic_launcher_round
         )
@@ -143,7 +141,7 @@ fun createAboutSettings(context: Context) = listOf(
                 }
             ) {
                 Text(
-                    text = "LeanType is licensed under GNU GPL v3.0.\n\nThird-Party Speech Components:\n• whisper.cpp — MIT License (github.com/ggerganov/whisper.cpp)\n• Vosk Speech Recognition — Apache 2.0 (alphacephei.com/vosk)",
+                    text = "FlexyType is licensed under GNU GPL v3.0.\n\nForked from LeanType / HeliBoard / OpenBoard / AOSP LatinIME.\n\nThird-Party Speech Components:\n• whisper.cpp — MIT License (github.com/ggerganov/whisper.cpp)\n• Vosk Speech Recognition — Apache 2.0 (alphacephei.com/vosk)",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -191,12 +189,10 @@ fun createAboutSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.GITHUB, R.string.about_github_link) {
         val ctx = LocalContext.current
         Preference(
-            name = it.title,
-            description = it.description,
+            name = "GitHub (FlexyType)",
+            description = "github.com/elecu/FlexyType",
             onClick = {
-                val intent = Intent()
-                intent.data = Links.GITHUB.toUri()
-                intent.action = Intent.ACTION_VIEW
+                val intent = Intent(Intent.ACTION_VIEW, "https://github.com/elecu/FlexyType".toUri())
                 ctx.startActivity(intent)
             },
             icon = R.drawable.ic_settings_about_github
