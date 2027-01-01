@@ -26,6 +26,7 @@ import helium314.keyboard.settings.screens.CustomAIKeysScreen
 import helium314.keyboard.settings.screens.TextExpanderScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.FleksySettingsScreen
+import helium314.keyboard.settings.screens.FleksyTutorialScreen
 import helium314.keyboard.settings.screens.LibrariesHubScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
@@ -200,11 +201,16 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.FleksyMode) {
             FleksySettingsScreen(
+                onClickTutorial = { navController.navigate(SettingsDestination.FleksyTutorial) },
                 onClickPhraseBank = { navController.navigate(SettingsDestination.PhraseBank) },
                 onClickTextExpander = { navController.navigate(SettingsDestination.TextExpander) },
                 onClickPersonalDictionary = { navController.navigate(SettingsDestination.PersonalDictionaries) },
+                onClickSound = { navController.navigate(SettingsDestination.Sound) },
                 onClickBack = ::goBack
             )
+        }
+        composable(SettingsDestination.FleksyTutorial) {
+            FleksyTutorialScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.PhraseBank) {
             PhraseBankScreen(onClickBack = ::goBack)
@@ -270,6 +276,7 @@ object SettingsDestination {
     const val CustomAIKeyConfig = "custom_ai_key_config/"
     const val TextExpander = "text_expander"
     const val FleksyMode = "fleksy_mode"
+    const val FleksyTutorial = "fleksy_tutorial"
     const val PhraseBank = "phrase_bank"
     const val BackgroundServices = "background_services"
     const val OfflineVoice = "offline_voice"

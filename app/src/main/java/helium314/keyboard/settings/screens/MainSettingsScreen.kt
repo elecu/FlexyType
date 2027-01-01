@@ -118,6 +118,12 @@ fun MainSettingsScreen(
                             icon = R.drawable.ic_settings_gesture
                         ) { NextScreenIcon() }
                         Preference(
+                            name = "Tutorial interactivo de gestos",
+                            description = "Guía y zona de práctica en vivo para los gestos Fleksy",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyTutorial) },
+                            icon = R.drawable.ic_settings_about
+                        ) { NextScreenIcon() }
+                        Preference(
                             name = "Banco de Frases (Hotkeys)",
                             description = "Frases rápidas de 1 toque en la barra superior",
                             onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PhraseBank) },

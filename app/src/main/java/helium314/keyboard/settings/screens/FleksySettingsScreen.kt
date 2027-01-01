@@ -72,9 +72,11 @@ private val FLEKSY_THEME_PRESETS = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FleksySettingsScreen(
+    onClickTutorial: () -> Unit,
     onClickPhraseBank: () -> Unit,
     onClickTextExpander: () -> Unit,
     onClickPersonalDictionary: () -> Unit,
+    onClickSound: () -> Unit,
     onClickBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -110,6 +112,24 @@ fun FleksySettingsScreen(
     var showPopups by remember {
         mutableStateOf(prefs.getBoolean(Settings.PREF_POPUP_ON, Defaults.PREF_POPUP_ON))
     }
+    var boxedKeys by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS))
+    }
+    var autoCap by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_AUTO_CAP, Defaults.PREF_AUTO_CAP))
+    }
+    var nextWordPredictions by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_BIGRAM_PREDICTIONS, Defaults.PREF_BIGRAM_PREDICTIONS))
+    }
+    var emojiPredictions by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_SUGGEST_EMOJIS, Defaults.PREF_SUGGEST_EMOJIS))
+    }
+    var soundOn by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON))
+    }
+    var vibrateOn by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON))
+    }
     var showNumberRow by remember {
         mutableStateOf(prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW))
     }
@@ -137,6 +157,16 @@ fun FleksySettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // 0. Tutorial interactivo
+                FleksySectionCard(title = "Tutorial") {
+                    Preference(
+                        name = "Tutorial interactivo de gestos Fleksy",
+                        description = "Practica todos los gestos en vivo sin salir de la app",
+                        onClick = onClickTutorial,
+                        icon = R.drawable.ic_settings_gesture
+                    ) { NextScreenIcon() }
+                }
+
                 // 1. Gestos Fleksy
                 FleksySectionCard(title = "Gestos y Escritura Fleksy") {
                     FleksySwitchRow(
@@ -288,6 +318,71 @@ fun FleksySettingsScreen(
                             prefs.edit { putBoolean(Settings.PREF_POPUP_ON, it) }
                         }
                     )
+                    FleksySwitchRow(
+                        title = "Bordes alrededor de letras (Boxed keys)",
+                        subtitle = "Muestra o quita los recuadros de cada tecla",
+                        checked = boxedKeys,
+                        onCheckedChange = {
+                            boxedKeys = it
+                            prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, it) }
+                            reloadKeyboard()
+                        }
+                    )
+                }
+
+                // 2b. Escritura, Predicciones, Sonido y Vibración (Opciones clásicas de Fleksy)
+                FleksySectionCard(title = "Escritura, Sonido y Vibración") {
+                    FleksySwitchRow(
+                        title = "Auto-mayúsculas",
+                        subtitle = "Mayúscula automática al iniciar frase o tras doble swipe derecha",
+                        checked = autoCap,
+                        onCheckedChange = {
+                            autoCap = it
+                            prefs.edit { putBoolean(Settings.PREF_AUTO_CAP, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Predicción de siguiente palabra",
+                        subtitle = "Sugiere la siguiente palabra tras aceptar un espacio",
+                        checked = nextWordPredictions,
+                        onCheckedChange = {
+                            nextWordPredictions = it
+                            prefs.edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Sugerencias de emojis",
+                        subtitle = "Muestra emojis relacionados en la barra superior al escribir",
+                        checked = emojiPredictions,
+                        onCheckedChange = {
+                            emojiPredictions = it
+                            prefs.edit { putBoolean(Settings.PREF_SUGGEST_EMOJIS, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Sonido al pulsar / deslizar",
+                        subtitle = "Efecto de sonido en taps y gestos",
+                        checked = soundOn,
+                        onCheckedChange = {
+                            soundOn = it
+                            prefs.edit { putBoolean(Settings.PREF_SOUND_ON, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Vibración al pulsar / deslizar",
+                        subtitle = "Feedback háptico al escribir y hacer swipes",
+                        checked = vibrateOn,
+                        onCheckedChange = {
+                            vibrateOn = it
+                            prefs.edit { putBoolean(Settings.PREF_VIBRATE_ON, it) }
+                        }
+                    )
+                    Preference(
+                        name = "Ajustes avanzados de sonido y packs",
+                        description = "Volumen, tono y packs de sonido personalizados",
+                        onClick = onClickSound,
+                        icon = R.drawable.ic_settings_preferences
+                    ) { NextScreenIcon() }
                 }
 
                 // 3. Temas rápidos Fleksy
