@@ -59,7 +59,7 @@ android {
     }
 
     signingConfigs {
-        // the key in the repository, wherever this is built: an APK with another key can't update an installed one
+        // only for development, as anyone can use the key in the repository. Published APKs need keystore.properties
         getByName("debug") {
             storeFile = rootProject.file(".github/flexytype-debug.keystore")
             storePassword = "android"
@@ -105,12 +105,14 @@ android {
                 abiFilters.add("x86_64")
             }
         }
-        // What FlexyType ships: as fast as release, but signed and named like debug, so it updates an installed debug APK
+        // What FlexyType ships. Without the private key it is signed and named like debug, so it can't be mistaken for it
         create("optimized") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
-            signingConfig = signingConfigs.getByName("debug")
-            applicationIdSuffix = ".debug"
+            if (!keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("debug")
+                applicationIdSuffix = ".debug"
+            }
         }
         create("runTests") { // build variant for running tests on CI that skips tests known to fail
             isMinifyEnabled = false

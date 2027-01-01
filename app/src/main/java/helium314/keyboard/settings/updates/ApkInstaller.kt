@@ -25,8 +25,8 @@ import java.net.URL
 /** Downloads an APK of FlexyType from its GitHub release and hands it to the installer of Android, which asks the user. */
 object ApkInstaller {
     private const val TAG = "ApkInstaller"
-    /** Certificate of FlexyType and its voice plugin */
-    const val CERTIFICATE = "e6fa26ecaf2dd715a0400e53116bee0e6ca3a3e90977be4ed98478659700d4fd"
+    /** Certificate of the published FlexyType and its voice plugin, the private key is not in the repository */
+    const val CERTIFICATE = "ae2519be1eee0f606be6f0ad6f7d81ad98150601de88476db8a265819357e1e8"
 
     enum class App(val releasesApi: String, val packageName: String) {
         FLEXYTYPE(Links.GITHUB_RELEASES_API, BuildConfig.APPLICATION_ID),
