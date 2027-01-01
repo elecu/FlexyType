@@ -25,7 +25,9 @@ import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
+import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.FleksyTopBarPage
 import helium314.keyboard.latin.suggestions.SuggestionStripView
@@ -292,5 +294,22 @@ class FleksyKeyboardTest {
         assertEquals(10, editor.childCount)
         cycle.invoke(strip, 1)
         assertTrue(suggestions.isVisible)
+    }
+
+    /** Creating them again each time made opening the keyboard slow. */
+    @Test fun toolbarKeysAreKeptUntilTheyChange() {
+        ime.setInputView(ime.onCreateInputView())
+        val strip = KeyboardSwitcher.getInstance().suggestionStripView!!
+        val toolbar = strip.findViewById<ViewGroup>(R.id.toolbar)
+        fun open() = strip.onStartInputView().let { toolbar.children.toList() }
+        val keys = open()
+        assertTrue(keys.isNotEmpty())
+        assertEquals(keys, open())
+        ime.prefs().edit { putBoolean(Settings.PREF_TOOLBAR_LONG_PRESS_HINT, !Defaults.PREF_TOOLBAR_LONG_PRESS_HINT) }
+        val changed = open()
+        assertEquals(keys.map { it.tag }, changed.map { it.tag })
+        assertTrue(keys.none { it in changed })
+        ime.prefs().edit { putString(Settings.PREF_TOOLBAR_KEYS, "${keys.first().tag}${Separators.KV}true") }
+        assertEquals(listOf(keys.first().tag), open().map { it.tag })
     }
 }

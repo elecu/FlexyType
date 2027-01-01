@@ -1406,7 +1406,7 @@
     <string name="voice_plugin_active_msg">صوتی پلگ ان فعال ہے (ورژن%1$s)۔</string>
     <string name="voice_plugin_disconnected_msg">اس ڈیوائس پر وائس پلگ ان انسٹال ہے، لیکن فی الحال منقطع ہے۔\n\nکنکشن قائم کرنے کے لیے کنیکٹ پر تھپتھپائیں۔</string>
     <string name="voice_plugin_download_latest_msg">نجی، تیز آف لائن وائس ٹائپنگ کو فعال کرنے کے لیے GitHub سے تازہ ترین وائس پلگ ان (ورژن%1$s) ڈاؤن لوڈ کریں۔</string>
-    <string name="voice_plugin_download_required_msg">آف لائن صوتی ان پٹ کے لیے LeanType وائس پلگ ان (com.leanbitlab.leantype.voice.offline) کی ضرورت ہوتی ہے۔\n\nنجی، تیز آف لائن صوتی ٹائپنگ کو فعال کرنے کے لیے GitHub سے صوتی پلگ ان ڈاؤن لوڈ کریں۔</string>
+    <string name="voice_plugin_download_required_msg">آف لائن صوتی ان پٹ کے لیے FlexyType وائس پلگ ان (io.github.elecu.flexytype.voice) کی ضرورت ہوتی ہے۔\n\nنجی، تیز آف لائن صوتی ٹائپنگ کو فعال کرنے کے لیے GitHub سے صوتی پلگ ان ڈاؤن لوڈ کریں۔</string>
     <string name="voice_plugin_status_update_available">اپ ڈیٹ دستیاب ہے (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">فعال (%1$s)</string>
     <string name="voice_plugin_status_disconnected">انسٹال (منقطع)</string>

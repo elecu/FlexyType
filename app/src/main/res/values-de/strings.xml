@@ -1391,7 +1391,7 @@ Ermöglicht lokale GGUF / llama.cpp-Inferenz für Korrekturlesen und Umschreiben
     <string name="voice_plugin_active_msg">Das Sprach-Plugin ist aktiv (Version%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Das Sprach-Plugin ist auf diesem Gerät installiert, aber derzeit nicht verbunden.\n\nTippen Sie auf „Verbinden“, um die Verbindung herzustellen.</string>
     <string name="voice_plugin_download_latest_msg">Laden Sie das neueste Sprach-Plugin (Version%1$s) von GitHub herunter, um eine private, schnelle Offline-Spracheingabe zu ermöglichen.</string>
-    <string name="voice_plugin_download_required_msg">Für die Offline-Spracheingabe ist das LeanType-Sprach-Plugin (com.leanbitlab.leantype.voice.offline) erforderlich.\n\nLaden Sie das Sprach-Plugin von GitHub herunter, um eine private, schnelle Offline-Spracheingabe zu ermöglichen.</string>
+    <string name="voice_plugin_download_required_msg">Für die Offline-Spracheingabe ist das FlexyType-Sprach-Plugin (io.github.elecu.flexytype.voice) erforderlich.\n\nLaden Sie das Sprach-Plugin von GitHub herunter, um eine private, schnelle Offline-Spracheingabe zu ermöglichen.</string>
     <string name="voice_plugin_status_update_available">Update verfügbar (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktiv (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Installiert (nicht verbunden)</string>

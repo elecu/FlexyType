@@ -1486,7 +1486,7 @@ Từ điển mới:
     <string name="voice_plugin_active_msg">Tiện ích giọng nói đang hoạt động (phiên bản %1$s).</string>
     <string name="voice_plugin_disconnected_msg">Tiện ích giọng nói đã được cài đặt trên thiết bị này nhưng hiện đang ngắt kết nối.\n\nNhấn Kết nối để thiết lập kết nối.</string>
     <string name="voice_plugin_download_latest_msg">Tải xuống tiện ích giọng nói mới nhất (phiên bản %1$s) từ GitHub để bật tính năng nhập bằng giọng nói ngoại tuyến nhanh chóng, riêng tư.</string>
-    <string name="voice_plugin_download_required_msg">Nhập liệu bằng giọng nói ngoại tuyến yêu cầu Tiện ích giọng nói LeanType (com.leanbitlab.leantype.voice.offline).\n\nTải xuống tiện ích giọng nói từ GitHub để bật tính năng nhập bằng giọng nói ngoại tuyến nhanh chóng, riêng tư.</string>
+    <string name="voice_plugin_download_required_msg">Nhập liệu bằng giọng nói ngoại tuyến yêu cầu Tiện ích giọng nói FlexyType (io.github.elecu.flexytype.voice).\n\nTải xuống tiện ích giọng nói từ GitHub để bật tính năng nhập bằng giọng nói ngoại tuyến nhanh chóng, riêng tư.</string>
     <string name="voice_plugin_status_update_available">Có bản cập nhật (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">Đang hoạt động (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Đã cài đặt (Đã ngắt kết nối)</string>

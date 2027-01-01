@@ -1351,7 +1351,7 @@ Võimaldab seadmesisese GGUF / llama.cpp järelduse korrektuuri ja ümbersõnast
     <string name="voice_plugin_active_msg">Voice plugin on aktiivne (versioon%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Sellesse seadmesse on installitud hääle pistikprogramm, kuid ühendus on praegu katkestatud.\n\nPuudutage Ühenduse loomiseks Ühenda.</string>
     <string name="voice_plugin_download_latest_msg">Laadige GitHubist alla uusim häälpistikprogramm (versioon%1$s), et lubada privaatne ja kiire võrguühenduseta häälsisestus.</string>
-    <string name="voice_plugin_download_required_msg">Võrguühenduseta häälsisendiks on vaja LeanType\'i häälepluginat (com.leanbitlab.leantype.voice.offline).\n\nLaadige GitHubist alla häälpistikprogramm, et lubada privaatne ja kiire võrguühenduseta häälsisestus.</string>
+    <string name="voice_plugin_download_required_msg">Võrguühenduseta häälsisendiks on vaja FlexyType\'i häälepluginat (io.github.elecu.flexytype.voice).\n\nLaadige GitHubist alla häälpistikprogramm, et lubada privaatne ja kiire võrguühenduseta häälsisestus.</string>
     <string name="voice_plugin_status_update_available">Värskendus on saadaval (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktiivne (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Installitud (lahti ühendatud)</string>

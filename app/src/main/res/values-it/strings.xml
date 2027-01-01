@@ -1384,7 +1384,7 @@ Abilita l\'inferenza GGUF / llama.cpp sul dispositivo per correzione e riscrittu
     <string name="voice_plugin_active_msg">Il plug-in vocale è attivo (versione%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Il plug-in vocale è installato su questo dispositivo, ma al momento è disconnesso.\n\nTocca Connetti per stabilire la connessione.</string>
     <string name="voice_plugin_download_latest_msg">Scarica l\'ultimo plug-in vocale (versione%1$s) da GitHub per abilitare la digitazione vocale offline veloce e privata.</string>
-    <string name="voice_plugin_download_required_msg">L\'input vocale offline richiede il plug-in vocale LeanType (com.leanbitlab.leantype.voice.offline).\n\nScarica il plug-in vocale da GitHub per abilitare la digitazione vocale offline privata e veloce.</string>
+    <string name="voice_plugin_download_required_msg">L\'input vocale offline richiede il plug-in vocale FlexyType (io.github.elecu.flexytype.voice).\n\nScarica il plug-in vocale da GitHub per abilitare la digitazione vocale offline privata e veloce.</string>
     <string name="voice_plugin_status_update_available">Aggiornamento disponibile (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Attivo (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Installato (disconnesso)</string>

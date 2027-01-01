@@ -1374,7 +1374,7 @@
     <string name="voice_plugin_active_msg">ভয়েস প্লাগইন সক্রিয় (সংস্করণ %1$s)।</string>
     <string name="voice_plugin_disconnected_msg">এই ডিভাইসে ভয়েস প্লাগইন ইনস্টল করা আছে, তবে বর্তমানে সংযোগ বিচ্ছিন্ন।\n\nসংযোগ স্থাপন করতে \'সংযুক্ত করুন\'-এ ট্যাপ করুন।</string>
     <string name="voice_plugin_download_latest_msg">ব্যক্তিগত, দ্রুত অফলাইন ভয়েস টাইপিং সক্ষম করতে GitHub থেকে সর্বশেষ ভয়েস প্লাগইন (সংস্করণ %1$s) ডাউনলোড করুন।</string>
-    <string name="voice_plugin_download_required_msg">অফলাইন ভয়েস ইনপুটের জন্য LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline) প্রয়োজন।\n\nব্যক্তিগত, দ্রুত অফলাইন ভয়েস টাইপিং সক্ষম করতে GitHub থেকে ভয়েস প্লাগইন ডাউনলোড করুন।</string>
+    <string name="voice_plugin_download_required_msg">অফলাইন ভয়েস ইনপুটের জন্য FlexyType Voice Plugin (io.github.elecu.flexytype.voice) প্রয়োজন।\n\nব্যক্তিগত, দ্রুত অফলাইন ভয়েস টাইপিং সক্ষম করতে GitHub থেকে ভয়েস প্লাগইন ডাউনলোড করুন।</string>
     <string name="voice_plugin_status_update_available">আপডেট উপলব্ধ (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">সক্রিয় (%1$s)</string>
     <string name="voice_plugin_status_disconnected">ইনস্টল করা (সংযোগ বিচ্ছিন্ন)</string>

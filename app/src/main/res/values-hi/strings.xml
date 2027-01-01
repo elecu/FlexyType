@@ -1354,7 +1354,7 @@
     <string name="voice_plugin_active_msg">वॉयस प्लगइन सक्रिय है (संस्करण%1$s)।</string>
     <string name="voice_plugin_disconnected_msg">इस डिवाइस पर वॉयस प्लगइन स्थापित है, लेकिन वर्तमान में डिस्कनेक्ट हो गया है।\n\nकनेक्शन स्थापित करने के लिए कनेक्ट पर टैप करें।</string>
     <string name="voice_plugin_download_latest_msg">निजी, तेज़ ऑफ़लाइन वॉयस टाइपिंग सक्षम करने के लिए GitHub से नवीनतम वॉयस प्लगइन (संस्करण%1$s) डाउनलोड करें।</string>
-    <string name="voice_plugin_download_required_msg">ऑफ़लाइन वॉयस इनपुट के लिए लीनटाइप वॉयस प्लगइन (com.leanbitlab.leantype.voice.offline) की आवश्यकता होती है।\n\nनिजी, तेज़ ऑफ़लाइन वॉयस टाइपिंग को सक्षम करने के लिए GitHub से वॉयस प्लगइन डाउनलोड करें।</string>
+    <string name="voice_plugin_download_required_msg">ऑफ़लाइन वॉयस इनपुट के लिए लीनटाइप वॉयस प्लगइन (io.github.elecu.flexytype.voice) की आवश्यकता होती है।\n\nनिजी, तेज़ ऑफ़लाइन वॉयस टाइपिंग को सक्षम करने के लिए GitHub से वॉयस प्लगइन डाउनलोड करें।</string>
     <string name="voice_plugin_status_update_available">अपडेट उपलब्ध है (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">सक्रिय (%1$s)</string>
     <string name="voice_plugin_status_disconnected">स्थापित (डिस्कनेक्ट)</string>

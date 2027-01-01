@@ -1343,7 +1343,7 @@ Metin düzeltme ve yeniden yazma için cihaz üzerinde GGUF / llama.cpp çıkar�
     <string name="voice_plugin_active_msg">Ses eklentisi etkin (sürüm%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Bu cihazda ses eklentisi yüklü ancak şu anda bağlantı kesik.\n\nBağlantı kurmak için Bağlan\'a dokunun.</string>
     <string name="voice_plugin_download_latest_msg">Özel, hızlı çevrimdışı sesle yazmayı etkinleştirmek için en son ses eklentisini (sürüm%1$s) GitHub\'dan indirin.</string>
-    <string name="voice_plugin_download_required_msg">Çevrimdışı ses girişi, LeanType Ses Eklentisini (com.leanbitlab.leantype.voice.offline) gerektirir.\n\nÖzel, hızlı çevrimdışı sesle yazmayı etkinleştirmek için ses eklentisini GitHub\'dan indirin.</string>
+    <string name="voice_plugin_download_required_msg">Çevrimdışı ses girişi, FlexyType Ses Eklentisini (io.github.elecu.flexytype.voice) gerektirir.\n\nÖzel, hızlı çevrimdışı sesle yazmayı etkinleştirmek için ses eklentisini GitHub\'dan indirin.</string>
     <string name="voice_plugin_status_update_available">Güncelleme mevcut (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktif (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Kurulu (Bağlantı Kesildi)</string>

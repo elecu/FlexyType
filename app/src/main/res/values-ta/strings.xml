@@ -1446,7 +1446,7 @@
     <string name="voice_plugin_active_msg">குரல் செருகுநிரல் செயலில் உள்ளது (பதிப்பு %1$s).</string>
     <string name="voice_plugin_disconnected_msg">குரல் செருகுநிரல் இந்தச் சாதனத்தில் நிறுவப்பட்டுள்ளது, ஆனால் தற்போது துண்டிக்கப்பட்டுள்ளது.\n\nஇணைப்பை ஏற்படுத்த \'இணைக்கவும்\' என்பதைத் தட்டவும்.</string>
     <string name="voice_plugin_download_latest_msg">தனியுரிமைமிக்க, வேகமான ஆஃப்லைன் குரல் தட்டச்சை இயக்க GitHub இலிருந்து சமீபத்திய குரல் செருகுநிரலை (பதிப்பு %1$s) பதிவிறக்கவும்.</string>
-    <string name="voice_plugin_download_required_msg">ஆஃப்லைன் குரல் உள்ளீட்டிற்கு LeanType குரல் செருகுநிரல் (com.leanbitlab.leantype.voice.offline) தேவைப்படுகிறது.\n\nதனியுரிமைமிக்க, வேகமான ஆஃப்லைன் குரல் தட்டச்சை இயக்க GitHub இலிருந்து குரல் செருகுநிரலைப் பதிவிறக்கவும்.</string>
+    <string name="voice_plugin_download_required_msg">ஆஃப்லைன் குரல் உள்ளீட்டிற்கு FlexyType குரல் செருகுநிரல் (io.github.elecu.flexytype.voice) தேவைப்படுகிறது.\n\nதனியுரிமைமிக்க, வேகமான ஆஃப்லைன் குரல் தட்டச்சை இயக்க GitHub இலிருந்து குரல் செருகுநிரலைப் பதிவிறக்கவும்.</string>
     <string name="voice_plugin_status_update_available">புதுப்பிப்பு கிடைக்கிறது (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">செயலில் உள்ளது (%1$s)</string>
     <string name="voice_plugin_status_disconnected">நிறுவப்பட்டது (துண்டிக்கப்பட்டது)</string>

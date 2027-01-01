@@ -39,7 +39,7 @@ class VoiceSessionTest {
         override fun unbindService(conn: ServiceConnection) = Unit
     }
 
-    private val plugin = ComponentName("com.leanbitlab.leantype.voice.offline", "VoiceEngineService")
+    private val plugin = ComponentName("io.github.elecu.flexytype.voice", "VoiceEngineService")
     private lateinit var pluginContext: FakeBindContext
     private lateinit var voice: VoiceInputManager
     private var idleCalls = 0

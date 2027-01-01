@@ -1375,7 +1375,7 @@
     <string name="voice_plugin_active_msg">المكون الإضافي الصوتي نشط (الإصدار%1$s).</string>
     <string name="voice_plugin_disconnected_msg">تم تثبيت المكون الإضافي الصوتي على هذا الجهاز، ولكنه غير متصل حاليًا.\n\nانقر فوق \"اتصال\" لإنشاء الاتصال.</string>
     <string name="voice_plugin_download_latest_msg">قم بتنزيل أحدث مكون إضافي صوتي (الإصدار%1$s) من GitHub لتمكين الكتابة الصوتية الخاصة والسريعة دون الاتصال بالإنترنت.</string>
-    <string name="voice_plugin_download_required_msg">يتطلب الإدخال الصوتي دون اتصال المكون الإضافي LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nقم بتنزيل المكون الإضافي الصوتي من GitHub لتمكين الكتابة الصوتية الخاصة والسريعة دون اتصال بالإنترنت.</string>
+    <string name="voice_plugin_download_required_msg">يتطلب الإدخال الصوتي دون اتصال المكون الإضافي FlexyType Voice Plugin (io.github.elecu.flexytype.voice).\n\nقم بتنزيل المكون الإضافي الصوتي من GitHub لتمكين الكتابة الصوتية الخاصة والسريعة دون اتصال بالإنترنت.</string>
     <string name="voice_plugin_status_update_available">التحديث متاح (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">نشط (%1$s)</string>
     <string name="voice_plugin_status_disconnected">مثبت (غير متصل)</string>

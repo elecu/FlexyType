@@ -1361,7 +1361,7 @@ Umożliwia lokalne wnioskowanie GGUF / llama.cpp na urządzeniu w celu korekty i
     <string name="voice_plugin_active_msg">Wtyczka głosowa jest aktywna (wersja%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Wtyczka głosowa jest zainstalowana na tym urządzeniu, ale obecnie jest rozłączona.\n\nKliknij Połącz, aby nawiązać połączenie.</string>
     <string name="voice_plugin_download_latest_msg">Pobierz najnowszą wtyczkę głosową (wersja%1$s) z GitHub, aby umożliwić prywatne, szybkie pisanie głosowe w trybie offline.</string>
-    <string name="voice_plugin_download_required_msg">Wprowadzanie głosowe w trybie offline wymaga wtyczki głosowej LeanType (com.leanbitlab.leantype.voice.offline).\n\nPobierz wtyczkę głosową z GitHub, aby umożliwić prywatne, szybkie pisanie głosowe w trybie offline.</string>
+    <string name="voice_plugin_download_required_msg">Wprowadzanie głosowe w trybie offline wymaga wtyczki głosowej FlexyType (io.github.elecu.flexytype.voice).\n\nPobierz wtyczkę głosową z GitHub, aby umożliwić prywatne, szybkie pisanie głosowe w trybie offline.</string>
     <string name="voice_plugin_status_update_available">Dostępna aktualizacja (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktywny (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Zainstalowany (odłączony)</string>

@@ -65,7 +65,7 @@ class VoicePluginManagerTest {
 
         fun simulateConnected(binder: IBinder = Binder()) {
             lastConn?.onServiceConnected(
-                ComponentName("com.leanbitlab.leantype.voice.offline", "VoiceEngineService"),
+                ComponentName("io.github.elecu.flexytype.voice", "VoiceEngineService"),
                 binder
             )
         }
@@ -92,7 +92,7 @@ class VoicePluginManagerTest {
         fakeContext.hideComponent = true
         assertFalse(manager.isPluginInstalled())
         val service = ServiceInfo().apply {
-            packageName = "com.leanbitlab.leantype.voice.offline"
+            packageName = "io.github.elecu.flexytype.voice"
             name = "com.leanbitlab.leantype.voice.offline.VoiceEngineService"
         }
         shadowOf(fakeContext.packageManager).addResolveInfoForIntent(
@@ -118,7 +118,7 @@ class VoicePluginManagerTest {
     fun anInstalledPluginWithHiddenServiceIsNotReportedAsNotInstalled() {
         fakeContext.hideService = true
         shadowOf(fakeContext.packageManager).installPackage(PackageInfo().apply {
-            packageName = "com.leanbitlab.leantype.voice.offline"
+            packageName = "io.github.elecu.flexytype.voice"
         })
         assertTrue(manager.isPluginInstalled())
         assertFalse(manager.bindIfNeeded())
@@ -136,7 +136,7 @@ class VoicePluginManagerTest {
     fun pluginProcessDeath_releasesBindingOnce() {
         assertTrue(manager.bindIfNeeded())
         fakeContext.simulateConnected()
-        fakeContext.lastConn?.onServiceDisconnected(ComponentName("com.leanbitlab.leantype.voice.offline", "VoiceEngineService"))
+        fakeContext.lastConn?.onServiceDisconnected(ComponentName("io.github.elecu.flexytype.voice", "VoiceEngineService"))
         shadowOf(Looper.getMainLooper()).idle()
         // the binding is released, so Android does not restart the plugin in the background
         assertEquals(1, fakeContext.unbindCalls)

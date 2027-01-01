@@ -1364,7 +1364,7 @@ Maakt GGUF / llama.cpp-inferentie op het apparaat mogelijk voor proeflezen en he
     <string name="voice_plugin_active_msg">Spraakplug-in is actief (versie%1$s).</string>
     <string name="voice_plugin_disconnected_msg">De spraakplug-in is op dit apparaat geïnstalleerd, maar momenteel niet verbonden.\n\nTik op Verbinden om verbinding te maken.</string>
     <string name="voice_plugin_download_latest_msg">Download de nieuwste stemplug-in (versie%1$s) van GitHub om privé, snel offline spraaktypen mogelijk te maken.</string>
-    <string name="voice_plugin_download_required_msg">Voor offline spraakinvoer is de LeanType Voice Plugin vereist (com.leanbitlab.leantype.voice.offline).\n\nDownload de spraakplug-in van GitHub om privé, snel offline spraaktypen mogelijk te maken.</string>
+    <string name="voice_plugin_download_required_msg">Voor offline spraakinvoer is de FlexyType Voice Plugin vereist (io.github.elecu.flexytype.voice).\n\nDownload de spraakplug-in van GitHub om privé, snel offline spraaktypen mogelijk te maken.</string>
     <string name="voice_plugin_status_update_available">Update beschikbaar (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Actief (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Geïnstalleerd (niet verbonden)</string>

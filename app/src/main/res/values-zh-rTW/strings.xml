@@ -1463,7 +1463,7 @@
     <string name="voice_plugin_active_msg">語音外掛程式已啟用（版本 %1$s）。</string>
     <string name="voice_plugin_disconnected_msg">裝置上已安裝語音外掛程式，但目前已斷線。\n\n輕觸「連線」以建立連線。</string>
     <string name="voice_plugin_download_latest_msg">從 GitHub 下載最新的語音外掛程式（版本 %1$s），即可使用隱私安全且快速的離線語音輸入。</string>
-    <string name="voice_plugin_download_required_msg">離線語音輸入需要 LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline)。\n\n從 GitHub 下載語音外掛程式，即可使用隱私安全且快速的離線語音輸入。</string>
+    <string name="voice_plugin_download_required_msg">離線語音輸入需要 FlexyType Voice Plugin (io.github.elecu.flexytype.voice)。\n\n從 GitHub 下載語音外掛程式，即可使用隱私安全且快速的離線語音輸入。</string>
     <string name="voice_plugin_status_update_available">有可用更新 (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">已啟用 (%1$s)</string>
     <string name="voice_plugin_status_disconnected">已安裝 (已中斷連線)</string>

@@ -1322,7 +1322,7 @@
     <string name="voice_plugin_active_msg">הפלאגין הקולי פעיל (גרסה%1$s).</string>
     <string name="voice_plugin_disconnected_msg">פלאגין קולי מותקן במכשיר זה, אך מנותק כעת.\n\nהקש על \'התחבר\' כדי ליצור חיבור.</string>
     <string name="voice_plugin_download_latest_msg">הורד את התוסף הקולי האחרון (גרסה%1$s) מ-GitHub כדי לאפשר הקלדה קולית פרטית ומהירה במצב לא מקוון.</string>
-    <string name="voice_plugin_download_required_msg">קלט קולי במצב לא מקוון דורש את תוסף הקול LeanType (com.leanbitlab.leantype.voice.offline).\n\nהורד את הפלאגין הקולי מ-GitHub כדי לאפשר הקלדה קולית פרטית ומהירה במצב לא מקוון.</string>
+    <string name="voice_plugin_download_required_msg">קלט קולי במצב לא מקוון דורש את תוסף הקול FlexyType (io.github.elecu.flexytype.voice).\n\nהורד את הפלאגין הקולי מ-GitHub כדי לאפשר הקלדה קולית פרטית ומהירה במצב לא מקוון.</string>
     <string name="voice_plugin_status_update_available">עדכון זמין (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">פעיל (%1$s)</string>
     <string name="voice_plugin_status_disconnected">מותקן (מנותק)</string>

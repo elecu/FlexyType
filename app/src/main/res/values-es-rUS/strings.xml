@@ -1383,7 +1383,7 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="voice_plugin_active_msg">El complemento de voz está activo (versión%1$s).</string>
     <string name="voice_plugin_disconnected_msg">El complemento de voz está instalado en este dispositivo, pero actualmente está desconectado.\n\nToque Conectar para establecer la conexión.</string>
     <string name="voice_plugin_download_latest_msg">Descargue el complemento de voz más reciente (versión%1$s) de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
-    <string name="voice_plugin_download_required_msg">La entrada de voz sin conexión requiere el complemento de voz LeanType (com.leanbitlab.leantype.voice.offline).\n\nDescargue el complemento de voz de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
+    <string name="voice_plugin_download_required_msg">La entrada de voz sin conexión requiere el complemento de voz FlexyType (io.github.elecu.flexytype.voice).\n\nDescargue el complemento de voz de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
     <string name="voice_plugin_status_update_available">Actualización disponible (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Activo (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalado (Desconectado)</string>

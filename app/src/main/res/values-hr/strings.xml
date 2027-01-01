@@ -1314,7 +1314,7 @@ Omogućuje lokalno GGUF / llama.cpp zaključivanje na uređaju za lekturu i prep
     <string name="voice_plugin_active_msg">Glasovni dodatak je aktivan (verzija%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Glasovni dodatak instaliran je na ovom uređaju, ali trenutačno nije povezan.\n\nDodirnite Poveži za uspostavljanje veze.</string>
     <string name="voice_plugin_download_latest_msg">Preuzmite najnoviji glasovni dodatak (verzija%1$s) s GitHuba kako biste omogućili privatno, brzo offline glasovno tipkanje.</string>
-    <string name="voice_plugin_download_required_msg">Izvanmrežni glasovni unos zahtijeva LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nPreuzmite glasovni dodatak s GitHuba kako biste omogućili privatno, brzo offline glasovno tipkanje.</string>
+    <string name="voice_plugin_download_required_msg">Izvanmrežni glasovni unos zahtijeva FlexyType Voice Plugin (io.github.elecu.flexytype.voice).\n\nPreuzmite glasovni dodatak s GitHuba kako biste omogućili privatno, brzo offline glasovno tipkanje.</string>
     <string name="voice_plugin_status_update_available">Dostupno ažuriranje (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktivan (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalirano (odspojeno)</string>

@@ -1375,7 +1375,7 @@ Habilita inferência GGUF / llama.cpp no dispositivo para revisão e reescrita.<
     <string name="voice_plugin_active_msg">O plug-in de voz está ativo (versão%1$s).</string>
     <string name="voice_plugin_disconnected_msg">O plug-in de voz está instalado neste dispositivo, mas está desconectado no momento.\n\nToque em Conectar para estabelecer a conexão.</string>
     <string name="voice_plugin_download_latest_msg">Baixe o plug-in de voz mais recente (versão%1$s) do GitHub para permitir a digitação por voz off-line rápida e privada.</string>
-    <string name="voice_plugin_download_required_msg">A entrada de voz off-line requer o plug-in de voz LeanType (com.leanbitlab.leantype.voice.offline).\n\nFaça download do plug-in de voz no GitHub para ativar a digitação por voz off-line rápida e privada.</string>
+    <string name="voice_plugin_download_required_msg">A entrada de voz off-line requer o plug-in de voz FlexyType (io.github.elecu.flexytype.voice).\n\nFaça download do plug-in de voz no GitHub para ativar a digitação por voz off-line rápida e privada.</string>
     <string name="voice_plugin_status_update_available">Atualização disponível (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Ativo (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalado (Desconectado)</string>

@@ -27,6 +27,8 @@ android {
         applicationId = "com.leanbitlab.leantype.flexy"
         // the lite release APKs are the ones built with -PenglishOnly
         buildConfigField("boolean", "LITE", providers.gradleProperty("englishOnly").isPresent.toString())
+        // number of the release "build-N" on GitHub, set by flexytype-apk.yml
+        buildConfigField("int", "FLEXYTYPE_BUILD", (providers.environmentVariable("FLEXYTYPE_BUILD").orNull?.toIntOrNull() ?: 0).toString())
         buildConfigField("String", "BETA_SUFFIX", "\"$betaSuffix\"")
         minSdk = 23
         targetSdk = 35
@@ -181,8 +183,6 @@ android {
             useLegacyPackaging = false
         }
         resources {
-            excludes += "assets/dexopt/baseline.prof"
-            excludes += "assets/dexopt/baseline.profm"
             excludes += "META-INF/DEPENDENCIES"
             excludes += "META-INF/LICENSE"
             excludes += "META-INF/LICENSE.txt"
@@ -311,9 +311,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-// Disable baseline/ART profile tasks to guarantee deterministic reproducible builds
+// Disable baseline/ART profile tasks to guarantee deterministic reproducible builds, except for the published build:
+// without a profile Android runs the app uncompiled after each update, which makes opening the keyboard slow
 tasks.configureEach {
-    if (name.contains("ArtProfile", ignoreCase = true)) {
+    if (name.contains("ArtProfile", ignoreCase = true) && !name.contains("Optimized")) {
         enabled = false
     }
 }

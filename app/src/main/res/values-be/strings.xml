@@ -1351,7 +1351,7 @@
     <string name="voice_plugin_active_msg">Галасавы плагін актыўны (версія%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Галасавы плагін усталяваны на гэтай прыладзе, але зараз адключаны.\n\nНацісніце \"Падключыць\", каб усталяваць злучэнне.</string>
     <string name="voice_plugin_download_latest_msg">Спампуйце апошнюю версію галасавога плагіна (версія%1$s) з GitHub, каб уключыць прыватны, хуткі галасавы ўвод у аўтаномным рэжыме.</string>
-    <string name="voice_plugin_download_required_msg">Для галасавога ўводу ў аўтаномным рэжыме патрабуецца галасавы плагін LeanType (com.leanbitlab.leantype.voice.offline).\n\nСпампуйце галасавы плагін з GitHub, каб уключыць прыватны, хуткі галасавы ўвод у аўтаномным рэжыме.</string>
+    <string name="voice_plugin_download_required_msg">Для галасавога ўводу ў аўтаномным рэжыме патрабуецца галасавы плагін FlexyType (io.github.elecu.flexytype.voice).\n\nСпампуйце галасавы плагін з GitHub, каб уключыць прыватны, хуткі галасавы ўвод у аўтаномным рэжыме.</string>
     <string name="voice_plugin_status_update_available">Даступна абнаўленне (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Актыўны (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Усталяваны (адключаны)</string>

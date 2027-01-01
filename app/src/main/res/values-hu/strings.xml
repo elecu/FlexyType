@@ -1314,7 +1314,7 @@ Lehetővé teszi az eszközön futó GGUF / llama.cpp következtetést a javít�
     <string name="voice_plugin_active_msg">A Voice beépülő modul aktív (verzió:%1$s).</string>
     <string name="voice_plugin_disconnected_msg">A Voice beépülő modul telepítve van ezen az eszközön, de jelenleg nincs csatlakoztatva.\n\nA kapcsolat létrehozásához koppintson a Csatlakozás elemre.</string>
     <string name="voice_plugin_download_latest_msg">Töltse le a legújabb hangbeépülő modult (%1$sverzió) a GitHubról, hogy engedélyezze a privát, gyors offline hangalapú gépelést.</string>
-    <string name="voice_plugin_download_required_msg">Az offline hangbevitelhez a LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline) szükséges.\n\nTöltse le a hangbeépülő modult a GitHubról a privát, gyors offline hangalapú gépelés engedélyezéséhez.</string>
+    <string name="voice_plugin_download_required_msg">Az offline hangbevitelhez a FlexyType Voice Plugin (io.github.elecu.flexytype.voice) szükséges.\n\nTöltse le a hangbeépülő modult a GitHubról a privát, gyors offline hangalapú gépelés engedélyezéséhez.</string>
     <string name="voice_plugin_status_update_available">Frissítés elérhető (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktív (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Telepítve (leválasztva)</string>

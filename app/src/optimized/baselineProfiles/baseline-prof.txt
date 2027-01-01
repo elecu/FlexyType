@@ -1,0 +1,12 @@
+# What Android compiles ahead of time: everything used to open the keyboard and to type, but not the settings screens.
+HSPLhelium314/keyboard/keyboard/**->**(**)**
+HSPLhelium314/keyboard/latin/**->**(**)**
+HSPLhelium314/keyboard/event/**->**(**)**
+HSPLhelium314/keyboard/compat/**->**(**)**
+HSPLhelium314/keyboard/accessibility/**->**(**)**
+HSPLkotlin/collections/**->**(**)**
+HSPLkotlin/text/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+Lhelium314/keyboard/keyboard/**;
+Lhelium314/keyboard/latin/**;
+Lhelium314/keyboard/event/**;

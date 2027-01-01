@@ -1320,7 +1320,7 @@
     <string name="voice_plugin_active_msg">语音插件处于活动状态（版本%1$s）。</string>
     <string name="voice_plugin_disconnected_msg">语音插件已安装在此设备上，但当前已断开连接。\n\n点击“连接”以建立连接。</string>
     <string name="voice_plugin_download_latest_msg">从 GitHub 下载最新的语音插件（版本%1$s），以实现私密、快速的离线语音输入。</string>
-    <string name="voice_plugin_download_required_msg">离线语音输入需要 LeanType 语音插件 (com.leanbitlab.leantype.voice.offline)。\n\n从 GitHub 下载语音插件以启用私密、快速的离线语音输入。</string>
+    <string name="voice_plugin_download_required_msg">离线语音输入需要 FlexyType 语音插件 (io.github.elecu.flexytype.voice)。\n\n从 GitHub 下载语音插件以启用私密、快速的离线语音输入。</string>
     <string name="voice_plugin_status_update_available">可用更新 (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">活跃 (%1$s)</string>
     <string name="voice_plugin_status_disconnected">已安装（已断开连接）</string>

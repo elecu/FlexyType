@@ -1351,7 +1351,7 @@ Activează inferența GGUF / llama.cpp pe dispozitiv pentru corectură și refor
     <string name="voice_plugin_active_msg">Pluginul de voce este activ (versiunea%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Pluginul de voce este instalat pe acest dispozitiv, dar este deconectat în prezent.\n\nAtinge Conectare pentru a stabili conexiunea.</string>
     <string name="voice_plugin_download_latest_msg">Descărcați cel mai recent plugin de voce (versiunea%1$s) de pe GitHub pentru a activa tastarea vocală offline privată și rapidă.</string>
-    <string name="voice_plugin_download_required_msg">Intrarea vocală offline necesită pluginul LeanType Voice (com.leanbitlab.leantype.voice.offline).\n\nDescărcați pluginul vocal din GitHub pentru a activa tastarea vocală offline privată și rapidă.</string>
+    <string name="voice_plugin_download_required_msg">Intrarea vocală offline necesită pluginul FlexyType Voice (io.github.elecu.flexytype.voice).\n\nDescărcați pluginul vocal din GitHub pentru a activa tastarea vocală offline privată și rapidă.</string>
     <string name="voice_plugin_status_update_available">Actualizare disponibilă (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Activ (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalat (Deconectat)</string>

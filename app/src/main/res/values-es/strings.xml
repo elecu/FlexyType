@@ -979,6 +979,12 @@
     <string name="updates_new_update_title">Nueva actualización disponible</string>
     <string name="updates_new_update_desc">La versión %s está lista para instalar</string>
     <string name="updates_view_release">Ver versión</string>
+    <string name="updates_install">Descargar e instalar</string>
+    <string name="updates_downloading">Descargando… %d%%</string>
+    <string name="updates_download_failed">La descarga falló. Revise la conexión e inténtelo de nuevo.</string>
+    <string name="updates_not_genuine">El archivo descargado no está firmado por FlexyType, así que se eliminó.</string>
+    <string name="updates_install_failed">Android no pudo abrir el instalador.</string>
+    <string name="voice_plugin_install">Descargar e instalar el complemento de voz</string>
     <string name="updates_installed_version">Instalada: v%1$s (%2$s)</string>
     <string name="updates_badge_update">Actualizar</string>
     <string name="updates_badge_latest">Última</string>
@@ -1323,7 +1329,7 @@ Permite la inferencia GGUF / llama.cpp en el dispositivo para corrección y rees
     <string name="voice_plugin_active_msg">El complemento de voz está activo (versión%1$s).</string>
     <string name="voice_plugin_disconnected_msg">El complemento de voz está instalado en este dispositivo, pero actualmente está desconectado.\n\nToque Conectar para establecer la conexión.</string>
     <string name="voice_plugin_download_latest_msg">Descargue el complemento de voz más reciente (versión%1$s) de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
-    <string name="voice_plugin_download_required_msg">La entrada de voz sin conexión requiere el complemento de voz LeanType (com.leanbitlab.leantype.voice.offline).\n\nDescargue el complemento de voz de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
+    <string name="voice_plugin_download_required_msg">La entrada de voz sin conexión requiere el complemento de voz FlexyType (io.github.elecu.flexytype.voice).\n\nDescargue el complemento de voz de GitHub para habilitar la escritura por voz privada y rápida sin conexión.</string>
     <string name="voice_plugin_status_update_available">Actualización disponible (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Activo (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalado (Desconectado)</string>

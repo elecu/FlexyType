@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.voice
 
+import helium314.keyboard.settings.updates.ApkInstaller
+import helium314.keyboard.settings.updates.InstallButton
 import helium314.keyboard.settings.ImportingDialog
 import android.Manifest
 import android.content.Context
@@ -584,18 +586,25 @@ fun VoiceSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (!isPluginInstalled || updateAvailable) {
-                        Button(
-                            onClick = {
-                                showVoicePluginDialog = false
-                                val url = if (updateAvailable) "${Links.VOICE_PLUGIN_REPO}/releases" else Links.VOICE_PLUGIN_REPO
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                }
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(if (updateAvailable) R.string.voice_plugin_view_update_github else R.string.voice_plugin_download_github))
+                        if (BuildConfig.FLAVOR == "standard") {
+                            InstallButton(
+                                ApkInstaller.App.VOICE_PLUGIN,
+                                stringResource(if (updateAvailable) R.string.updates_install else R.string.voice_plugin_install)
+                            )
+                        } else {
+                            Button(
+                                onClick = {
+                                    showVoicePluginDialog = false
+                                    val url = if (updateAvailable) "${Links.VOICE_PLUGIN_REPO}/releases" else Links.VOICE_PLUGIN_REPO
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    context.startActivity(intent)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(if (updateAvailable) R.string.voice_plugin_view_update_github else R.string.voice_plugin_download_github))
+                            }
                         }
                     }
                     if (isPluginInstalled) {

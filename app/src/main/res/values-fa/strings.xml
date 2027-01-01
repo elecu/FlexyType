@@ -1491,7 +1491,7 @@
     <string name="voice_plugin_active_msg">افزونه صوتی فعال است (نسخه %1$s).</string>
     <string name="voice_plugin_disconnected_msg">افزونه صوتی در این دستگاه نصب شده است، اما در حال حاضر قطع است.\n\nبرای برقراری ارتباط روی «اتصال» ضربه بزنید.</string>
     <string name="voice_plugin_download_latest_msg">برای فعال‌سازی تایپ صوتی آفلاینِ سریع و خصوصی، آخرین نسخه افزونه صوتی (نسخه %1$s) را از GitHub بارگیری کنید.</string>
-    <string name="voice_plugin_download_required_msg">ورودی صوتی آفلاین به افزونه صوتی LeanType نیاز دارد (com.leanbitlab.leantype.voice.offline).\n\nبرای فعال‌سازی تایپ صوتی آفلاینِ سریع و خصوصی، افزونه صوتی را از GitHub بارگیری کنید.</string>
+    <string name="voice_plugin_download_required_msg">ورودی صوتی آفلاین به افزونه صوتی FlexyType نیاز دارد (io.github.elecu.flexytype.voice).\n\nبرای فعال‌سازی تایپ صوتی آفلاینِ سریع و خصوصی، افزونه صوتی را از GitHub بارگیری کنید.</string>
     <string name="voice_plugin_status_update_available">به‌روزرسانی موجود است (%1$s ← %2$s)</string>
     <string name="voice_plugin_status_active">فعال (%1$s)</string>
     <string name="voice_plugin_status_disconnected">نصب‌شده (قطع ارتباط)</string>

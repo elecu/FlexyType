@@ -25,6 +25,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
 
       - name: Build
+        env:
+          FLEXYTYPE_BUILD: ${{ github.run_number }} # must match the tag below, the app compares them to find updates
         run: |
           chmod +x gradlew
           set -o pipefail

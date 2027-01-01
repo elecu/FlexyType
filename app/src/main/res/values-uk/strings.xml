@@ -1317,7 +1317,7 @@
     <string name="voice_plugin_active_msg">Голосовий плагін активний (версія%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Голосовий плагін встановлено на цьому пристрої, але наразі відключено.\n\nТоркніться «Підключити», щоб установити з’єднання.</string>
     <string name="voice_plugin_download_latest_msg">Завантажте найновіший голосовий плагін (версія%1$s) з GitHub, щоб увімкнути приватний швидкий голосовий ввід у режимі офлайн.</string>
-    <string name="voice_plugin_download_required_msg">Для голосового введення в режимі офлайн потрібен голосовий плагін LeanType (com.leanbitlab.leantype.voice.offline).\n\nЗавантажте голосовий плагін із GitHub, щоб увімкнути приватний швидкий голосовий ввід у режимі офлайн.</string>
+    <string name="voice_plugin_download_required_msg">Для голосового введення в режимі офлайн потрібен голосовий плагін FlexyType (io.github.elecu.flexytype.voice).\n\nЗавантажте голосовий плагін із GitHub, щоб увімкнути приватний швидкий голосовий ввід у режимі офлайн.</string>
     <string name="voice_plugin_status_update_available">Доступне оновлення (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Активний (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Встановлено (відключено)</string>

@@ -1954,6 +1954,12 @@ New dictionary:
     <string name="updates_new_update_title">New Update Available</string>
     <string name="updates_new_update_desc">Version %s is ready to install</string>
     <string name="updates_view_release">View Release</string>
+    <string name="updates_install">Download and install</string>
+    <string name="updates_downloading">Downloading… %d%%</string>
+    <string name="updates_download_failed">Download failed. Check the connection and try again.</string>
+    <string name="updates_not_genuine">The downloaded file is not signed by FlexyType, so it was deleted.</string>
+    <string name="updates_install_failed">Android could not open the installer.</string>
+    <string name="voice_plugin_install">Download and install the voice plugin</string>
     <string name="updates_installed_version">Installed: v%1$s (%2$s)</string>
     <string name="updates_badge_update">Update</string>
     <string name="updates_badge_latest">Latest</string>
@@ -2329,7 +2335,7 @@ New dictionary:
     <string name="voice_plugin_active_msg">Voice plugin is active (version %1$s).</string>
     <string name="voice_plugin_disconnected_msg">Voice plugin is installed on this device, but currently disconnected.\n\nTap Connect to establish connection.</string>
     <string name="voice_plugin_download_latest_msg">Download the latest voice plugin (version %1$s) from GitHub to enable private, fast offline voice typing.</string>
-    <string name="voice_plugin_download_required_msg">Offline voice input requires the LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nDownload the voice plugin from GitHub to enable private, fast offline voice typing.</string>
+    <string name="voice_plugin_download_required_msg">Offline voice input requires the FlexyType Voice Plugin (io.github.elecu.flexytype.voice).\n\nDownload the voice plugin from GitHub to enable private, fast offline voice typing.</string>
     <string name="voice_plugin_status_update_available">Update available (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">Active (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Installed (Disconnected)</string>

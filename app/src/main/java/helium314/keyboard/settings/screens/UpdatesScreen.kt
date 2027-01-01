@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,7 +61,9 @@ import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.settings.preferences.SwitchPreference
+import helium314.keyboard.settings.updates.ApkInstaller
 import helium314.keyboard.settings.updates.AppUpdatesManager
+import helium314.keyboard.settings.updates.InstallButton
 import kotlinx.coroutines.launch
 
 internal val currentChangelogItems = listOf(
@@ -75,6 +78,9 @@ internal val currentChangelogItems = listOf(
     "• Fixed: borders around suggestions on a solid strip",
     "• Fixed: crashes, caps lock and autocorrect bugs"
 )
+
+/** The release this app is from, or the flavor if it was not built for one */
+private val installedBuild = if (BuildConfig.FLEXYTYPE_BUILD > 0) "build-${BuildConfig.FLEXYTYPE_BUILD}" else buildName
 
 @Composable
 fun UpdatesScreen(
@@ -197,19 +203,12 @@ fun UpdatesScreen(
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                            InstallButton(ApkInstaller.App.FLEXYTYPE, stringResource(R.string.updates_install))
+                            TextButton(
+                                onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Links.GITHUB_RELEASES_PAGE.toUri())) },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Button(
-                                    onClick = {
-                                        val intent = Intent(Intent.ACTION_VIEW, Links.GITHUB_RELEASES_PAGE.toUri())
-                                        context.startActivity(intent)
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(stringResource(R.string.updates_view_release), fontWeight = FontWeight.Bold)
-                                }
+                                Text(stringResource(R.string.updates_view_release))
                             }
                         }
                     }
@@ -226,7 +225,7 @@ fun UpdatesScreen(
                         )
                     ) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            val currentVersionText = stringResource(R.string.updates_installed_version, BuildConfig.VERSION_NAME, buildName)
+                            val currentVersionText = stringResource(R.string.updates_installed_version, BuildConfig.VERSION_NAME, installedBuild)
                             val status = updateCheckStatus
                             val checkDescription = when {
                                 isCheckingUpdates -> stringResource(R.string.updates_checking)
@@ -384,7 +383,7 @@ fun UpdatesScreen(
                         // no internet permission here: open the releases page instead of checking
                         Preference(
                             name = stringResource(R.string.updates_check_title),
-                            description = stringResource(R.string.updates_installed_version, BuildConfig.VERSION_NAME, buildName),
+                            description = stringResource(R.string.updates_installed_version, BuildConfig.VERSION_NAME, installedBuild),
                             icon = R.drawable.ic_settings_updates,
                             onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Links.GITHUB_RELEASES_PAGE.toUri())) }
                         )

@@ -1415,7 +1415,7 @@
     <string name="voice_plugin_active_msg">Η προσθήκη φωνής είναι ενεργή (έκδοση%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Η προσθήκη φωνής είναι εγκατεστημένη σε αυτήν τη συσκευή, αλλά αυτή τη στιγμή είναι αποσυνδεδεμένη.\n\nΠατήστε Σύνδεση για να πραγματοποιήσετε σύνδεση.</string>
     <string name="voice_plugin_download_latest_msg">Κατεβάστε την πιο πρόσφατη προσθήκη φωνής (έκδοση%1$s) από το GitHub για να ενεργοποιήσετε την ιδιωτική, γρήγορη φωνητική πληκτρολόγηση εκτός σύνδεσης.</string>
-    <string name="voice_plugin_download_required_msg">Η φωνητική εισαγωγή εκτός σύνδεσης απαιτεί την προσθήκη LeanType Voice (com.leanbitlab.leantype.voice.offline).\n\nΚατεβάστε την προσθήκη φωνής από το GitHub για να ενεργοποιήσετε την ιδιωτική, γρήγορη φωνητική πληκτρολόγηση εκτός σύνδεσης.</string>
+    <string name="voice_plugin_download_required_msg">Η φωνητική εισαγωγή εκτός σύνδεσης απαιτεί την προσθήκη FlexyType Voice (io.github.elecu.flexytype.voice).\n\nΚατεβάστε την προσθήκη φωνής από το GitHub για να ενεργοποιήσετε την ιδιωτική, γρήγορη φωνητική πληκτρολόγηση εκτός σύνδεσης.</string>
     <string name="voice_plugin_status_update_available">Διαθέσιμη ενημέρωση (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Ενεργό (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Εγκατεστημένο (Αποσυνδεδεμένο)</string>

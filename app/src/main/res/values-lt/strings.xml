@@ -1352,7 +1352,7 @@ Ar norite atnaujinti?</string>
     <string name="voice_plugin_active_msg">Balso įskiepis aktyvus (versija%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Balso papildinys įdiegtas šiame įrenginyje, bet šiuo metu atjungtas.\n\nPalieskite Prisijungti, kad užmegztumėte ryšį.</string>
     <string name="voice_plugin_download_latest_msg">Atsisiųskite naujausią balso papildinį (versija%1$s) iš „GitHub“, kad įgalintumėte privatų, greitą rašymą balsu neprisijungus.</string>
-    <string name="voice_plugin_download_required_msg">Balso įvestis neprisijungus reikalingas „LeanType Voice Plugin“ (com.leanbitlab.leantype.voice.offline).\n\nAtsisiųskite balso papildinį iš „GitHub“, kad įgalintumėte privatų, greitą rašymą balsu neprisijungus.</string>
+    <string name="voice_plugin_download_required_msg">Balso įvestis neprisijungus reikalingas „FlexyType Voice Plugin“ (io.github.elecu.flexytype.voice).\n\nAtsisiųskite balso papildinį iš „GitHub“, kad įgalintumėte privatų, greitą rašymą balsu neprisijungus.</string>
     <string name="voice_plugin_status_update_available">Galimas naujinys (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktyvus (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Įdiegta (atjungta)</string>

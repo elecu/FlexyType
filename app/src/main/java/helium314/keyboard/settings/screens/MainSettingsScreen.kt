@@ -16,6 +16,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,7 @@ import helium314.keyboard.settings.Theme
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.previewDark
+import helium314.keyboard.settings.updates.AppUpdatesManager
 
 @Composable
 fun MainSettingsScreen(
@@ -57,6 +60,11 @@ fun MainSettingsScreen(
         enabledSubtypes.joinToString(", ") { it.displayName() }
     }
     var testText by remember { mutableStateOf("") }
+
+    val context = LocalContext.current
+    val updateState by AppUpdatesManager.updateState.collectAsState()
+    val hasUpdate = remember(updateState) { AppUpdatesManager.hasAnyUpdate(context) }
+    LaunchedEffect(Unit) { AppUpdatesManager.checkUpdatesIfNeeded(context) }
 
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -146,6 +154,12 @@ fun MainSettingsScreen(
                             name = "Learning",
                             onClick = { SettingsDestination.navigateTo(SettingsDestination.LearningLog) },
                             icon = R.drawable.ic_edit
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = stringResource(R.string.settings_screen_updates),
+                            description = if (hasUpdate) stringResource(R.string.updates_new_update_title) else null,
+                            onClick = onClickUpdates,
+                            icon = R.drawable.ic_settings_updates
                         ) { NextScreenIcon() }
                         Preference(
                             name = "About",

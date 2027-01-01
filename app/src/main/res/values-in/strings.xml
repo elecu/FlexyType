@@ -1314,7 +1314,7 @@ Memungkinkan inferensi GGUF / llama.cpp di perangkat untuk koreksi teks dan penu
     <string name="voice_plugin_active_msg">Plugin Voice aktif (versi%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Plugin suara diinstal pada perangkat ini, namun saat ini terputus.\n\nKetuk Sambungkan untuk membuat sambungan.</string>
     <string name="voice_plugin_download_latest_msg">Unduh plugin suara terbaru (versi%1$s) dari GitHub untuk mengaktifkan pengetikan suara offline cepat dan pribadi.</string>
-    <string name="voice_plugin_download_required_msg">Masukan suara offline memerlukan LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nUnduh plugin suara dari GitHub untuk mengaktifkan dikte offline cepat dan pribadi.</string>
+    <string name="voice_plugin_download_required_msg">Masukan suara offline memerlukan FlexyType Voice Plugin (io.github.elecu.flexytype.voice).\n\nUnduh plugin suara dari GitHub untuk mengaktifkan dikte offline cepat dan pribadi.</string>
     <string name="voice_plugin_status_update_available">Pembaruan tersedia (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktif (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Terpasang (Terputus)</string>

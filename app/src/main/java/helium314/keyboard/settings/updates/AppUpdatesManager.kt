@@ -4,6 +4,7 @@ package helium314.keyboard.settings.updates
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.leanbitlab.leantype.voice.VoiceConstants
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.gesture.SwipeDecoder
@@ -79,12 +80,8 @@ object AppUpdatesManager {
             releasesPageUrl = Links.VOICE_PLUGIN_REPO + "/releases",
             getInstalledVersion = { ctx ->
                 try {
-                    ctx.packageManager.getPackageInfo("com.leanbitlab.leantype.voice.offline", 0).versionName
-                } catch (_: Exception) {
-                    try {
-                        ctx.packageManager.getPackageInfo("com.leanbitlab.leantype.voice", 0).versionName
-                    } catch (_: Exception) { null }
-                }
+                    ctx.packageManager.getPackageInfo(VoiceConstants.VOICE_PLUGIN_PACKAGE, 0).versionName
+                } catch (_: Exception) { null }
             }
         ),
         PluginInfo(
@@ -165,7 +162,13 @@ object AppUpdatesManager {
         if (BuildConfig.FLAVOR != "standard") return false
         // derived from the cached latest tag, so it stays correct after an update without a new check
         val latest = getAppLatestVersion(context) ?: return false
-        return isNewerVersion(BuildConfig.VERSION_NAME, latest)
+        return isNewerBuild(BuildConfig.FLEXYTYPE_BUILD, latest)
+    }
+
+    /** Releases of FlexyType are tagged "build-9", the version name is that of LeanType and may stay the same. */
+    internal fun isNewerBuild(installed: Int, tag: String): Boolean {
+        val latest = tag.substringAfter("build-", "").toIntOrNull() ?: return false
+        return latest > installed
     }
 
     fun hasAnyPluginUpdate(context: Context): Boolean {
@@ -213,8 +216,13 @@ object AppUpdatesManager {
     }
 
     suspend fun checkUpdatesIfNeeded(context: Context) {
-        // Disabled for personal FlexyType fork so upstream LeanType releases do not trigger false update prompts.
-        context.prefs().edit { remove(PREF_APP_LATEST_TAG) }
+        if (BuildConfig.FLAVOR != "standard") return
+        val prefs = context.prefs()
+        if (!prefs.getBoolean(PREF_AUTO_CHECK, true)) return
+        val days = prefs.getString(PREF_FREQUENCY, "7")?.toLongOrNull() ?: 7L
+        val sinceLastCheck = System.currentTimeMillis() - prefs.getLong(PREF_LAST_CHECK, 0L)
+        if (sinceLastCheck < days * 24 * 60 * 60 * 1000L || !NetworkUtils.isNetworkAvailable(context)) return
+        checkAllUpdates(context)
     }
 
     /** Returns whether the latest app version could be fetched, the results are stored */

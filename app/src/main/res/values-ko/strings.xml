@@ -1487,7 +1487,7 @@
     <string name="voice_plugin_active_msg">음성 플러그인을 사용 중입니다(버전 %1$s).</string>
     <string name="voice_plugin_disconnected_msg">음성 플러그인이 이 기기에 설치되어 있지만 현재 연결이 끊어져 있습니다.\n\n연결하려면 연결을 탭하세요.</string>
     <string name="voice_plugin_download_latest_msg">비공개로 빠르게 사용할 수 있는 오프라인 음성 입력을 활성화하려면 GitHub에서 최신 음성 플러그인(버전 %1$s)을 다운로드하세요.</string>
-    <string name="voice_plugin_download_required_msg">오프라인 음성 입력을 사용하려면 LeanType 음성 플러그인(com.leanbitlab.leantype.voice.offline)이 필요합니다.\n\n비공개로 빠르게 사용할 수 있는 오프라인 음성 입력을 활성화하려면 GitHub에서 음성 플러그인을 다운로드하세요.</string>
+    <string name="voice_plugin_download_required_msg">오프라인 음성 입력을 사용하려면 FlexyType 음성 플러그인(io.github.elecu.flexytype.voice)이 필요합니다.\n\n비공개로 빠르게 사용할 수 있는 오프라인 음성 입력을 활성화하려면 GitHub에서 음성 플러그인을 다운로드하세요.</string>
     <string name="voice_plugin_status_update_available">업데이트 가능(%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">사용 중(%1$s)</string>
     <string name="voice_plugin_status_disconnected">설치됨(연결 끊김)</string>

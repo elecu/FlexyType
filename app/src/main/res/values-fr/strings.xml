@@ -1373,7 +1373,7 @@ Permet l\'inférence GGUF / llama.cpp sur l\'appareil pour la correction et la r
     <string name="voice_plugin_active_msg">Le plugin vocal est actif (version%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Le plug-in vocal est installé sur cet appareil, mais actuellement déconnecté.\n\nAppuyez sur Connecter pour établir la connexion.</string>
     <string name="voice_plugin_download_latest_msg">Téléchargez le dernier plugin vocal (version%1$s) depuis GitHub pour activer la saisie vocale hors ligne privée et rapide.</string>
-    <string name="voice_plugin_download_required_msg">La saisie vocale hors ligne nécessite le plug-in vocal LeanType (com.leanbitlab.leantype.voice.offline).\n\nTéléchargez le plug-in vocal depuis GitHub pour activer la saisie vocale hors ligne privée et rapide.</string>
+    <string name="voice_plugin_download_required_msg">La saisie vocale hors ligne nécessite le plug-in vocal FlexyType (io.github.elecu.flexytype.voice).\n\nTéléchargez le plug-in vocal depuis GitHub pour activer la saisie vocale hors ligne privée et rapide.</string>
     <string name="voice_plugin_status_update_available">Mise à jour disponible (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Actif (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Installé (déconnecté)</string>

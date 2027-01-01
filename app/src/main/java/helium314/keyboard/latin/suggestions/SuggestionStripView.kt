@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.forEach
 import androidx.core.view.isVisible
 import com.leanbitlab.leantype.voice.VoiceConstants
+import helium314.keyboard.compat.locale
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.KeyboardActionListener
@@ -559,7 +560,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun onStartInputView() {
         val settingsValues = Settings.getValues()
         if (!isVoiceActive) isExternalSuggestionVisible = false // the ones of the previous text field
-        rebuildToolbarKeys()
+        refreshToolbarKeys()
         updateKeys()
         // the scroll offset is toolbar state too: without "remember toolbar state" it starts at the first key
         if (!settingsValues.mRememberToolbarState) toolbarContainer.scrollTo(0, 0)
@@ -2128,8 +2129,38 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return minOf(baseDim, maxSingleKeyWidth).coerceIn(minDim, maxDim)
     }
 
+    /** What [rebuildToolbarKeys] created the keys from, without what it is called for anyway when it changes. */
+    private var toolbarKeysSource: List<Any?>? = null
+
+    private fun getToolbarKeysSource(): List<Any?> {
+        val prefs = context.prefs()
+        val sv = Settings.getValues()
+        return listOf(
+            getEnabledToolbarKeys(prefs), getPinnedToolbarKeys(prefs),
+            sv.mToolbarMode, sv.mSplitToolbar, sv.mAutoHidePinnedKeys, sv.mSuggestionStripHiddenPerUserSettings,
+            InputTypeUtils.isAnyPasswordInputType(KeyboardSwitcher.getInstance().latinIME?.currentInputEditorInfo?.inputType ?: 0),
+            getEffectiveKeyDimension(), resources.displayMetrics.densityDpi, resources.configuration.locale(),
+            KeyboardIconsSet.instance.iconIds,
+            prefs.getBoolean(Settings.PREF_TOOLBAR_LONG_PRESS_HINT, Defaults.PREF_TOOLBAR_LONG_PRESS_HINT),
+            prefs.getString(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES, Defaults.PREF_TOOLBAR_CUSTOM_KEY_CODES)
+        )
+    }
+
+    /** Creating the keys takes most of the time for opening the keyboard, so they are kept unless something changed. */
+    private fun refreshToolbarKeys() {
+        if (KeyboardIconsSet.needsReload || toolbarKeysSource != getToolbarKeysSource()) {
+            rebuildToolbarKeys()
+            return
+        }
+        updateToolbarButtonsActivatedState()
+        updateClipboardKeysDimmed()
+        updateVoiceKey()
+        applyToolbarKeyLayoutParams(toolbarContainer.isVisible)
+    }
+
     private fun rebuildToolbarKeys() {
         KeyboardIconsSet.instance.loadIcons(context)
+        toolbarKeysSource = getToolbarKeysSource()
         toolbar.removeAllViews()
         pinnedKeys.removeAllViews()
 

@@ -1489,7 +1489,7 @@
     <string name="voice_plugin_active_msg">音声プラグインは有効です（バージョン %1$s）。</string>
     <string name="voice_plugin_disconnected_msg">音声プラグインはこの端末にインストールされていますが、現在接続されていません。\n\n［接続］をタップして接続してください。</string>
     <string name="voice_plugin_download_latest_msg">最新の音声プラグイン（バージョン %1$s）をGitHubからダウンロードすると、プライバシーを守りながら高速なオフライン音声入力を利用できます。</string>
-    <string name="voice_plugin_download_required_msg">オフライン音声入力にはLeanType音声プラグイン（com.leanbitlab.leantype.voice.offline）が必要です。\n\nGitHubから音声プラグインをダウンロードすると、プライバシーを守りながら高速なオフライン音声入力を利用できます。</string>
+    <string name="voice_plugin_download_required_msg">オフライン音声入力にはFlexyType音声プラグイン（io.github.elecu.flexytype.voice）が必要です。\n\nGitHubから音声プラグインをダウンロードすると、プライバシーを守りながら高速なオフライン音声入力を利用できます。</string>
     <string name="voice_plugin_status_update_available">アップデートあり（%1$s → %2$s）</string>
     <string name="voice_plugin_status_active">有効（%1$s）</string>
     <string name="voice_plugin_status_disconnected">インストール済み（未接続）</string>

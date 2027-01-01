@@ -1351,7 +1351,7 @@
     <string name="voice_plugin_active_msg">Гласовият плъгин е активен (версия%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Приставката за глас е инсталирана на това устройство, но в момента връзката е прекъсната.\n\nДокоснете Свързване, за да установите връзка.</string>
     <string name="voice_plugin_download_latest_msg">Изтеглете най-новата гласова приставка (версия%1$s) от GitHub, за да активирате частно, бързо офлайн гласово въвеждане.</string>
-    <string name="voice_plugin_download_required_msg">Офлайн гласовото въвеждане изисква гласовия плъгин LeanType (com.leanbitlab.leantype.voice.offline).\n\nИзтеглете гласовия плъгин от GitHub, за да активирате частно, бързо офлайн гласово въвеждане.</string>
+    <string name="voice_plugin_download_required_msg">Офлайн гласовото въвеждане изисква гласовия плъгин FlexyType (io.github.elecu.flexytype.voice).\n\nИзтеглете гласовия плъгин от GitHub, за да активирате частно, бързо офлайн гласово въвеждане.</string>
     <string name="voice_plugin_status_update_available">Налична е актуализация (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Активен (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Инсталиран (прекъснат)</string>

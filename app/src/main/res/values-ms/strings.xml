@@ -1488,7 +1488,7 @@ Kamus baharu:
     <string name="voice_plugin_active_msg">Pemalam suara aktif (versi %1$s).</string>
     <string name="voice_plugin_disconnected_msg">Pemalam suara dipasang pada peranti ini, tetapi kini terputus sambungan.\n\nKetik Sambung untuk mewujudkan sambungan.</string>
     <string name="voice_plugin_download_latest_msg">Muat turun pemalam suara terkini (versi %1$s) dari GitHub untuk mendayakan penaipan suara luar talian yang pantas dan peribadi.</string>
-    <string name="voice_plugin_download_required_msg">Input suara luar talian memerlukan Pemalam Suara LeanType (com.leanbitlab.leantype.voice.offline).\n\nMuat turun pemalam suara dari GitHub untuk mendayakan penaipan suara luar talian yang pantas dan peribadi.</string>
+    <string name="voice_plugin_download_required_msg">Input suara luar talian memerlukan Pemalam Suara FlexyType (io.github.elecu.flexytype.voice).\n\nMuat turun pemalam suara dari GitHub untuk mendayakan penaipan suara luar talian yang pantas dan peribadi.</string>
     <string name="voice_plugin_status_update_available">Kemas kini tersedia (%1$s → %2$s)</string>
     <string name="voice_plugin_status_active">Aktif (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Dipasang (Terputus sambungan)</string>

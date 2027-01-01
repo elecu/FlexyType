@@ -23,6 +23,7 @@ import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.updates.ApkInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -172,9 +173,9 @@ class VoicePluginManager(
         if (checkSignature) {
             // empty if the plugin is not installed
             val certificates = SigningCerts.sha256Digests(context.packageManager, component.packageName)
-            if (VOICE_PLUGIN_CERTIFICATE !in certificates) {
+            if (ApkInstaller.CERTIFICATE !in certificates) {
                 bindError = if (certificates.isEmpty()) context.getString(R.string.voice_plugin_not_installed)
-                    else "Voice plugin rejected: not signed by LeanBitLab"
+                    else "Voice plugin rejected: not signed with the key of FlexyType"
                 Log.w(TAG, "$bindError (${pluginState(component.packageName)})")
                 return false
             }
@@ -332,7 +333,7 @@ class VoicePluginManager(
 
         if (BuildConfig.DEBUG) {
             val debugComponent = ComponentName(
-                "com.leanbitlab.leantype.voice.offline.debug",
+                "${VoiceConstants.VOICE_PLUGIN_PACKAGE}.debug",
                 "com.leanbitlab.leantype.voice.offline.VoiceEngineService"
             )
             val debugIntent = Intent().apply { component = debugComponent }
@@ -342,7 +343,7 @@ class VoicePluginManager(
         }
 
         return ComponentName(
-            "com.leanbitlab.leantype.voice.offline",
+            VoiceConstants.VOICE_PLUGIN_PACKAGE,
             "com.leanbitlab.leantype.voice.offline.VoiceEngineService"
         )
     }
@@ -578,7 +579,6 @@ class VoicePluginManager(
     }
 
     companion object {
-        private const val VOICE_PLUGIN_CERTIFICATE = "c537f49420355ff10423355bb7345caf83ca844d6416e364c53ca3db4494f119"
         private const val TAG = "VoicePluginManager"
         private const val SERVICE_ACTION = "com.leanbitlab.leantype.voice.offline.ENGINE"
         private const val IMPORT_UNBIND_DELAY_MS = 30_000L

@@ -1377,7 +1377,7 @@
     <string name="voice_plugin_active_msg">Голосовой плагин активен (версия%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Голосовой плагин установлен на этом устройстве, но в настоящее время отключен.\n\nНажмите «Подключиться», чтобы установить соединение.</string>
     <string name="voice_plugin_download_latest_msg">Загрузите последний голосовой плагин (версия%1$s) с GitHub, чтобы обеспечить конфиденциальный и быстрый голосовой ввод в автономном режиме.</string>
-    <string name="voice_plugin_download_required_msg">Для голосового ввода в автономном режиме требуется голосовой плагин LeanType (com.leanbitlab.leantype.voice.offline).\n\nЗагрузите голосовой плагин с GitHub, чтобы включить конфиденциальный и быстрый голосовой ввод в автономном режиме.</string>
+    <string name="voice_plugin_download_required_msg">Для голосового ввода в автономном режиме требуется голосовой плагин FlexyType (io.github.elecu.flexytype.voice).\n\nЗагрузите голосовой плагин с GitHub, чтобы включить конфиденциальный и быстрый голосовой ввод в автономном режиме.</string>
     <string name="voice_plugin_status_update_available">Доступно обновление (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Активный (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Установлено (отключено)</string>

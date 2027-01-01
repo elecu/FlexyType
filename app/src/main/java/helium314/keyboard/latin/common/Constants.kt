@@ -20,8 +20,9 @@ object Links {
     /** Donation page of LeanType, which FlexyType is based on. */
     const val SPONSOR = "https://github.com/sponsors/LeanBitLab?frequency=recurring"
     const val OPEN_COLLECTIVE = "https://opencollective.com/leanbitlab-org/donate/5/month"
-    const val GITHUB_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType/releases/latest"
-    const val GITHUB_RELEASES_PAGE = "$GITHUB/releases"
+    // releases of FlexyType, not of LeanType
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/elecu/FlexyType/releases/latest"
+    const val GITHUB_RELEASES_PAGE = "https://github.com/elecu/FlexyType/releases"
     const val FEATURES_URL = "$GITHUB/blob/main/docs/FEATURES.md"
     const val KEYCODES_URL = "$FEATURES_URL#30-comprehensive-keycodes--actions-reference"
     const val TEXT_EXPANDER_GUIDE_URL = "$FEATURES_URL#12-versatile-text-expander--modifiers"
@@ -32,9 +33,9 @@ object Links {
     const val WIKI_URL = "$ORIGINAL_GITHUB/wiki"
     const val CUSTOM_LAYOUTS = "$GITHUB/discussions/categories/custom-layout"
     const val CUSTOM_COLORS = "$GITHUB/discussions/categories/custom-colors"
-    // Voice Plugin Links
-    const val VOICE_PLUGIN_REPO = "https://github.com/LeanBitLab/LeanType-Voice-Plugin"
-    const val VOICE_PLUGIN_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType-Voice-Plugin/releases/latest"
+    // Voice Plugin Links: a build of the LeanType plugin for FlexyType, the original refuses any keyboard but LeanType
+    const val VOICE_PLUGIN_REPO = "https://github.com/elecu/FlexyType-Voice"
+    const val VOICE_PLUGIN_RELEASES_API = "https://api.github.com/repos/elecu/FlexyType-Voice/releases/latest"
     const val VOICE_PLUGIN_MODELS_URL = "$VOICE_PLUGIN_REPO/blob/master/docs/MODELS.md"
     // GIF Plugin Links
     const val GIF_PLUGIN_REPO = "https://github.com/LeanBitLab/LeanType-Gif-Plugin"

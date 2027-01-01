@@ -1316,7 +1316,7 @@ Umožňuje lokální inferenci GGUF / llama.cpp na zařízení pro korektury a p
     <string name="voice_plugin_active_msg">Zásuvný modul Voice je aktivní (verze%1$s).</string>
     <string name="voice_plugin_disconnected_msg">Zásuvný modul Voice je na tomto zařízení nainstalován, ale momentálně je odpojen.\n\nKlepnutím na Připojit navážete připojení.</string>
     <string name="voice_plugin_download_latest_msg">Stáhněte si nejnovější hlasový plugin (verze%1$s) z GitHubu a povolte soukromé, rychlé offline hlasové psaní.</string>
-    <string name="voice_plugin_download_required_msg">Offline hlasový vstup vyžaduje LeanType Voice Plugin (com.leanbitlab.leantype.voice.offline).\n\nStáhněte si hlasový plugin z GitHubu a povolte soukromé, rychlé offline hlasové psaní.</string>
+    <string name="voice_plugin_download_required_msg">Offline hlasový vstup vyžaduje FlexyType Voice Plugin (io.github.elecu.flexytype.voice).\n\nStáhněte si hlasový plugin z GitHubu a povolte soukromé, rychlé offline hlasové psaní.</string>
     <string name="voice_plugin_status_update_available">K dispozici je aktualizace (%1$s→%2$s)</string>
     <string name="voice_plugin_status_active">Aktivní (%1$s)</string>
     <string name="voice_plugin_status_disconnected">Instalováno (odpojeno)</string>

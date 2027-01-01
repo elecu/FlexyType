@@ -78,7 +78,7 @@ class VoiceLiveTest {
         val pluginManager = VoicePluginManager(context, checkSignature = false)
         pluginManager.bindIfNeeded()
         val engine = FakeEngine(contract)
-        context.connection.onServiceConnected(ComponentName("com.leanbitlab.leantype.voice.offline", "VoiceEngineService"), engine)
+        context.connection.onServiceConnected(ComponentName("io.github.elecu.flexytype.voice", "VoiceEngineService"), engine)
         val voice = VoiceInputManager(latinIME, pluginManager)
         voice.startVoice()
         shadowOf(Looper.getMainLooper()).idle()
