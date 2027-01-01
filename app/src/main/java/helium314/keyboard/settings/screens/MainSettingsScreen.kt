@@ -41,7 +41,6 @@ import helium314.keyboard.settings.NextScreenIcon
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.updates.AppUpdatesManager
 import helium314.keyboard.settings.Theme
-import helium314.keyboard.settings.dialogs.SponsorDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.previewDark
@@ -75,19 +74,7 @@ fun MainSettingsScreen(
         }
         val ctx = LocalContext.current
         val prefs = ctx.prefs()
-        val neverShowAgain = prefs.getBoolean(
-            Settings.PREF_DONT_SHOW_SPONSOR_DIALOG,
-            Defaults.PREF_DONT_SHOW_SPONSOR_DIALOG
-        )
-        val lastShown = prefs.getLong(
-            Settings.PREF_LAST_SPONSOR_DIALOG_SHOWN,
-            Defaults.PREF_LAST_SPONSOR_DIALOG_SHOWN
-        )
-        var settingsOpenCount by remember { mutableStateOf(prefs.getInt("settings_open_count", 0)) }
         LaunchedEffect(Unit) {
-            val newCount = settingsOpenCount + 1
-            prefs.edit { putInt("settings_open_count", newCount) }
-            settingsOpenCount = newCount
             AppUpdatesManager.checkUpdatesIfNeeded(ctx)
         }
         val updateTrigger by AppUpdatesManager.updateState.collectAsState()
