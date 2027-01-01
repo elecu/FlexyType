@@ -6,12 +6,12 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <!-- Name of Android spell checker service. The app name should not be translated. -->
-    <string name="spell_checker_service_name">LeanType Spell Checker</string>
-    <string name="ime_name">LeanType</string>
+    <string name="spell_checker_service_name">FlexyType Spell Checker</string>
+    <string name="ime_name">FlexyType</string>
     <!-- Title for IME settings screen. The app name should not be translated. -->
-    <string name="ime_settings">LeanType Settings</string>
+    <string name="ime_settings">FlexyType</string>
     <!-- Title for the spell checking service settings screen. The app name should not be translated. -->
-    <string name="android_spell_checker_settings">LeanType Spell Checker Settings</string>
+    <string name="android_spell_checker_settings">FlexyType Spell Checker</string>
     <!-- Option to provide vibrate/haptic feedback on keypress -->
     <string name="vibrate_on_keypress">Vibrate on keypress</string>
     <!-- Option to provide vibrate/haptic feedback on keypress even in do not disturb mode -->
@@ -1943,7 +1943,7 @@ New dictionary:
     <string name="setup_step7_title_height">Keyboard Height</string>
     <string name="setup_step7_instruction_height">Adjust the height of the keyboard. Recommended: 77% for more square keys, 100% for taller keys.</string>
     <string name="setup_step0_headline">Welcome to a better typing experience</string>
-    <string name="setup_step0_subtitle">LeanType is designed from the ground up for privacy, speed, and deep customization.</string>
+    <string name="setup_step0_subtitle">Fast, private gesture keyboard inspired by Fleksy.</string>
     <string name="setup_step0_feature1_title">100% Private &amp; Secure</string>
     <string name="setup_step0_feature1_desc">Zero telemetry, network tracking, or cloud logging. Your typing stays on your device.</string>
     <string name="setup_step0_feature2_title">Deeply Customizable</string>

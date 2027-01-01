@@ -162,7 +162,7 @@ fun FleksySettingsScreen(
     fun reloadKeyboard() {
         runCatching {
             KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            KeyboardSwitcher.getInstance().updateKeyboardTheme(ctx)
+            KeyboardSwitcher.getInstance().reloadKeyboard()
         }
     }
 
@@ -334,6 +334,7 @@ fun FleksySettingsScreen(
                         onCheckedChange = {
                             showPopups = it
                             prefs.edit { putBoolean(Settings.PREF_POPUP_ON, it) }
+                            reloadKeyboard()
                         }
                     )
                     FleksySwitchRow(
