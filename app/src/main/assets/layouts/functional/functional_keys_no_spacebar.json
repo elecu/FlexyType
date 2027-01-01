@@ -1,0 +1,21 @@
+[
+  [
+    { "label": "shift", "width": 0.15 },
+    { "type": "placeholder" },
+    { "label": "delete", "width": 0.15 }
+  ],
+  [
+    { "label": "symbol_alpha", "width": 0.22 },
+    { "$": "variation_selector",
+      "default":  { "label": "comma", "width": 0.18 },
+      "email":    { "label": "@", "width": 0.18, "groupId": 1, "type": "function" },
+      "uri":      { "label": "/", "width": 0.18, "groupId": 1, "type": "function" }
+    },
+    { "$": "keyboard_state_selector",
+      "alphabet": { "label": "emoji", "width": 0.20 },
+      "symbols":  { "label": "numpad", "width": 0.20 }
+    },
+    { "label": "period", "width": 0.18, "labelFlags": 1073741824 },
+    { "label": "action", "width": 0.22 }
+  ]
+]

@@ -1,0 +1,402 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.settings.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.NextScreenIcon
+import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.preferences.Preference
+
+private data class FleksyThemePreset(
+    val id: String,
+    val label: String,
+    val bgColor: Color,
+    val accentColor: Color,
+)
+
+private val FLEKSY_THEME_PRESETS = listOf(
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_JET_BLACK, "Jet Black", Color(0xFF000000), Color(0xFF00D2FF)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_DEEP_BLUE, "Deep Blue", Color(0xFF0A192F), Color(0xFF38BDF8)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_FRESH, "Fresh", Color(0xFF0F292E), Color(0xFF2DD4BF)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_KEY_LIME, "Key Lime", Color(0xFF141A10), Color(0xFFA3E635)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_HOT_PINK, "Hot Pink", Color(0xFF1C0D16), Color(0xFFF43F5E)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_NEW_LIGHT, "New Light", Color(0xFFECEFF4), Color(0xFF0284C7)),
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FleksySettingsScreen(
+    onClickPhraseBank: () -> Unit,
+    onClickTextExpander: () -> Unit,
+    onClickPersonalDictionary: () -> Unit,
+    onClickBack: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+
+    var fleksyGesturesOn by remember {
+        mutableStateOf(prefs.getString(Settings.PREF_FULL_KEYBOARD_SWIPE, Defaults.PREF_FULL_KEYBOARD_SWIPE) == "fleksy")
+    }
+    var invertVertical by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_INVERT_VERTICAL, Defaults.PREF_FLEKSY_INVERT_VERTICAL))
+    }
+    var twoFingerLang by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, Defaults.PREF_FLEKSY_TWO_FINGER_LANG))
+    }
+    var aggressiveAutocorrect by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION))
+    }
+    var invisibleMode by remember {
+        mutableIntStateOf(prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE))
+    }
+    var hideSpacebar by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR))
+    }
+    var sizePreset by remember {
+        mutableStateOf(prefs.getString(Settings.PREF_FLEKSY_SIZE_PRESET, Defaults.PREF_FLEKSY_SIZE_PRESET) ?: "medium")
+    }
+    var showPopups by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_POPUP_ON, Defaults.PREF_POPUP_ON))
+    }
+    var showNumberRow by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW))
+    }
+    var showPhraseBar by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_SHOW_PHRASE_BAR, Defaults.PREF_FLEKSY_SHOW_PHRASE_BAR))
+    }
+    var currentTheme by remember {
+        mutableStateOf(prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) ?: KeyboardTheme.THEME_FLEKSY_JET_BLACK)
+    }
+
+    fun reloadKeyboard() {
+        runCatching { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    }
+
+    SearchSettingsScreen(
+        onClickBack = onClickBack,
+        title = "Modo Fleksy",
+        settings = emptyList(),
+    ) {
+        Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1. Gestos Fleksy
+                FleksySectionCard(title = "Gestos y Escritura Fleksy") {
+                    FleksySwitchRow(
+                        title = "Gestos Fleksy activos",
+                        subtitle = "Der: espacio / punto · Izq: borrar palabra · Arriba/Abajo: sugerencias y puntuación",
+                        checked = fleksyGesturesOn,
+                        onCheckedChange = {
+                            fleksyGesturesOn = it
+                            prefs.edit {
+                                putString(Settings.PREF_FULL_KEYBOARD_SWIPE, if (it) "fleksy" else "none")
+                                if (it) putBoolean(Settings.PREF_GESTURE_INPUT, false)
+                            }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Invertir swipe arriba / abajo",
+                        subtitle = "Intercambia el orden al ciclar sugerencias y signos",
+                        checked = invertVertical,
+                        onCheckedChange = {
+                            invertVertical = it
+                            prefs.edit { putBoolean(Settings.PREF_FLEKSY_INVERT_VERTICAL, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Swipe con 2 dedos para cambiar idioma",
+                        subtitle = "Desliza horizontalmente con dos dedos sobre el teclado",
+                        checked = twoFingerLang,
+                        onCheckedChange = {
+                            twoFingerLang = it
+                            prefs.edit { putBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, it) }
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Autocorrección agresiva estilo Fleksy",
+                        subtitle = "Más tolerante al escribir rápido o en modo invisible",
+                        checked = aggressiveAutocorrect,
+                        onCheckedChange = {
+                            aggressiveAutocorrect = it
+                            prefs.edit { putBoolean(Settings.PREF_AUTO_CORRECTION, true) }
+                            Settings.applyAutoCorrectAggressivenessPreset(
+                                prefs,
+                                if (it) Settings.AUTO_CORRECT_LEVEL_AGGRESSIVE else Settings.AUTO_CORRECT_LEVEL_BALANCED
+                            )
+                        }
+                    )
+                }
+
+                // 2. Teclado Invisible, Sin Barra Espaciadora y Tamaño
+                FleksySectionCard(title = "Teclado Invisible y Diseño") {
+                    Text(
+                        text = "Nivel de Teclado Invisible",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            Settings.FLEKSY_INVISIBLE_OFF to "Visible",
+                            Settings.FLEKSY_INVISIBLE_MINIMAL to "Minimal 30%",
+                            Settings.FLEKSY_INVISIBLE_FULL to "Invisible 0%"
+                        ).forEach { (mode, label) ->
+                            FilterChip(
+                                selected = invisibleMode == mode,
+                                onClick = {
+                                    invisibleMode = mode
+                                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, mode) }
+                                    reloadKeyboard()
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    FleksySwitchRow(
+                        title = "Modo sin barra espaciadora",
+                        subtitle = "Oculta la barra espaciadora (usa swipe derecha para espacio)",
+                        checked = hideSpacebar,
+                        onCheckedChange = {
+                            hideSpacebar = it
+                            prefs.edit { putBoolean(Settings.PREF_FLEKSY_HIDE_SPACEBAR, it) }
+                            reloadKeyboard()
+                        }
+                    )
+
+                    Text(
+                        text = "Tamaño del teclado",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("small" to "Pequeño", "medium" to "Mediano", "big" to "Grande").forEach { (id, label) ->
+                            FilterChip(
+                                selected = sizePreset == id,
+                                onClick = {
+                                    sizePreset = id
+                                    Settings.applyFleksySizePreset(prefs, id)
+                                    reloadKeyboard()
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    FleksySwitchRow(
+                        title = "Pop-ups al pulsar teclas",
+                        subtitle = "Muestra burbuja ampliada sobre cada tecla",
+                        checked = showPopups,
+                        onCheckedChange = {
+                            showPopups = it
+                            prefs.edit { putBoolean(Settings.PREF_POPUP_ON, it) }
+                        }
+                    )
+                }
+
+                // 3. Temas rápidos Fleksy
+                FleksySectionCard(title = "Temas Fleksy") {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FLEKSY_THEME_PRESETS.forEach { preset ->
+                            val selected = currentTheme == preset.id
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) preset.accentColor else Color.Transparent,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        currentTheme = preset.id
+                                        prefs.edit {
+                                            putString(Settings.PREF_THEME_COLORS, preset.id)
+                                            putString(Settings.PREF_THEME_COLORS_NIGHT, preset.id)
+                                        }
+                                        reloadKeyboard()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(preset.bgColor)
+                                        .border(2.dp, preset.accentColor, CircleShape)
+                                )
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4. Extensiones y Productividad
+                FleksySectionCard(title = "Extensiones y Productividad") {
+                    FleksySwitchRow(
+                        title = "Extensión: Fila numérica",
+                        subtitle = "Muestra los números 1-0 de forma fija arriba",
+                        checked = showNumberRow,
+                        onCheckedChange = {
+                            showNumberRow = it
+                            prefs.edit { putBoolean(Settings.PREF_SHOW_NUMBER_ROW, it) }
+                            reloadKeyboard()
+                        }
+                    )
+                    FleksySwitchRow(
+                        title = "Extensión: Barra de Banco de Frases (Hotkeys)",
+                        subtitle = "Muestra tus frases rápidas en la barra superior para insertarlas con 1 toque",
+                        checked = showPhraseBar,
+                        onCheckedChange = {
+                            showPhraseBar = it
+                            prefs.edit { putBoolean(Settings.PREF_FLEKSY_SHOW_PHRASE_BAR, it) }
+                            reloadKeyboard()
+                        }
+                    )
+                    Preference(
+                        name = "Gestionar Banco de Frases (Hotkeys)",
+                        description = "Añade, edita o elimina tus frases de un toque",
+                        onClick = onClickPhraseBank,
+                        icon = R.drawable.ic_edit
+                    ) { NextScreenIcon() }
+                    Preference(
+                        name = "Atajos de texto (Shortcuts)",
+                        description = "Expande abreviaturas automáticamente al escribir",
+                        onClick = onClickTextExpander,
+                        icon = R.drawable.ic_settings_correction
+                    ) { NextScreenIcon() }
+                    Preference(
+                        name = "Diccionario personal (Importar / Exportar)",
+                        description = "Gestiona o importa tus palabras en .txt sin cuentas",
+                        onClick = onClickPersonalDictionary,
+                        icon = R.drawable.ic_settings_languages
+                    ) { NextScreenIcon() }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FleksySectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun FleksySwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

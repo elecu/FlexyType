@@ -93,41 +93,7 @@ fun MainSettingsScreen(
         val updateTrigger by AppUpdatesManager.updateState.collectAsState()
         val hasAnyUpdate = remember(updateTrigger) { AppUpdatesManager.hasAnyUpdate(ctx) }
         val hasPluginUpdate = remember(updateTrigger) { AppUpdatesManager.hasAnyPluginUpdate(ctx) }
-        val sixDaysMs = 6L * 24 * 60 * 60 * 1000
-        val shouldShow = !neverShowAgain && (
-            (lastShown == 0L && settingsOpenCount >= 2) ||
-            (lastShown > 0L && System.currentTimeMillis() - lastShown >= sixDaysMs)
-        )
-        var showSponsorDialog by rememberSaveable { mutableStateOf(false) }
-        
-        if (shouldShow) {
-            LaunchedEffect(Unit) {
-                showSponsorDialog = true
-            }
-        }
-        
-        if (showSponsorDialog) {
-            LaunchedEffect(Unit) {
-                prefs.edit { putLong(Settings.PREF_LAST_SPONSOR_DIALOG_SHOWN, System.currentTimeMillis()) }
-            }
-            SponsorDialog(
-                onDismissRequest = { showSponsorDialog = false },
-                onSponsorGitHub = {
-                    val intent = Intent()
-                    intent.data = Links.SPONSOR.toUri()
-                    intent.action = Intent.ACTION_VIEW
-                    ctx.startActivity(intent)
-                },
-                onSponsorOpenCollective = {
-                    val intent = Intent()
-                    intent.data = Links.OPEN_COLLECTIVE.toUri()
-                    intent.action = Intent.ACTION_VIEW
-                    ctx.startActivity(intent)
-                },
-                prefs = prefs
-            )
-        }
-        
+
         Scaffold(contentWindowInsets = WindowInsets(0)) { innerPadding ->
             Column(
                 Modifier
@@ -135,7 +101,7 @@ fun MainSettingsScreen(
                     .padding(innerPadding)
                     .padding(vertical = 8.dp)
             ) {
-                // Group 1: General (AI, Languages, Preferences, Appearance, Toolbar)
+                // Group 0: FlexyType — Modo Fleksy, Banco de Frases, Atajos y Diccionario
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -145,18 +111,43 @@ fun MainSettingsScreen(
                     )
                 ) {
                     Column {
-                        if (BuildConfig.FLAVOR == "standard" || BuildConfig.FLAVOR == "standardfull") {
-                            Preference(
-                                name = stringResource(R.string.settings_screen_ai_integration),
-                                onClick = onClickAIIntegration,
-                                icon = R.drawable.ic_proofread
-                            ) { NextScreenIcon() }
-                        }
                         Preference(
-                            name = stringResource(R.string.plugins_title),
-                            onClick = onClickLibraries,
-                            icon = R.drawable.ic_emoji_objects
-                        ) { NextScreenIcon(hasUpdateBadge = hasPluginUpdate) }
+                            name = "Modo Fleksy (Gestos, Invisible, Temas y Tamaño)",
+                            description = "Gestos Fleksy, teclado invisible, modo sin espacio y extensiones",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.FleksyMode) },
+                            icon = R.drawable.ic_settings_gesture
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Banco de Frases (Hotkeys)",
+                            description = "Frases rápidas de 1 toque en la barra superior",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PhraseBank) },
+                            icon = R.drawable.ic_edit
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = stringResource(R.string.text_expander_title),
+                            description = "Atajos de texto que se expanden al escribir",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.TextExpander) },
+                            icon = R.drawable.ic_settings_correction
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Diccionario personal (Importar / Exportar)",
+                            description = "Palabras guardadas e importación .txt sin cuentas",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.PersonalDictionaries) },
+                            icon = R.drawable.ic_settings_languages
+                        ) { NextScreenIcon() }
+                    }
+                }
+
+                // Group 1: General (Languages, Preferences, Appearance, Toolbar)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                ) {
+                    Column {
                         Preference(
                             name = stringResource(R.string.language_and_layouts_title),
                             description = enabledSubtypesDescription,

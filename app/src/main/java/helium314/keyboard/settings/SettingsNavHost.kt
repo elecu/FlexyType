@@ -25,12 +25,14 @@ import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.CustomAIKeysScreen
 import helium314.keyboard.settings.screens.TextExpanderScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
+import helium314.keyboard.settings.screens.FleksySettingsScreen
 import helium314.keyboard.settings.screens.LibrariesHubScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.PersonalDictionariesScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
+import helium314.keyboard.settings.screens.PhraseBankScreen
 import helium314.keyboard.settings.screens.BlockedWordsScreen
 import helium314.keyboard.settings.screens.PreferencesScreen
 import helium314.keyboard.settings.screens.SecondaryLayoutScreen
@@ -196,6 +198,17 @@ fun SettingsNavHost(
         composable(SettingsDestination.TextExpander) {
             TextExpanderScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.FleksyMode) {
+            FleksySettingsScreen(
+                onClickPhraseBank = { navController.navigate(SettingsDestination.PhraseBank) },
+                onClickTextExpander = { navController.navigate(SettingsDestination.TextExpander) },
+                onClickPersonalDictionary = { navController.navigate(SettingsDestination.PersonalDictionaries) },
+                onClickBack = ::goBack
+            )
+        }
+        composable(SettingsDestination.PhraseBank) {
+            PhraseBankScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.BackgroundServices) {
             helium314.keyboard.settings.screens.BackgroundServicesScreen(onClickBack = ::goBack)
         }
@@ -256,6 +269,8 @@ object SettingsDestination {
     const val CustomAIKeys = "custom_ai_keys"
     const val CustomAIKeyConfig = "custom_ai_key_config/"
     const val TextExpander = "text_expander"
+    const val FleksyMode = "fleksy_mode"
+    const val PhraseBank = "phrase_bank"
     const val BackgroundServices = "background_services"
     const val OfflineVoice = "offline_voice"
     const val Translation = "translation"

@@ -5,6 +5,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.provider.UserDictionary
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +70,45 @@ fun PersonalDictionaryScreen(
     var showClearAllDialog by remember { mutableStateOf(false) }
     var showSortDialog by remember { mutableStateOf(false) }
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            var count = 0
+            ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.useLines { lines ->
+                lines.forEach { rawLine ->
+                    val line = rawLine.trim()
+                    if (line.isEmpty() || line.startsWith("#")) return@forEach
+                    val parts = line.split('\t', ',', limit = 2)
+                    val w = parts[0].trim()
+                    val sc = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+                    if (w.isNotEmpty()) {
+                        UserDictionary.Words.addWord(ctx, w, WEIGHT_FOR_USER_DICTIONARY_ADDS, sc, locale)
+                        count++
+                    }
+                }
+            }
+            refreshTrigger++
+            Toast.makeText(ctx, "Importadas $count palabras", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(ctx, "Error al importar: ${it.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                words.forEach { w ->
+                    if (!w.shortcut.isNullOrBlank()) writer.write("${w.word}\t${w.shortcut}\n")
+                    else writer.write("${w.word}\n")
+                }
+            }
+            Toast.makeText(ctx, "Exportadas ${words.size} palabras", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(ctx, "Error al exportar: ${it.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         SearchScreen(
             onClickBack = onClickBack,
@@ -82,6 +124,8 @@ fun PersonalDictionaryScreen(
             },
             menu = listOf(
                 stringResource(R.string.user_dict_sort_title) to { showSortDialog = true },
+                "Importar (.txt)" to { importLauncher.launch(arrayOf("text/plain", "text/*")) },
+                "Exportar (.txt)" to { exportLauncher.launch("flexytype_dictionary.txt") },
                 stringResource(R.string.clear_all) to { showClearAllDialog = true }
             ),
             headerContent = {

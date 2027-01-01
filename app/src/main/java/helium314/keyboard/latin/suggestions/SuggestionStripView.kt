@@ -143,6 +143,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarContainer: View = findViewById(R.id.toolbar_container)
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
+    private val fleksyPhraseBarContainer: HorizontalScrollView? = findViewById(R.id.fleksy_phrase_bar_container)
+    private val fleksyPhraseBar: LinearLayout? = findViewById(R.id.fleksy_phrase_bar)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
@@ -381,6 +383,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // Overload for Java compatibility (default saveState = false)
     @JvmOverloads
     fun setToolbarVisibility(toolbarVisible: Boolean, saveState: Boolean = false) {
+        if (toolbarVisible) fleksyPhraseBarContainer?.isVisible = false
         // avoid showing toolbar keys when locked
         val locked = isDeviceLocked(context)
         val split = Settings.getValues().mSplitToolbar
@@ -560,6 +563,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this, promptView
         )
+        updateFleksyPhraseBarVisibility(hasSuggestions = !suggestions.isEmpty && suggestions.getWordCountToShow() > 0)
         updateKeys()
         // Update toolbar visibility state
         val settingsValues = Settings.getValues()
@@ -1285,11 +1289,63 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         if (!toolbarContainer.isVisible)
             suggestionsStrip.isVisible = true
+        updateFleksyPhraseBarVisibility(hasSuggestions = false)
         dismissMoreSuggestionsPanel()
 
         disarmDeleteMode()
 
         updateSplitToolbarState()
+    }
+
+    private fun updateFleksyPhraseBarVisibility(hasSuggestions: Boolean) {
+        val container = fleksyPhraseBarContainer ?: return
+        val bar = fleksyPhraseBar ?: return
+        val show = Settings.getValues().mFleksyShowPhraseBar && !hasSuggestions && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
+        if (!show) {
+            container.isVisible = false
+            return
+        }
+        val phrases = helium314.keyboard.latin.utils.FleksyPhraseBank.getPhrases(context)
+        if (phrases.isEmpty()) {
+            container.isVisible = false
+            return
+        }
+        bar.removeAllViews()
+        val colors = Settings.getValues().mColors
+        val chipBg = colors.get(ColorType.KEY_BACKGROUND)
+        val chipText = colors.get(ColorType.KEY_TEXT)
+        val padH = 10.dpToPx(resources)
+        val padV = 4.dpToPx(resources)
+        val marginH = 3.dpToPx(resources)
+        val radius = 14.dpToPx(resources).toFloat()
+
+        for (phrase in phrases) {
+            val tv = TextView(context).apply {
+                text = phrase
+                setTextColor(chipText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(padH, padV, padH, padV)
+                background = GradientDrawable().apply {
+                    setColor(chipBg)
+                    cornerRadius = radius
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(marginH, 0, marginH, 0)
+                }
+                setOnClickListener { view ->
+                    AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(Constants.CODE_SPACE, view, HapticEvent.KEY_PRESS)
+                    helium314.keyboard.latin.LatinIME.getInstance()?.currentInputConnection?.commitText(phrase, 1)
+                }
+            }
+            bar.addView(tv)
+        }
+        suggestionsStrip.isVisible = false
+        container.isVisible = true
     }
 
     private fun removeAllDebugInfoViews() {

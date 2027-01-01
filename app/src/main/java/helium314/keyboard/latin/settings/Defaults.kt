@@ -63,8 +63,8 @@ object Defaults {
     private const val DEFAULT_SIZE_SCALE = 1.0f // 100%
     const val PREF_THEME_STYLE = KeyboardTheme.STYLE_ROUNDED
     const val PREF_ICON_STYLE = KeyboardTheme.STYLE_ROUNDED
-    val PREF_THEME_COLORS = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) KeyboardTheme.THEME_DYNAMIC else KeyboardTheme.THEME_LIGHT
-    val PREF_THEME_COLORS_NIGHT = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) KeyboardTheme.THEME_DYNAMIC else KeyboardTheme.THEME_DARK
+    val PREF_THEME_COLORS = KeyboardTheme.THEME_FLEKSY_JET_BLACK
+    val PREF_THEME_COLORS_NIGHT = KeyboardTheme.THEME_FLEKSY_JET_BLACK
     const val PREF_THEME_KEY_BORDERS = true
     const val PREF_KEY_BORDER_RADIUS = 10f
     const val PREF_KEY_BORDER_RADIUS_FUNCTIONAL = 25f
@@ -75,7 +75,7 @@ object Defaults {
     const val PREF_CUSTOM_ICON_NAMES = ""
     const val PREF_TOOLBAR_CUSTOM_KEY_CODES = ""
     const val PREF_AUTO_CAP = true
-    const val PREF_VIBRATE_ON = false
+    const val PREF_VIBRATE_ON = true
     const val PREF_VIBRATE_IN_DND_MODE = false
     const val PREF_SOUND_ON = false
     const val PREF_SUGGEST_EMOJIS = true
@@ -85,8 +85,8 @@ object Defaults {
     const val PREF_KEY_PREVIEW_WIDTH_SCALE = 1.0f
     const val PREF_KEY_PREVIEW_HEIGHT_SCALE = 1.0f
     const val PREF_KEY_PREVIEW_RADIUS = 5f
-    const val PREF_AUTO_CORRECTION = false
-    const val PREF_AUTO_CORRECT_AGGRESSIVENESS = 2
+    const val PREF_AUTO_CORRECTION = true
+    const val PREF_AUTO_CORRECT_AGGRESSIVENESS = 3
     const val PREF_EXPAND_FINE_TUNE_AUTOCORRECT = false
     const val PREF_EXPAND_FINE_TUNE_PREDICTION = false
     const val PREF_EXPAND_FINE_TUNE_THEME = false
@@ -101,8 +101,8 @@ object Defaults {
     const val PREF_EXPAND_FINE_TUNE_SWIPES = false
     const val PREF_EXPAND_FINE_TUNE_ADVANCED = false
     const val PREF_AUTO_CORRECT_TRIGGER = "both"
-    const val PREF_MORE_AUTO_CORRECTION = false
-    const val PREF_AUTO_CORRECT_THRESHOLD = 0.185f
+    const val PREF_MORE_AUTO_CORRECTION = true
+    const val PREF_AUTO_CORRECT_THRESHOLD = 0.067f
     const val PREF_AUTOCORRECT_SHORTCUTS = true
     const val PREF_BACKSPACE_REVERTS_AUTOCORRECT = false
     const val PREF_BACKSPACE_REPEAT_DELETES_WORDS = false
@@ -227,6 +227,13 @@ object Defaults {
     const val PREF_LANGUAGE_SWIPE_DISTANCE = 5
     const val PREF_FULL_KEYBOARD_SWIPE = "fleksy"
     const val PREF_FULL_SWIPE_SWITCH_LANGUAGE = false
+    const val PREF_FLEKSY_INVERT_VERTICAL = false
+    const val PREF_FLEKSY_INVISIBLE_MODE = Settings.FLEKSY_INVISIBLE_OFF
+    const val PREF_FLEKSY_HIDE_SPACEBAR = false
+    const val PREF_FLEKSY_SIZE_PRESET = "medium"
+    const val PREF_FLEKSY_TWO_FINGER_LANG = true
+    const val PREF_FLEKSY_PHRASE_BANK = "[\"¡Hola!\",\"Gracias 🙌\",\"Ahora te llamo\",\"En camino\",\"👍\",\"😂\"]"
+    const val PREF_FLEKSY_SHOW_PHRASE_BAR = false
     const val PREF_TOUCHPAD_SENSITIVITY = 50
     const val PREF_TOUCHPAD_FULLSCREEN = false
     const val PREF_FORCE_AUTO_CAPS = false
@@ -296,6 +303,6 @@ object Defaults {
     const val PREF_USER_MORE_COLORS = 0
     const val PREF_USER_ALL_COLORS = ""
     const val PREF_SAVE_SUBTYPE_PER_APP = false
-    const val PREF_DONT_SHOW_SPONSOR_DIALOG = false
+    const val PREF_DONT_SHOW_SPONSOR_DIALOG = true
     const val PREF_LAST_SPONSOR_DIALOG_SHOWN = 0L
 }

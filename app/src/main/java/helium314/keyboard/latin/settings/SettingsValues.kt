@@ -139,6 +139,11 @@ open class SettingsValues(
     val mCenterTypedWord: Boolean
     val mGestureMethod: String
     val mFullKeyboardSwipe: Int
+    val mFleksyInvertVertical: Boolean
+    val mFleksyInvisibleMode: Int
+    val mFleksyHideSpacebar: Boolean
+    val mFleksyTwoFingerLang: Boolean
+    val mFleksyShowPhraseBar: Boolean
     val mGestureInputEnabled: Boolean
     val mGestureTrailEnabled: Boolean
     val mGestureFloatingPreviewTextEnabled: Boolean
@@ -411,6 +416,11 @@ open class SettingsValues(
         mEnableEmojiAltPhysicalKey = prefs.getBoolean(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, Defaults.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY)
         mGestureMethod = prefs.getString(Settings.PREF_GESTURE_METHOD, "fallback") ?: "fallback"
         mFullKeyboardSwipe = Settings.readFullKeyboardSwipe(prefs)
+        mFleksyInvertVertical = prefs.getBoolean(Settings.PREF_FLEKSY_INVERT_VERTICAL, Defaults.PREF_FLEKSY_INVERT_VERTICAL)
+        mFleksyInvisibleMode = prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE)
+        mFleksyHideSpacebar = prefs.getBoolean(Settings.PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)
+        mFleksyTwoFingerLang = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, Defaults.PREF_FLEKSY_TWO_FINGER_LANG)
+        mFleksyShowPhraseBar = prefs.getBoolean(Settings.PREF_FLEKSY_SHOW_PHRASE_BAR, Defaults.PREF_FLEKSY_SHOW_PHRASE_BAR)
         mGestureInputEnabled = JniUtils.sHaveGestureLib && mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL)
         mGestureFloatingPreviewTextEnabled = !mInputAttributes.mDisableGestureFloatingPreviewText && prefs.getBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)

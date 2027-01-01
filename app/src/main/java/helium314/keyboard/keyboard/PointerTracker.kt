@@ -40,6 +40,7 @@ import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 class PointerTracker private constructor(
@@ -607,6 +608,9 @@ class PointerTracker private constructor(
     private fun isSwiper(key: Key?): Boolean {
         if (key == null) return false
         val sv = Settings.getValues()
+        if (sv.mFullKeyboardSwipe == KeyboardActionListener.SWIPE_FLEKSY) {
+            return !key.isShift()
+        }
         if (key.code == KeyCode.DELETE && sv.mDeleteSwipeEnabled) return true
         val hasSpaceSwipeAction = sv.mSpaceSwipeHorizontal != KeyboardActionListener.SWIPE_NO_ACTION ||
                 sv.mSpaceSwipeVertical != KeyboardActionListener.SWIPE_NO_ACTION ||
@@ -784,6 +788,55 @@ class PointerTracker private constructor(
         val hasSpaceSwipeAction = sv.mSpaceSwipeHorizontal != KeyboardActionListener.SWIPE_NO_ACTION ||
                 sv.mSpaceSwipeVertical != KeyboardActionListener.SWIPE_NO_ACTION ||
                 sv.mSpaceSwipeVerticalDown != KeyboardActionListener.SWIPE_NO_ACTION
+        if (sv.mFullKeyboardSwipe == KeyboardActionListener.SWIPE_FLEKSY && !sTouchpadModeActive && !sPersistentTouchpadModeActive) {
+            val dX = x - mStartX
+            val dY = y - mStartY
+            val absDx = abs(dX)
+            val absDy = abs(dY)
+            val thresholdPx = FLEKSY_SWIPE_THRESHOLD_DP.dpToPx(Resources.getSystem())
+            if (!mFullSwipeStarted) {
+                if (max(absDx, absDy) < thresholdPx) return
+                // Reject ambiguous 45-degree diagonals slightly to avoid accidental misfires during rapid typing
+                if (absDx > thresholdPx / 2 && absDy > thresholdPx / 2 && max(absDx, absDy) < min(absDx, absDy) * 1.25f) {
+                    return
+                }
+                mFullSwipeStarted = true
+                mStartX = x
+                mStartY = y
+                getTimerProxy().cancelKeyTimersOf(this)
+                dismissPopupKeysPanel()
+                mCurrentKey?.let { setReleasedKeyGraphics(it, false) }
+
+                // Two-finger horizontal swipe switches language (classic Fleksy gesture)
+                if (sv.mFleksyTwoFingerLang && getActivePointerTrackerCount() >= 2 && absDx >= absDy) {
+                    for (tracker in sTrackers) {
+                        if (tracker.mKeySwipeAllowed) {
+                            tracker.mFullSwipeStarted = true
+                            tracker.getTimerProxy().cancelKeyTimersOf(tracker)
+                            tracker.mCurrentKey?.let { tracker.setReleasedKeyGraphics(it, false) }
+                        }
+                    }
+                    sListener.onCodeInput(KeyCode.LANGUAGE_SWITCH, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                    return
+                }
+
+                val direction = if (absDx >= absDy) {
+                    if (dX > 0) KeyboardActionListener.FLEKSY_RIGHT else KeyboardActionListener.FLEKSY_LEFT
+                } else {
+                    if (dY > 0) KeyboardActionListener.FLEKSY_DOWN else KeyboardActionListener.FLEKSY_UP
+                }
+                mInHorizontalSwipe = direction == KeyboardActionListener.FLEKSY_LEFT
+                sListener.onFleksySwipe(direction, 1)
+            } else if (mInHorizontalSwipe) {
+                // Continuous chained swipe-left deletes additional words smoothly
+                val chainStepPx = FLEKSY_CHAIN_DELETE_STEP_DP.dpToPx(Resources.getSystem())
+                if (mStartX - x >= chainStepPx) {
+                    mStartX = x
+                    sListener.onFleksySwipe(KeyboardActionListener.FLEKSY_LEFT, 1)
+                }
+            }
+            return
+        }
         if ((code == Constants.CODE_SPACE && hasSpaceSwipeAction) || sTouchpadModeActive || sPersistentTouchpadModeActive) {
             val dX = x - mStartX
             val dY = y - mStartY
@@ -1349,7 +1402,8 @@ class PointerTracker private constructor(
 
     companion object {
         private val TAG = PointerTracker::class.java.simpleName
-        private const val FLEKSY_SWIPE_THRESHOLD_DP = 30
+        private const val FLEKSY_SWIPE_THRESHOLD_DP = 24
+        private const val FLEKSY_CHAIN_DELETE_STEP_DP = 44
         private const val DEBUG_EVENT = false
         private const val DEBUG_MOVE_EVENT = false
         private const val DEBUG_LISTENER = false

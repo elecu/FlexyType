@@ -327,6 +327,36 @@ open class KeyboardView @JvmOverloads constructor(
         val params = keyDrawParams.mayCloneAndUpdateParams((key.height * mKeyScaleForText).toInt(), attr)
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE
 
+        val invisibleMode = if (this !is PopupKeysKeyboardView && this !is EmojiPageKeyboardView) {
+            Settings.getValues().mFleksyInvisibleMode
+        } else Settings.FLEKSY_INVISIBLE_OFF
+
+        if (invisibleMode == Settings.FLEKSY_INVISIBLE_FULL) {
+            if (key.isPressed && !key.isSpacer) {
+                paint.style = Paint.Style.FILL
+                paint.color = mColors.get(ColorType.ACCENT)
+                paint.alpha = 70
+                val cx = key.drawWidth * 0.5f
+                val cy = key.height * 0.5f
+                val r = min(key.drawWidth, key.height) * 0.42f
+                canvas.drawCircle(cx, cy, r, paint)
+                paint.alpha = 255
+            }
+            canvas.translate(-keyDrawX.toFloat(), -keyDrawY.toFloat())
+            return
+        }
+
+        if (invisibleMode == Settings.FLEKSY_INVISIBLE_MINIMAL) {
+            params.mAnimAlpha = if (key.isPressed) 220 else 72
+            if (!key.isSpacer && key.isPressed) {
+                val background = key.selectBackgroundDrawable(mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground)
+                onDrawKeyBackground(key, canvas, background)
+            }
+            onDrawKeyTopVisuals(key, canvas, paint, params)
+            canvas.translate(-keyDrawX.toFloat(), -keyDrawY.toFloat())
+            return
+        }
+
         if (!key.isSpacer) {
             val background = key.selectBackgroundDrawable(mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground)
             onDrawKeyBackground(key, canvas, background)

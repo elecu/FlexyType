@@ -413,6 +413,16 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val PREF_DELETE_SWIPE_WORD_BY_WORD = "delete_swipe_word_by_word"
         const val PREF_FULL_KEYBOARD_SWIPE = "full_keyboard_swipe"
         const val PREF_FULL_SWIPE_SWITCH_LANGUAGE = "full_swipe_switch_language"
+        const val PREF_FLEKSY_INVERT_VERTICAL = "fleksy_invert_vertical"
+        const val PREF_FLEKSY_INVISIBLE_MODE = "fleksy_invisible_mode"
+        const val FLEKSY_INVISIBLE_OFF = 0
+        const val FLEKSY_INVISIBLE_MINIMAL = 1
+        const val FLEKSY_INVISIBLE_FULL = 2
+        const val PREF_FLEKSY_HIDE_SPACEBAR = "fleksy_hide_spacebar"
+        const val PREF_FLEKSY_SIZE_PRESET = "fleksy_size_preset"
+        const val PREF_FLEKSY_TWO_FINGER_LANG = "fleksy_two_finger_lang"
+        const val PREF_FLEKSY_PHRASE_BANK = "fleksy_phrase_bank"
+        const val PREF_FLEKSY_SHOW_PHRASE_BAR = "fleksy_show_phrase_bar"
         const val PREF_AUTOSPACE_AFTER_PUNCTUATION = "autospace_after_punctuation"
         const val PREF_AUTOSPACE_AFTER_EMOJI = "autospace_after_emoji"
         const val PREF_AUTOSPACE_AFTER_SUGGESTION = "autospace_after_suggestion"
@@ -935,8 +945,27 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
 
         fun getCustomEmojiFontFile(context: Context): File = File(DeviceProtectedUtils.getFilesDir(context), "custom_emoji_font")
 
-        fun readDefaultLayoutName(type: LayoutType, prefs: SharedPreferences): String =
-            prefs.getString(PREF_LAYOUT_PREFIX + type.name, type.default) ?: type.default
+        fun readDefaultLayoutName(type: LayoutType, prefs: SharedPreferences): String {
+            if (type == LayoutType.FUNCTIONAL && prefs.getBoolean(PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)) {
+                return "functional_keys_no_spacebar"
+            }
+            return prefs.getString(PREF_LAYOUT_PREFIX + type.name, type.default) ?: type.default
+        }
+
+        fun applyFleksySizePreset(prefs: SharedPreferences, preset: String) {
+            val scale = when (preset) {
+                "small" -> 0.65f
+                "big" -> 0.92f
+                else -> 0.78f
+            }
+            val basePref = createPrefKeyForBooleanSettings(PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, findIndexOfDefaultSetting(false), 1)
+            val compactPref = getProfileAwarePrefKey(basePref, helium314.keyboard.latin.utils.ScreenProfile.COMPACT)
+            prefs.edit()
+                .putString(PREF_FLEKSY_SIZE_PRESET, preset)
+                .putFloat(basePref, scale)
+                .putFloat(compactPref, scale)
+                .apply()
+        }
 
         fun writeDefaultLayoutName(name: String?, type: LayoutType, prefs: SharedPreferences) {
             if (name == null)

@@ -4,6 +4,7 @@ package helium314.keyboard.keyboard
 import android.provider.UserDictionary
 import android.widget.Toast
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.SuggestedWords
@@ -11,15 +12,16 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.InputLogic
+import helium314.keyboard.latin.settings.Settings
 
 /**
- * Fleksy-style gestures on the letter keys:
- *  - swipe right: space (applies autocorrection) and shows the alternatives in the suggestion strip;
- *    a second swipe right after a word adds a full stop
- *  - swipe left:  delete the previous word
- *  - swipe down:  next alternative for the last word (or next punctuation mark after a full stop)
- *  - swipe up:    previous alternative; on the literal typed word, save it to the personal dictionary
- * The strip shows previous / current (highlighted, centre) / next while choosing.
+ * Fleksy-style gestures anywhere on the keyboard:
+ *  - swipe right: commit word + autocorrect + space (shows alternatives strip);
+ *                 second swipe right after a word inserts ". " and updates auto-caps
+ *  - swipe left:  delete the previous word (chained drag deletes word by word)
+ *  - swipe down:  next alternative for the last word, or next punctuation mark after ". "
+ *  - swipe up:    previous alternative, previous punctuation mark, or save/remove word in dictionary
+ * Vertical directions automatically invert when PREF_FLEKSY_INVERT_VERTICAL is enabled.
  */
 class FleksyGestureHandler(
     private val latinIME: LatinIME,
@@ -40,18 +42,30 @@ class FleksyGestureHandler(
     }
 
     fun onSwipe(direction: Int): Boolean {
-        when (direction) {
+        val invertVertical = Settings.getValues().mFleksyInvertVertical
+        val effectiveDir = when (direction) {
+            KeyboardActionListener.FLEKSY_DOWN -> if (invertVertical) KeyboardActionListener.FLEKSY_UP else KeyboardActionListener.FLEKSY_DOWN
+            KeyboardActionListener.FLEKSY_UP -> if (invertVertical) KeyboardActionListener.FLEKSY_DOWN else KeyboardActionListener.FLEKSY_UP
+            else -> direction
+        }
+        when (effectiveDir) {
             KeyboardActionListener.FLEKSY_RIGHT -> swipeRight()
-            KeyboardActionListener.FLEKSY_LEFT -> {
-                reset()
-                listener.onCodeInput(KeyCode.DELETE_WORD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
-            }
+            KeyboardActionListener.FLEKSY_LEFT -> swipeLeft()
             KeyboardActionListener.FLEKSY_DOWN -> swipeDown()
             KeyboardActionListener.FLEKSY_UP -> swipeUp()
             else -> return false
         }
         haptic()
+        AudioAndHapticFeedbackManager.getInstance().performAudioFeedback(
+            if (effectiveDir == KeyboardActionListener.FLEKSY_LEFT) KeyCode.DELETE else Constants.CODE_SPACE,
+            helium314.keyboard.event.HapticEvent.KEY_PRESS
+        )
         return true
+    }
+
+    private fun swipeLeft() {
+        reset()
+        listener.onCodeInput(KeyCode.DELETE_WORD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
     private fun swipeRight() {
@@ -71,7 +85,6 @@ class FleksyGestureHandler(
 
     private fun swipeDown() {
         if (inputLogic.wordComposer.isComposingWord()) {
-            // the autocorrected word is not the one wanted: commit and move straight to the next one
             commitWithSpace()
         }
         if (isStateValid()) {
@@ -79,12 +92,8 @@ class FleksyGestureHandler(
             return
         }
         reset()
-        // cycle punctuation: "word. |" -> "word, |" -> ...
-        val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
-        if (before.length == 2 && before[1] == ' ') {
-            val idx = PUNCTUATION.indexOf(before[0])
-            if (idx >= 0) replaceBeforeCursor(2, "${PUNCTUATION[(idx + 1) % PUNCTUATION.length]} ")
-        }
+        // Cycle punctuation forward: "word. |" -> "word, |" -> "word? |" -> ...
+        cyclePunctuation(step = 1)
     }
 
     private fun swipeUp() {
@@ -92,18 +101,34 @@ class FleksyGestureHandler(
             commitWithSpace()
         }
         if (isStateValid()) {
-            if (shownIndex > 0) showCandidate(shownIndex - 1) else saveWord(candidates[0])
+            if (shownIndex > 0) showCandidate(shownIndex - 1) else toggleDictionaryWord(candidates[0])
             return
         }
         reset()
-        lastWordBeforeTrailingSpace()?.let { saveWord(it) }
+        // If right after punctuation + space, cycle punctuation backward!
+        if (cyclePunctuation(step = -1)) return
+        // Otherwise save/toggle the previous word in personal dictionary
+        lastWordBeforeTrailingSpace()?.let { toggleDictionaryWord(it) }
+    }
+
+    private fun cyclePunctuation(step: Int): Boolean {
+        val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+        if (before.length == 2 && before[1] == ' ') {
+            val idx = PUNCTUATION.indexOf(before[0])
+            if (idx >= 0) {
+                val nextIdx = (idx + step + PUNCTUATION.length) % PUNCTUATION.length
+                replaceBeforeCursor(2, "${PUNCTUATION[nextIdx]} ")
+                return true
+            }
+        }
+        return false
     }
 
     /** Called when a word in the suggestion strip is tapped. Returns true if it was one of our alternatives. */
     fun onSuggestionTapped(word: String): Boolean {
         if (shownStrip == null || !isStateValid()) return false
         if (word == SAVE_MARKER) {
-            saveWord(candidates[0])
+            toggleDictionaryWord(candidates[0])
             return true
         }
         val idx = candidates.indexOf(word)
@@ -192,12 +217,22 @@ class FleksyGestureHandler(
         return body.substring(start).ifEmpty { null }
     }
 
-    private fun saveWord(word: String) {
+    private fun toggleDictionaryWord(word: String) {
         if (word.length < 2) return
         runCatching {
             val locale = RichInputMethodManager.getInstance().currentSubtypeLocale
-            UserDictionary.Words.addWord(latinIME, word, 250, null, locale)
-            Toast.makeText(latinIME, "\"$word\" ✓", Toast.LENGTH_SHORT).show()
+            val cr = latinIME.contentResolver
+            val deleted = cr.delete(
+                UserDictionary.Words.CONTENT_URI,
+                "${UserDictionary.Words.WORD} = ?",
+                arrayOf(word)
+            )
+            if (deleted > 0) {
+                Toast.makeText(latinIME, "\"$word\" ✕", Toast.LENGTH_SHORT).show()
+            } else {
+                UserDictionary.Words.addWord(latinIME, word, 250, null, locale)
+                Toast.makeText(latinIME, "\"$word\" ✓", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -208,9 +243,9 @@ class FleksyGestureHandler(
     }
 
     companion object {
-        private const val PUNCTUATION = ".,?!:;"
+        private const val PUNCTUATION = ".,?!:;-'\"()"
         private const val MAX_CANDIDATES = 8
-        /** Shown left of the typed word: swipe up (or tap it) to save the word. */
+        /** Shown left of the typed word: swipe up (or tap it) to save/remove the word. */
         private const val SAVE_MARKER = "+"
 
         @Volatile
