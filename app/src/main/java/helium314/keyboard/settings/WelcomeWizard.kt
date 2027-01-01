@@ -53,7 +53,6 @@ import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.permissions.PermissionsUtil
 import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.settings.dialogs.MultiListPickerDialog
 import helium314.keyboard.settings.WithSmallTitle
@@ -65,7 +64,6 @@ import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.LoadEmojiLibPreference
-import helium314.keyboard.settings.preferences.LoadGestureLibPreference
 import helium314.keyboard.settings.preferences.MultiSliderPreference
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
@@ -87,7 +85,6 @@ fun WelcomeWizard(
         else -> 3
     }
     var step by rememberSaveable { mutableIntStateOf(determineStep()) }
-    var requiresRestart by rememberSaveable { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     
@@ -323,7 +320,6 @@ fun WelcomeWizard(
                         val trigger = refreshTrigger // Force recomposition
                         val locale = helium314.keyboard.latin.RichInputMethodManager.getInstance().currentSubtype.locale
                         val emojiLibInstalled = java.io.File(helium314.keyboard.latin.utils.DictionaryInfoUtils.getCacheDirectoryForLocale(locale, ctx), "emoji_${locale.language}.dict").exists()
-                        val gestureLibInstalled = java.io.File(ctx.filesDir, "libjni_latinime.so").exists() || JniUtils.sHaveNativeGestureLib
 
                         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)) {
                             LoadEmojiLibPreference(
@@ -333,52 +329,6 @@ fun WelcomeWizard(
                             if (emojiLibInstalled) {
                                 Icon(painterResource(R.drawable.ic_setup_check), null, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp), tint = MaterialTheme.colorScheme.primary)
                             }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)) {
-                            LoadGestureLibPreference(
-                                title = stringResource(R.string.load_gesture_library),
-                                restartOnSuccess = false,
-                                onSuccess = { 
-                                    requiresRestart = true
-                                    refreshTrigger++ 
-                                }
-                            )
-                            if (gestureLibInstalled) {
-                                Icon(painterResource(R.drawable.ic_setup_check), null, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp), tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        var gestureEnabled by remember {
-                            mutableStateOf(ctx.prefs().getBoolean(Settings.PREF_GESTURE_INPUT, helium314.keyboard.latin.settings.Defaults.PREF_GESTURE_INPUT))
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.setup_enable_gesture_typing),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = stringResource(R.string.setup_gesture_typing_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                )
-                            }
-                            androidx.compose.material3.Switch(
-                                checked = gestureEnabled,
-                                onCheckedChange = { checked ->
-                                    gestureEnabled = checked
-                                    ctx.prefs().edit().putBoolean(Settings.PREF_GESTURE_INPUT, checked).apply()
-                                }
-                            )
                         }
                     }
                 } else if (step == 5) {
@@ -619,9 +569,6 @@ fun WelcomeWizard(
                                 }
                             }
                             finish()
-                            if (requiresRestart) {
-                                Runtime.getRuntime().exit(0)
-                            }
                         },
                         { step-- }
                     )

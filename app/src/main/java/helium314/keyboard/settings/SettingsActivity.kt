@@ -10,6 +10,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
@@ -167,7 +168,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             // Most screens (SearchScreen) use Scaffold.
                             // Android allows nested Scaffolds. The outer one can show the Snackbar.
                             
-                            androidx.compose.foundation.layout.Box(Modifier.padding(scaffoldPadding)) { 
+                            androidx.compose.foundation.layout.Box(Modifier.padding(scaffoldPadding).consumeWindowInsets(scaffoldPadding)) {
                                 SettingsNavHost(onClickBack = { this@SettingsActivity.finish() }, startDestination = startScreen)
                                 if (showWelcomeWizard) {
                                     WelcomeWizard(close = { showWelcomeWizard = false }, finish = this@SettingsActivity::finish)

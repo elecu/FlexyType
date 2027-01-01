@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- names of the themes in FleksyPalettes, looked up by theme id -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="theme_name_fleksy_true_black" translatable="false" tools:keep="@string/theme_name_fleksy_true_black">Fleksy True Black</string>
+    <string name="theme_name_fleksy_darkside" translatable="false" tools:keep="@string/theme_name_fleksy_darkside">Fleksy Darkside</string>
+    <string name="theme_name_fleksy_material_dark" translatable="false" tools:keep="@string/theme_name_fleksy_material_dark">Fleksy Material Dark</string>
+    <string name="theme_name_fleksy_slate" translatable="false" tools:keep="@string/theme_name_fleksy_slate">Fleksy Slate</string>
+    <string name="theme_name_fleksy_blueberry" translatable="false" tools:keep="@string/theme_name_fleksy_blueberry">Fleksy Blueberry</string>
+    <string name="theme_name_fleksy_blue_journey" translatable="false" tools:keep="@string/theme_name_fleksy_blue_journey">Fleksy Blue Journey</string>
+    <string name="theme_name_fleksy_emerald" translatable="false" tools:keep="@string/theme_name_fleksy_emerald">Fleksy Emerald</string>
+    <string name="theme_name_fleksy_forest_green" translatable="false" tools:keep="@string/theme_name_fleksy_forest_green">Fleksy Forest Green</string>
+    <string name="theme_name_fleksy_purple_haze" translatable="false" tools:keep="@string/theme_name_fleksy_purple_haze">Fleksy Purple Haze</string>
+    <string name="theme_name_fleksy_material_dream" translatable="false" tools:keep="@string/theme_name_fleksy_material_dream">Fleksy Material Dream</string>
+    <string name="theme_name_fleksy_midnight_purple" translatable="false" tools:keep="@string/theme_name_fleksy_midnight_purple">Fleksy Midnight Purple</string>
+    <string name="theme_name_fleksy_candyland" translatable="false" tools:keep="@string/theme_name_fleksy_candyland">Fleksy Candyland</string>
+    <string name="theme_name_fleksy_blood_red" translatable="false" tools:keep="@string/theme_name_fleksy_blood_red">Fleksy Blood Red</string>
+    <string name="theme_name_fleksy_red_snapper" translatable="false" tools:keep="@string/theme_name_fleksy_red_snapper">Fleksy Red Snapper</string>
+    <string name="theme_name_fleksy_sun_kiss" translatable="false" tools:keep="@string/theme_name_fleksy_sun_kiss">Fleksy Sun Kiss</string>
+    <string name="theme_name_fleksy_tangerine" translatable="false" tools:keep="@string/theme_name_fleksy_tangerine">Fleksy Tangerine</string>
+    <string name="theme_name_fleksy_gold" translatable="false" tools:keep="@string/theme_name_fleksy_gold">Fleksy Gold</string>
+    <string name="theme_name_fleksy_spring_green" translatable="false" tools:keep="@string/theme_name_fleksy_spring_green">Fleksy Spring Green</string>
+    <string name="theme_name_fleksy_teal_dream" translatable="false" tools:keep="@string/theme_name_fleksy_teal_dream">Fleksy Teal Dream</string>
+    <string name="theme_name_fleksy_lagoon" translatable="false" tools:keep="@string/theme_name_fleksy_lagoon">Fleksy Lagoon</string>
+    <string name="theme_name_fleksy_liquid_sky" translatable="false" tools:keep="@string/theme_name_fleksy_liquid_sky">Fleksy Liquid Sky</string>
+    <string name="theme_name_fleksy_lavender" translatable="false" tools:keep="@string/theme_name_fleksy_lavender">Fleksy Lavender</string>
+    <string name="theme_name_fleksy_pastel_pink" translatable="false" tools:keep="@string/theme_name_fleksy_pastel_pink">Fleksy Pastel Pink</string>
+    <string name="theme_name_fleksy_lightside" translatable="false" tools:keep="@string/theme_name_fleksy_lightside">Fleksy Lightside</string>
+    <string name="theme_name_fleksy_material_light" translatable="false" tools:keep="@string/theme_name_fleksy_material_light">Fleksy Material Light</string>
+</resources>

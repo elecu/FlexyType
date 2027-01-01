@@ -172,6 +172,8 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
     /** interprets key width -1, adjusts row size to nicely fit on screen, adds spacers if necessary */
     private fun setReasonableWidths(bassKeyParams: List<List<KeyParams>>, functionalKeys: List<Pair<List<KeyParams>, List<KeyParams>>>): ArrayList<ArrayList<KeyParams>> {
         val keysInRows = ArrayList<ArrayList<KeyParams>>()
+        // without Fleksy's V shape the letters are spread: each letter row fills the keyboard with keys of the same size
+        val spreadLetters = !Settings.getValues().mFleksyVShape && params.mId.isAlphabetKeyboard && !params.isHexagonal
         // expand width = -1 keys and make sure rows fit on screen, insert spacers if necessary
         bassKeyParams.forEachIndexed { i, keys ->
             val (functionalKeysLeft, functionalKeysRight) = functionalKeys[i]
@@ -179,6 +181,11 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             val varWidthKeys = mutableListOf<KeyParams>()
             var totalWidth = 0f
             val allKeys = (functionalKeysLeft + keys + functionalKeysRight)
+            if (spreadLetters && keys.isNotEmpty() && allKeys.none { it.isSpacer }) {
+                allKeys.forEach { it.mWidth = 1f / allKeys.size }
+                keysInRows.add(ArrayList(allKeys))
+                return@forEachIndexed
+            }
             allKeys.forEach {
                 if (it.mWidth == -1f) varWidthKeys.add(it)
                 else totalWidth += it.mWidth
@@ -216,7 +223,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
 
         // adjust last normal row key widths to be aligned with row above, assuming a reasonably close-to-default alpha / symbol layout
         // like in original layouts, e.g. for nordic and swiss layouts
-        if (params.isHexagonal || !params.mId.isAlphaOrSymbolKeyboard || bassKeyParams.size < 3 || bassKeyParams.last().isNotEmpty())
+        if (spreadLetters || params.isHexagonal || !params.mId.isAlphaOrSymbolKeyboard || bassKeyParams.size < 3 || bassKeyParams.last().isNotEmpty())
             return keysInRows
         val lastNormalRow = bassKeyParams[bassKeyParams.lastIndex - 1]
         val rowAboveLast = bassKeyParams[bassKeyParams.lastIndex - 2]

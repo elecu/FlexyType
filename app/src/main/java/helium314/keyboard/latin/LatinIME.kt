@@ -39,6 +39,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
@@ -92,6 +93,7 @@ import helium314.keyboard.latin.utils.createInputMethodPickerDialog
 import helium314.keyboard.latin.utils.getDisplayContext
 import helium314.keyboard.latin.utils.isBrightColor
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.removePinnedKey
 import helium314.keyboard.latin.utils.updateSoftInputWindowLayoutParameters
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
@@ -113,6 +115,7 @@ import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeState
 import helium314.keyboard.latin.translation.TranslationModelImporter
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.voice.VoiceInputManager
 import helium314.keyboard.latin.voice.VoicePluginManager
@@ -240,9 +243,22 @@ class LatinIME : InputMethodService(),
             .apply()
     }
 
+    /** Removes what used to be on the top bar by default, as the old default is stored in the preferences. */
+    private fun simplifyTopBarOnce() {
+        val prefs = DeviceProtectedUtils.getSharedPreferences(this)
+        if (prefs.getBoolean("flexy_simple_top_bar", false)) return
+        removePinnedKey(prefs, ToolbarKey.CLIPBOARD)
+        removePinnedKey(prefs, ToolbarKey.TEXT_EDIT)
+        prefs.edit {
+            remove(Settings.PREF_FLEKSY_TOP_BAR_PAGES)
+            putBoolean("flexy_simple_top_bar", true)
+        }
+    }
+
     override fun onCreate() {
         sInstance = this
         applyFlexyCleanDefaultsOnce()
+        simplifyTopBarOnce()
         KeyboardIconsSet.instance.loadIcons(this)
         richImm = RichInputMethodManager.getInstance()
         AudioAndHapticFeedbackManager.init(this)
@@ -1036,6 +1052,7 @@ class LatinIME : InputMethodService(),
         }
         clipboardHistoryManager.onWindowHidden()
         ProofreadHelper.cancelCurrentJob()
+        inputLogic.closeProofreadReview()
         val fkm = floatingKeyboardManager
         if (fkm != null) {
             if (!settings.current.mRememberFloatingKeyboard) {
@@ -1066,6 +1083,7 @@ class LatinIME : InputMethodService(),
             keyboardSwitcher.hideOcrPanels()
         }
         ProofreadHelper.cancelCurrentJob()
+        inputLogic.closeProofreadReview()
         voiceInputManager?.takeIf { it.isRecording() }?.stopVoice()
         updateVoiceKeepScreenOn(VoiceInputManager.VoiceState.IDLE)
         otpSuggestionManager.stop()
@@ -1636,7 +1654,6 @@ class LatinIME : InputMethodService(),
 
     fun onStartBatchInput() {
         if (!JniUtils.sHaveNativeGestureLib) {
-            keyboardSwitcher.showToast(getString(R.string.load_gesture_library), true)
             inputLogic.onCancelBatchInput(handler)
             return
         }

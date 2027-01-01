@@ -6,7 +6,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.R
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.screens.createAboutSettings
@@ -173,7 +172,6 @@ object SettingsWithoutKey {
     const val REMEMBER_FLOATING_KEYBOARD = "remember_floating_keyboard"
     const val FLOATING_KEYBOARD_LANDSCAPE = "floating_keyboard_landscape"
     const val DEBUG_SETTINGS = "screen_debug"
-    const val LOAD_GESTURE_LIB = "load_gesture_library"
     const val BACKGROUND_IMAGE = "background_image"
     const val BACKGROUND_IMAGE_LANDSCAPE = "background_image_landscape"
     const val CUSTOM_FONT = "custom_font"

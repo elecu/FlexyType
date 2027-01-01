@@ -366,7 +366,7 @@ val defaultToolbarPref by lazy {
 }
 
 val defaultPinnedToolbarPref by lazy {
-    val pinnedDefault = listOf(VOICE, PROOFREAD, CLIPBOARD, TEXT_EDIT)
+    val pinnedDefault = listOf(VOICE, PROOFREAD)
 
     entries.filterNot { it in excludedKeys }.joinToString(Separators.ENTRY) {
         it.name + Separators.KV + (it in pinnedDefault)

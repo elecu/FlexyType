@@ -6,6 +6,9 @@
 
 package helium314.keyboard.latin.inputlogic
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
 import android.text.InputType
@@ -57,6 +60,7 @@ import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.FleksyLearningLog
 import helium314.keyboard.latin.utils.ProofreadHelper
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.RecapitalizeStatus
@@ -118,7 +122,7 @@ class InputLogic(
     private var mLastSpanReclaimTime = 0L
 
     private var mAutoCommitSequenceNumber = 1
-    private var mTextBeforeProofread: String? = null
+    private var mProofreadReview: ProofreadReview? = null
     private var mTextBeforeTranslate: String? = null
 
     private val mInputLogicHandler = InputLogicHandler(mLatinIME.mHandler, this)
@@ -267,6 +271,7 @@ class InputLogic(
         keyboardShiftMode: Int,
         handler: LatinIME.UIHandler
     ): InputTransaction {
+        closeProofreadReview()
         val rawText = event.textToCommit.toString()
         val text = performSpecificTldProcessingOnTextInput(rawText)
         val inputTransaction = InputTransaction(
@@ -406,6 +411,7 @@ class InputLogic(
         keyboardShiftMode: Int,
         handler: LatinIME.UIHandler
     ): InputTransaction {
+        if (event.keyCode != KeyCode.SHIFT) closeProofreadReview()
         mWordBeingCorrectedByCursor = null
         mResumedWordStart = -1
         mResumedWordEnd = -1
@@ -604,46 +610,50 @@ class InputLogic(
         mLatinIME.onTextInput(clipboardContent)
     }
 
+    /** Text before the cursor, selected text, and text after the cursor. */
+    private fun readTextParts(): Triple<String, String, String> {
+        val maxChars = 60000
+        fun read(what: String, read: () -> CharSequence?) = try {
+            read()?.toString()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get $what: $e")
+            null
+        }
+        val before = read("text before cursor") { mConnection.getTextBeforeCursor(maxChars, 0) }
+        val selected = if (mConnection.hasSelection()) read("selected text") { mConnection.getSelectedText(0) } else null
+        val after = read("text after cursor") { mConnection.getTextAfterCursor(maxChars, 0) }
+            ?: read("text after cursor (retry)") { mConnection.getTextAfterCursor(2048, 0) }
+        return Triple(before.orEmpty(), selected.orEmpty(), after.orEmpty())
+    }
+
+    private fun readWholeText() = readTextParts().let { it.first + it.second + it.third }
+
+    private fun showToast(resId: Int) = KeyboardSwitcher.getInstance().showToast(mLatinIME.getString(resId), false)
+
+    /**
+     * Asks the AI for corrections and lets the user decide which ones to apply.
+     * Every outcome is reported to the user, otherwise the key seems to do nothing.
+     */
     private fun handleProofread() {
         Log.i(TAG, "handleProofread() called")
         if (ProofreadHelper.isOperationInProgress) {
             Log.i(TAG, "Cancelling current proofreading operation")
             ProofreadHelper.cancelCurrentOperation()
+            showToast(R.string.proofread_cancelled)
             return
         }
-        val textToProofread: String
-        val hasSelection = mConnection.hasSelection()
+        // the typed word must be normal text, otherwise replacing text would only replace this word
+        mConnection.finishComposingText()
+        resetComposingState(true)
 
-        if (hasSelection) {
-            val selectedText = mConnection.getSelectedText(0)
-            textToProofread = selectedText?.toString() ?: ""
-            Log.i(TAG, "Proofreading selected text: ${textToProofread.length} chars")
-        } else {
-            val maxChars = 60000
-            var textBefore: CharSequence? = null
-            var textAfter: CharSequence? = null
-            try {
-                textBefore = mConnection.getTextBeforeCursor(maxChars, 0)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to get text before cursor: $e")
-            }
-            try {
-                textAfter = mConnection.getTextAfterCursor(maxChars, 0)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to get text after cursor: $e")
-                try {
-                    textAfter = mConnection.getTextAfterCursor(2048, 0)
-                } catch (e2: Exception) {
-                    Log.e(TAG, "Failed to get text after cursor (retry): $e2")
-                }
-            }
-            val before = textBefore?.toString() ?: ""
-            val after = textAfter?.toString() ?: ""
-            textToProofread = before + after
-            mConnection.selectAll()
-        }
+        val (before, selected, after) = readTextParts()
+        val hasSelection = selected.isNotEmpty()
+        val wholeText = before + selected + after
+        val textToProofread = if (hasSelection) selected else wholeText
+        val textStart = if (hasSelection) before.length else 0
+        // not 0 if the text before the cursor is too long to be read completely
+        val origin = (mConnection.expectedSelectionStart - before.length).coerceAtLeast(0)
 
-        mTextBeforeProofread = textToProofread
         val targetEditorInfo = getCurrentInputEditorInfo()
         val targetPackage = targetEditorInfo?.packageName
         val targetFieldId = targetEditorInfo?.fieldId
@@ -653,42 +663,85 @@ class InputLogic(
             textToProofread,
             hasSelection,
             onSuccess = { proofreadText ->
-                if (!mLatinIME.isInputViewShown || !mConnection.isConnected()) {
-                    Log.w(TAG, "Input view hidden or disconnected during proofread, ignoring result")
-                    return@proofreadAsync
-                }
                 val currentEditor = getCurrentInputEditorInfo()
-                if (currentEditor?.packageName != targetPackage || currentEditor?.fieldId != targetFieldId) {
-                    Log.w(TAG, "Target editor changed during proofread, ignoring result")
-                    return@proofreadAsync
-                }
-                val textBefore = mTextBeforeProofread
-                if (proofreadText.isNotEmpty() && proofreadText != textBefore) {
-                    if (textBefore != null && textBefore.length > 20 && proofreadText.length < textBefore.length * 0.3) {
-                        Log.w(TAG, "Proofread result suspiciously short (${proofreadText.length} vs ${textBefore.length}), aborting replacement to prevent truncation data loss")
-                        KeyboardSwitcher.getInstance().showToast(mLatinIME.getString(R.string.proofread_output_truncated), false)
-                        if (!hasSelection) {
-                            val len = textBefore.length
-                            mConnection.setSelection(len, len)
-                        }
-                        return@proofreadAsync
-                    }
-                    if (hasSelection) {
-                        mConnection.commitText(proofreadText, 1)
-                    } else {
-                        mConnection.replaceEntireText(proofreadText)
-                    }
+                val fixes = ProofreadReview.findFixes(textToProofread, proofreadText)
+                    .map { it.copy(start = it.start + textStart) }
+                if (!mLatinIME.isInputViewShown || !mConnection.isConnected()
+                    || currentEditor?.packageName != targetPackage || currentEditor?.fieldId != targetFieldId
+                    || readWholeText() != wholeText
+                ) {
+                    Log.w(TAG, "Text or editor changed during proofread, ignoring result")
+                    showToast(R.string.proofread_text_changed)
+                } else if (proofreadText.isBlank() || fixes.isEmpty()) {
+                    showToast(R.string.proofread_no_changes)
+                } else if (textToProofread.length > 20 && proofreadText.length < textToProofread.length * 0.3) {
+                    Log.w(TAG, "Proofread result suspiciously short (${proofreadText.length} vs ${textToProofread.length}), ignoring it to prevent truncation data loss")
+                    showToast(R.string.proofread_output_truncated)
                 } else {
-                    if (!hasSelection) {
-                        val len = textBefore?.length ?: 0
-                        mConnection.setSelection(len, len)
-                    }
+                    startProofreadReview(ProofreadReview(wholeText, fixes, origin), proofreadText)
                 }
             },
             onError = { errorMessage ->
                 Log.e(TAG, "Proofreading error: $errorMessage")
             }
         )
+    }
+
+    private fun startProofreadReview(review: ProofreadReview, proofreadText: String) {
+        mProofreadReview = review
+        val isShown = KeyboardSwitcher.getInstance().showProofreadReview(
+            review.fixes.map { it.label },
+            onAccept = { acceptProofreadFixes(listOf(it)) },
+            onCopy = { copyProofreadText(review.fixes[it].replacement.trim()) },
+            onAcceptAll = { acceptProofreadFixes(review.pending) },
+            onCopyAll = { copyProofreadText(proofreadText) },
+            onClose = { closeProofreadReview() },
+        )
+        if (isShown) return
+        // without the bar there is no way to ask, but the result should not be lost
+        closeProofreadReview()
+        copyProofreadText(proofreadText)
+    }
+
+    private fun acceptProofreadFixes(indices: List<Int>) {
+        val review = mProofreadReview ?: return
+        if (indices.isEmpty()) return closeProofreadReview()
+        if (!mConnection.isConnected() || readWholeText() != review.currentText) {
+            showToast(R.string.proofread_text_changed)
+            closeProofreadReview()
+            return
+        }
+        mConnection.finishComposingText()
+        resetComposingState(true)
+        val (start, end, text) = review.accept(indices)
+        val newCursor = review.origin + start + text.length
+        mConnection.beginBatchEdit()
+        mConnection.setSelection(review.origin + start, review.origin + end)
+        mConnection.commitText(text, 1)
+        // continue typing where the text ends
+        if (review.pending.isEmpty() && newCursor < review.origin + review.currentText.length)
+            mConnection.setSelection(review.origin + review.currentText.length, review.origin + review.currentText.length)
+        mConnection.endBatchEdit()
+        if (review.pending.isEmpty()) closeProofreadReview()
+    }
+
+    private fun copyProofreadText(text: String) {
+        val clipboard = mLatinIME.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+        showToast(R.string.proofread_copied)
+    }
+
+    /** Ends the review, fixes that have not been accepted are discarded. */
+    fun closeProofreadReview() {
+        val review = mProofreadReview ?: return
+        mProofreadReview = null
+        KeyboardSwitcher.getInstance().hideProofreadReview()
+        // only what the user agrees with is a mistake to learn from
+        if (!review.hasAccepted) return
+        val record = FleksyLearningLog.recordCorrection(mLatinIME, review.original, review.currentText)
+        if (record.shortDiff.isBlank()) return
+        if (record.isRelapse) KeyboardSwitcher.getInstance().showToast("Again (×${record.timesMade}): ${record.shortDiff}", false)
+        else if (record.isRepeat) KeyboardSwitcher.getInstance().showToast("Note (×${record.timesMade}): ${record.shortDiff}", false)
     }
 
     private fun handleTranslate() {
@@ -777,6 +830,7 @@ class InputLogic(
             },
             onError = { errorMessage ->
                 Log.e(TAG, "Translation error: $errorMessage")
+                if (!hasSelection) mConnection.setSelection(textToTranslate.length, textToTranslate.length)
             }
         )
     }
@@ -1920,6 +1974,16 @@ class InputLogic(
         if (lastTwo[length - 1].code != Constants.CODE_SPACE) {
             return false
         }
+        if (inputTransaction.settingsValues.mFleksyDoubleSpaceCycle && SpaceState.DOUBLE == inputTransaction.spaceState) {
+            // further spaces after the double-space period: ". " -> ", " -> "? " -> ...
+            val next = FleksyPunctuation.next(lastTwo[length - 2]) ?: return false
+            mConnection.deleteTextBeforeCursor(2)
+            mConnection.commitText("$next ", 1)
+            startDoubleSpacePeriodCountdown(inputTransaction)
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
+            inputTransaction.setRequiresUpdateSuggestions()
+            return true
+        }
         val firstCodePoint = if (Character.isSurrogatePair(lastTwo[0], lastTwo[1])) {
             Character.codePointAt(lastTwo, length - 3)
         } else {
@@ -1930,6 +1994,8 @@ class InputLogic(
             mConnection.deleteTextBeforeCursor(1)
             val textToInsert = inputTransaction.settingsValues.mSpacingAndPunctuations.mSentenceSeparatorAndSpace
             mConnection.commitText(textToInsert, 1)
+            if (inputTransaction.settingsValues.mFleksyDoubleSpaceCycle)
+                startDoubleSpacePeriodCountdown(inputTransaction)
             inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
             inputTransaction.setRequiresUpdateSuggestions()
             return true
@@ -3078,6 +3144,7 @@ class InputLogic(
             },
             onError = { errorMessage ->
                 Log.e(TAG, "Custom AI Error: $errorMessage")
+                if (!hasSelection && !shouldAppend) mConnection.setSelection(textToProcess.length, textToProcess.length)
                 KeyboardSwitcher.getInstance().showToast(mLatinIME.getString(R.string.ai_error_format, errorMessage), true)
             }
         )

@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.content.ContextCompat
 import helium314.keyboard.accessibility.AccessibilityUtils
 import helium314.keyboard.accessibility.MainKeyboardAccessibilityDelegate
 import helium314.keyboard.compat.locale
@@ -36,6 +37,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.*
 import java.util.Locale
 import java.util.WeakHashMap
+import kotlin.math.min
 
 class MainKeyboardView @JvmOverloads constructor(
     context: Context,
@@ -56,6 +58,7 @@ class MainKeyboardView @JvmOverloads constructor(
     private val mLanguageOnSpacebarTextShadowRadius: Float
     private val mLanguageOnSpacebarTextShadowColor: Int
     private val mIncognitoIcon: Drawable?
+    private val mSpacebarLogo: Drawable?
 
     private val mAltCodeKeyWhileTypingFadeoutAnimator: ObjectAnimator?
     private val mAltCodeKeyWhileTypingFadeinAnimator: ObjectAnimator?
@@ -133,6 +136,7 @@ class MainKeyboardView @JvmOverloads constructor(
 
         mLanguageOnSpacebarHorizontalMargin = resources.getDimension(R.dimen.config_language_on_spacebar_horizontal_margin).toInt()
         mIncognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)?.apply { colors.setColor(this, ColorType.SPACE_BAR_TEXT) }
+        mSpacebarLogo = ContextCompat.getDrawable(context, R.drawable.ic_launcher_monochrome_vector)?.mutate()?.apply { setTint(mLanguageOnSpacebarTextColor) }
     }
 
     override fun setHardwareAcceleratedDrawingEnabled(enabled: Boolean) {
@@ -446,7 +450,8 @@ class MainKeyboardView @JvmOverloads constructor(
         super.onDrawKeyTopVisuals(key, canvas, paint, params)
         if (key.code == Constants.CODE_SPACE) {
             if (Settings.getValues().mIncognitoModeEnabled && mIncognitoIcon != null) drawIncognitoOnSpacebar(key, canvas)
-            if (mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) drawLanguageOnSpacebar(key, canvas, paint)
+            if (Settings.getValues().mFleksySpacebarLogo) drawLogoOnSpacebar(key, canvas)
+            else if (mLanguageOnSpacebarFormatType != LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) drawLanguageOnSpacebar(key, canvas, paint)
             if (key.isLongPressEnabled && mHasMultipleEnabledIMEsOrSubtypes) drawKeyPopupHint(key, canvas, paint, params)
         } else if (key.code == KeyCode.LANGUAGE_SWITCH) {
             drawKeyPopupHint(key, canvas, paint, params)
@@ -527,6 +532,17 @@ class MainKeyboardView @JvmOverloads constructor(
         canvas.drawText(spaceText, width / 2f, baseline - descent, paint)
         paint.clearShadowLayer()
         paint.textScaleX = 1.0f
+    }
+
+    /** The logo takes the place of the language name. */
+    private fun drawLogoOnSpacebar(key: Key, canvas: Canvas) {
+        val logo = mSpacebarLogo ?: return
+        // the drawing fills only about 40% of the launcher icon
+        val size = (min(key.width, key.height) * 1.35f).toInt()
+        val x = (key.width - size) / 2
+        val y = (key.height - size) / 2 - size / 30 // the drawing is slightly below the center of the icon
+        logo.setBounds(x, y, x + size, y + size)
+        logo.draw(canvas)
     }
 
     private fun drawIncognitoOnSpacebar(key: Key, canvas: Canvas) {

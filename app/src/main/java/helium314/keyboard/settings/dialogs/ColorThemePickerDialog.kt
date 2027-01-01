@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.ColorSetting
+import helium314.keyboard.keyboard.FleksyCustomThemes
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
@@ -240,6 +241,7 @@ private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected:
                     content = { Text(stringResource(R.string.delete_confirmation, item)) },
                     onConfirmed = {
                         showDialog = false
+                        FleksyCustomThemes.deleteImage(ctx, item)
                         prefs.edit {
                             remove(Settings.PREF_USER_COLORS_PREFIX + item)
                             remove(Settings.PREF_USER_ALL_COLORS_PREFIX + item)

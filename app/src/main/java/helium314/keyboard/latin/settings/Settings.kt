@@ -31,6 +31,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.utils.FleksyFonts
 import helium314.keyboard.latin.utils.BitmapUtils
 import helium314.keyboard.latin.utils.CenterCropDrawable
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
@@ -268,7 +269,8 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
             val context = mContext
             if (context != null) {
                 try {
-                    sCachedTypeface = Typeface.createFromFile(getCustomFontFile(context))
+                    sCachedTypeface = FleksyFonts.load(context, mPrefs?.getString(PREF_FLEKSY_FONT, Defaults.PREF_FLEKSY_FONT))
+                        ?: Typeface.createFromFile(getCustomFontFile(context))
                 } catch (ignored: Exception) {
                 }
             }
@@ -426,6 +428,21 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val PREF_FLEKSY_SWIPE_THRESHOLD_DP = "fleksy_swipe_threshold_dp"
         const val PREF_FLEKSY_PHRASE_BANK = "fleksy_phrase_bank"
         const val PREF_FLEKSY_SHOW_PHRASE_BAR = "fleksy_show_phrase_bar"
+        const val PREF_FLEKSY_V_SHAPE = "fleksy_v_shape"
+        const val PREF_FLEKSY_SHOW_HOMEROW = "fleksy_show_homerow"
+        const val PREF_FLEKSY_POPUP_SHAPE = "fleksy_popup_shape"
+        const val PREF_FLEKSY_POPUP_EFFECT = "fleksy_popup_effect"
+        const val PREF_FLEKSY_FONT = "fleksy_font"
+        const val PREF_FLEKSY_PREDICTION_ANIMATION = "fleksy_prediction_animation"
+        const val PREF_FLEKSY_SPACEBAR_LOGO = "fleksy_spacebar_logo"
+        const val PREF_FLEKSY_SWIPE_RIGHT = "fleksy_swipe_right"
+        const val PREF_FLEKSY_SWIPE_LEFT = "fleksy_swipe_left"
+        const val PREF_FLEKSY_SWIPE_UP = "fleksy_swipe_up"
+        const val PREF_FLEKSY_SWIPE_DOWN = "fleksy_swipe_down"
+        const val PREF_FLEKSY_DOUBLE_SPACE_CYCLE = "fleksy_double_space_cycle"
+        const val PREF_FLEKSY_CASE_SENSITIVE_LAYOUT = "fleksy_case_sensitive_layout"
+        const val PREF_FLEKSY_TOP_BAR_PAGES = "fleksy_top_bar_pages"
+        const val PREF_FLEKSY_LAUNCHER_APPS = "fleksy_launcher_apps"
         const val PREF_AUTOSPACE_AFTER_PUNCTUATION = "autospace_after_punctuation"
         const val PREF_AUTOSPACE_AFTER_EMOJI = "autospace_after_emoji"
         const val PREF_AUTOSPACE_AFTER_SUGGESTION = "autospace_after_suggestion"
@@ -959,17 +976,28 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
                     "language" -> return "functional_keys_magic_language"
                     "voice" -> return "functional_keys_magic_voice"
                     "settings" -> return "functional_keys_magic_settings"
+                    "autocorrect" -> return "functional_keys_magic_autocorrect"
                 }
             }
             return prefs.getString(PREF_LAYOUT_PREFIX + type.name, type.default) ?: type.default
         }
 
+        /**
+         * Keyboard height steps, smallest first, as (id, label, height scale). Relative heights follow
+         * Fleksy's seven sizes; "small", "medium" and "big" are also values stored by older versions.
+         */
+        val FLEKSY_SIZE_PRESETS = listOf(
+            Triple("xxs", "XX Small", 0.41f),
+            Triple("xs", "Extra Small", 0.50f),
+            Triple("small", "Small", 0.60f),
+            Triple("medium", "Medium", 0.78f),
+            Triple("big", "Large", 0.96f),
+            Triple("xl", "Extra Large", 1.06f),
+            Triple("xxl", "XX Large", 1.15f),
+        )
+
         fun applyFleksySizePreset(prefs: SharedPreferences, preset: String) {
-            val scale = when (preset) {
-                "small" -> 0.65f
-                "big" -> 0.92f
-                else -> 0.78f
-            }
+            val scale = FLEKSY_SIZE_PRESETS.firstOrNull { it.first == preset }?.third ?: 0.78f
             val basePref = createPrefKeyForBooleanSettings(PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, findIndexOfDefaultSetting(false), 1)
             val compactPref = getProfileAwarePrefKey(basePref, helium314.keyboard.latin.utils.ScreenProfile.COMPACT)
             prefs.edit()

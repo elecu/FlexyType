@@ -600,6 +600,7 @@ private fun getCategoryForPrefKey(key: String): BackupCategory {
         || key.startsWith("user_colors_") 
         || key.startsWith("user_all_colors_")
         || key.startsWith("user_more_colors_")
+        || key.startsWith("user_theme_")
         || key.startsWith("keyboard_height_scale")
         || key.startsWith("bottom_padding_scale")
         || key.startsWith("side_padding_scale")

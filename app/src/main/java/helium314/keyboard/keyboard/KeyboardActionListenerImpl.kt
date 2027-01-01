@@ -251,7 +251,12 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 }
                 return
             }
-            KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
+            KeyCode.TOGGLE_AUTOCORRECT -> {
+                settings.toggleAutoCorrect()
+                keyboardSwitcher.mainKeyboardView?.invalidateAllKeys() // the key shows whether it's enabled
+                keyboardSwitcher.suggestionStripView?.updateToolbarButtonsActivatedState()
+                return
+            }
             KeyCode.TOGGLE_AUTO_CAP, KeyCode.TOGGLE_FORCE_AUTO_CAPS -> {
                 if (primaryCode == KeyCode.TOGGLE_AUTO_CAP) settings.toggleAutoCapitalization()
                 else settings.toggleForceAutoCapitalization()

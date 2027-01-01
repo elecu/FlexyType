@@ -12,6 +12,7 @@ import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.inputlogic.FleksyPunctuation
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -45,6 +46,7 @@ class FleksyGestureHandler(
     }
 
     fun onSwipe(direction: Int, steps: Int = 1): Boolean {
+        if (steps != 2 && !isSwipeEnabled(direction)) return false
         if (steps == 3 && direction == KeyboardActionListener.FLEKSY_RIGHT) {
             // Flick Right & Hold -> remove the trailing space added on initial flick right (if any) and trigger Enter/Search/Send
             reset()
@@ -84,55 +86,53 @@ class FleksyGestureHandler(
         return true
     }
 
+    private fun isSwipeEnabled(direction: Int): Boolean {
+        val sv = Settings.getValues()
+        return when (direction) {
+            KeyboardActionListener.FLEKSY_RIGHT -> sv.mFleksySwipeRight
+            KeyboardActionListener.FLEKSY_LEFT -> sv.mFleksySwipeLeft
+            KeyboardActionListener.FLEKSY_UP -> sv.mFleksySwipeUp
+            KeyboardActionListener.FLEKSY_DOWN -> sv.mFleksySwipeDown
+            else -> true
+        }
+    }
+
     /**
      * Classic Fleksy 2-finger vertical gesture:
-     * Swipe down: Big -> Medium -> Small -> Minimal 30% -> Invisible 0%
-     * Swipe up:   Invisible 0% -> Minimal 30% -> Small -> Medium -> Big
+     * Swipe down: one size smaller; from the smallest size: Minimal 30% -> Invisible 0%
+     * Swipe up:   Invisible 0% -> Minimal 30% -> visible, then one size larger
      */
     private fun handleTwoFingerVerticalSwipe(isDown: Boolean) {
         val prefs = latinIME.prefs()
         val invMode = prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE)
-        val size = prefs.getString(Settings.PREF_FLEKSY_SIZE_PRESET, Defaults.PREF_FLEKSY_SIZE_PRESET) ?: "medium"
+        val stored = prefs.getString(Settings.PREF_FLEKSY_SIZE_PRESET, Defaults.PREF_FLEKSY_SIZE_PRESET)
+        val sizes = Settings.FLEKSY_SIZE_PRESETS
+        val index = sizes.indexOfFirst { it.first == stored }.takeIf { it >= 0 }
+            ?: sizes.indexOfFirst { it.first == Defaults.PREF_FLEKSY_SIZE_PRESET }
+
+        fun setInvisibleMode(mode: Int, label: String): String {
+            prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, mode) }
+            return label
+        }
+        fun setSize(newIndex: Int): String {
+            val (id, label) = sizes[newIndex]
+            Settings.applyFleksySizePreset(prefs, id)
+            return "Size: $label"
+        }
 
         val label: String = if (isDown) {
             when {
-                invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "big" -> {
-                    Settings.applyFleksySizePreset(prefs, "medium")
-                    "Size: Medium"
-                }
-                invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "medium" -> {
-                    Settings.applyFleksySizePreset(prefs, "small")
-                    "Size: Small"
-                }
-                invMode == Settings.FLEKSY_INVISIBLE_OFF -> {
-                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
-                    "Minimal"
-                }
-                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
-                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_FULL) }
-                    "Invisible"
-                }
+                invMode == Settings.FLEKSY_INVISIBLE_OFF && index > 0 -> setSize(index - 1)
+                invMode == Settings.FLEKSY_INVISIBLE_OFF -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_MINIMAL, "Minimal")
+                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_FULL, "Invisible")
                 else -> "Invisible"
             }
         } else {
             when {
-                invMode == Settings.FLEKSY_INVISIBLE_FULL -> {
-                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
-                    "Minimal"
-                }
-                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
-                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_OFF) }
-                    "Visible"
-                }
-                size == "small" -> {
-                    Settings.applyFleksySizePreset(prefs, "medium")
-                    "Size: Medium"
-                }
-                size == "medium" -> {
-                    Settings.applyFleksySizePreset(prefs, "big")
-                    "Size: Large"
-                }
-                else -> "Size: Large"
+                invMode == Settings.FLEKSY_INVISIBLE_FULL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_MINIMAL, "Minimal")
+                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> setInvisibleMode(Settings.FLEKSY_INVISIBLE_OFF, "Visible")
+                index < sizes.lastIndex -> setSize(index + 1)
+                else -> "Size: ${sizes[index].second}"
             }
         }
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
@@ -155,6 +155,9 @@ class FleksyGestureHandler(
         if (before.length == 2 && before[1] == ' ' && Character.isLetterOrDigit(before[0])) {
             // "word |" -> "word. |"
             replaceBeforeCursor(1, ". ")
+        } else if (Settings.getValues().mFleksyDoubleSpaceCycle && before.length == 2 && before[1] == ' '
+            && FleksyPunctuation.next(before[0]) != null) {
+            replaceBeforeCursor(2, "${FleksyPunctuation.next(before[0])} ")
         } else {
             listener.onCodeInput(Constants.CODE_SPACE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
         }

@@ -6,9 +6,12 @@
 
 package helium314.keyboard.keyboard.internal
 
+import android.graphics.Color
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
+import helium314.keyboard.keyboard.FleksyPalettes
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.CoordinateUtils
@@ -25,6 +28,8 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
     private val mFreeKeyPreviewViews = ArrayDeque<KeyPreviewView>()
     private val mShowingKeyPreviewViews = HashMap<Key, KeyPreviewView>()
     private val mDismissingKeyPreviewViews = HashSet<KeyPreviewView>()
+    private var mFireworksView: PopupFireworksView? = null
+    private var mRainbowHue = 0f
 
     fun getKeyPreviewView(key: Key, placerView: ViewGroup): KeyPreviewView {
         val showingView = mShowingKeyPreviewViews.remove(key)
@@ -111,6 +116,22 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
         val keyPreviewView = getKeyPreviewView(key, placerView)
         placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin)
         showKeyPreview(key, keyPreviewView)
+        if (Settings.getValues().mFleksyPopupEffect == PopupShapeDrawable.EFFECT_FIREWORKS)
+            showFireworks(key, keyboardOrigin, placerView)
+    }
+
+    private fun showFireworks(key: Key, keyboardOrigin: IntArray, placerView: ViewGroup) {
+        val view = mFireworksView?.takeIf { it.parent === placerView } ?: PopupFireworksView(placerView.context).also {
+            placerView.addView(it, ViewLayoutUtils.newLayoutParam(placerView,
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            mFireworksView = it
+        }
+        view.burst(
+            CoordinateUtils.x(keyboardOrigin) + key.drawX + key.drawWidth / 2f,
+            CoordinateUtils.y(keyboardOrigin) + key.y - key.height * 0.4f,
+            key.height * 1.1f,
+            Settings.getAnimationDuration(450)
+        )
     }
 
     private fun placeKeyPreview(
@@ -130,9 +151,13 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
         val keyHeight = key.height
 
         val stemHeight = keyHeight
-        val bubbleHeight = (keyHeight * 0.85f * heightScale).roundToInt().coerceAtLeast(18.dpToPx(keyPreviewView.resources))
+        val shape = settingsValues.mFleksyPopupShape
+        val isRound = shape == PopupShapeDrawable.CIRCLE || shape == PopupShapeDrawable.HEART
+        val bubbleHeight = (keyHeight * (if (isRound) 1.05f else 0.85f) * heightScale).roundToInt()
+            .coerceAtLeast(18.dpToPx(keyPreviewView.resources))
         val previewHeight = stemHeight + bubbleHeight
-        val previewWidth = (keyDrawWidth * widthScale).roundToInt().coerceAtLeast(24.dpToPx(keyPreviewView.resources))
+        val previewWidth = if (isRound) bubbleHeight
+            else (keyDrawWidth * widthScale).roundToInt().coerceAtLeast(24.dpToPx(keyPreviewView.resources))
 
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams, previewWidth, bubbleHeight)
 
@@ -153,7 +178,19 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
         val hasPopupKeys = key.popupKeys != null
         keyPreviewView.setPreviewBackground(hasPopupKeys, keyPreviewPosition)
         val colors = settingsValues.mColors
-        colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND)
+        val isRainbow = settingsValues.mFleksyPopupEffect == PopupShapeDrawable.EFFECT_RAINBOW
+        if (shape == PopupShapeDrawable.DEFAULT && !isRainbow) {
+            colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND)
+        } else {
+            val color = if (isRainbow) nextRainbowColor() else colors.get(ColorType.ACTION_KEY_BACKGROUND)
+            val radiusPx = (if (radiusDp >= 0f) radiusDp else 5f) * keyPreviewView.resources.displayMetrics.density
+            keyPreviewView.background = PopupShapeDrawable(shape, color, bubbleHeight, radiusPx)
+            // nothing is drawn below the shape, so the whole letter has to fit inside
+            val maxTextSize = bubbleHeight * (if (isRound) 0.55f else 0.65f)
+            if (keyPreviewView.textSize > maxTextSize)
+                keyPreviewView.setTextSize(TypedValue.COMPLEX_UNIT_PX, maxTextSize)
+            keyPreviewView.setTextColor(FleksyPalettes.textFor(color))
+        }
         keyPreviewView.setPreviewGeometry(previewWidth, previewHeight, stemHeight, radiusDp, colors)
         mParams.setGeometry(keyPreviewView)
 
@@ -173,6 +210,22 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
         keyPreviewView.translationY = 0f
         keyPreviewView.alpha = 1f
         mShowingKeyPreviewViews[key] = keyPreviewView
+        if (Settings.getValues().mFleksyPopupShape == PopupShapeDrawable.HEART) {
+            // one heartbeat
+            val duration = Settings.getAnimationDuration(90)
+            if (duration > 0L) {
+                keyPreviewView.scaleX = 0.8f
+                keyPreviewView.scaleY = 0.8f
+                keyPreviewView.animate().scaleX(1.12f).scaleY(1.12f).setDuration(duration).withEndAction {
+                    keyPreviewView.animate().scaleX(1f).scaleY(1f).setDuration(duration).start()
+                }.start()
+            }
+        }
+    }
+
+    private fun nextRainbowColor(): Int {
+        mRainbowHue = (mRainbowHue + 27f) % 360f
+        return Color.HSVToColor(floatArrayOf(mRainbowHue, 0.75f, 0.95f))
     }
 
     fun clear() {
@@ -192,6 +245,7 @@ class KeyPreviewChoreographer(private val mParams: KeyPreviewDrawParams) {
             view.translationY = 0f
             view.alpha = 1f
         }
+        mFireworksView?.clear()
         mShowingKeyPreviewViews.clear()
         mDismissingKeyPreviewViews.clear()
         mFreeKeyPreviewViews.clear()

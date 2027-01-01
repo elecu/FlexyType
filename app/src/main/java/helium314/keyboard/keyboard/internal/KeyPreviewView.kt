@@ -16,6 +16,8 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
 import helium314.keyboard.keyboard.Key
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.toFleksyCase
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.settings.Settings
@@ -50,12 +52,15 @@ open class KeyPreviewView @JvmOverloads constructor(
         setCompoundDrawables(null, null, null, null)
         setTextColor(drawParams.mPreviewTextColor)
         val baseSize = key.selectPreviewTextSize(drawParams) * Settings.getValues().mFontSizeMultiplier
-        val maxSize = if (bubbleHeight > 0) (bubbleHeight - 8.dpToPx(resources)).toFloat() else Float.MAX_VALUE
+        val maxSize = if (bubbleHeight > 0) minOf((bubbleHeight - 8.dpToPx(resources)).toFloat(), bubbleHeight * 0.75f) // leave space for descenders
+            else Float.MAX_VALUE
         val targetSize = if (maxSize > 0f) minOf(baseSize, maxSize) else baseSize
         setTextSize(TypedValue.COMPLEX_UNIT_PX, targetSize)
         typeface = mTypeface ?: key.selectPreviewTypeface(drawParams)
         val contentWidth = if (previewWidth > 0) previewWidth - 8.dpToPx(resources) else -1
-        setTextAndScaleX(key.previewLabel, contentWidth)
+        val keyboardId = KeyboardSwitcher.getInstance().keyboard?.mId
+        val label = key.previewLabel
+        setTextAndScaleX(if (keyboardId == null) label else label?.toFleksyCase(keyboardId), contentWidth)
     }
 
     private fun setTextAndScaleX(text: String?, contentWidth: Int = -1) {

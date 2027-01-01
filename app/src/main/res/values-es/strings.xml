@@ -881,7 +881,13 @@
     <string name="floating">Flotante</string>
     <string name="proofread">Revisar</string>
     <string name="proofread_loading">Revisando…</string>
+    <string name="proofread_no_changes">Nada que corregir</string>
+    <string name="proofread_cancelled">Revisión cancelada</string>
+    <string name="proofread_text_changed">El texto cambió mientras tanto, corrección no aplicada</string>
     <string name="proofread_success">Texto revisado</string>
+    <string name="proofread_accept_all">✓ Todo</string>
+    <string name="proofread_copied">Copiado</string>
+    <string name="proofread_review_hint">Toca una corrección para aplicarla, mantén pulsado para copiarla</string>
     <string name="proofread_error">Revisión fallida: %s</string>
     <string name="proofread_no_text">No hay texto para revisar</string>
     <string name="proofread_no_api_key">Clave API de Gemini no configurada. Ve a Ajustes → Integración de AI.</string>

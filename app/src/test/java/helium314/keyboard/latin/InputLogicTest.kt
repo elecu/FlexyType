@@ -39,6 +39,7 @@ import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.InputLogic
+import helium314.keyboard.latin.inputlogic.ProofreadReview
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
@@ -108,6 +109,25 @@ class InputLogicTest {
         ShadowLog.stream = System.out
     }
 
+    @Test fun proofreadFixesAreAppliedOnlyWhenAccepted() {
+        reset()
+        val original = "helo my wrld it are fine"
+        setText(original)
+        val review = ProofreadReview(original, ProofreadReview.findFixes(original, "hello my world it is fine"), 0)
+        InputLogic::class.java.getDeclaredField("mProofreadReview").apply { isAccessible = true }.set(inputLogic, review)
+        val accept = InputLogic::class.java.getDeclaredMethod("acceptProofreadFixes", List::class.java).apply { isAccessible = true }
+        assertEquals(original, getText())
+        accept.invoke(inputLogic, listOf(1))
+        assertEquals("helo my world it are fine", getText())
+        accept.invoke(inputLogic, listOf(0, 2))
+        assertEquals("hello my world it is fine", getText())
+        input('s')
+        assertEquals("hello my world it is fines", getText())
+        // the review is over after typing
+        accept.invoke(inputLogic, listOf(0))
+        assertEquals("hello my world it is fines", getText())
+    }
+
     @Test fun inputCode() {
         reset()
         input('c')
@@ -131,12 +151,12 @@ class InputLogicTest {
                 Triple(-10079, Settings.PREF_AUTO_CAP, true),
                 Triple(-10080, Settings.PREF_FORCE_AUTO_CAPS, false)
             )) {
-                val before = latinIME.prefs().all.toMap()
+                val before = currentPrefs()
                 repeat(2) { pass ->
                     Mockito.clearInvocations(state)
                     latinIME.keyboardActionListener.onCodeInput(code, 0, 0, false)
                     val enabled = if (pass == 0) !initial else initial
-                    assertEquals(before + (pref to enabled), latinIME.prefs().all)
+                    assertEquals(before + (pref to enabled), currentPrefs())
                     assertEquals(if (pref == Settings.PREF_AUTO_CAP) enabled else true, settingsValues.mAutoCap)
                     assertEquals(if (pref == Settings.PREF_FORCE_AUTO_CAPS) enabled else false, settingsValues.mForceAutoCaps)
                     val caps = if (settingsValues.mAutoCap) TextUtils.CAP_MODE_SENTENCES else 0
@@ -175,9 +195,9 @@ class InputLogicTest {
                 })
                 Mockito.`when`(view.keyboard).thenReturn(keyboard)
                 for (code in listOf(-10079, -10080)) {
-                    val before = latinIME.prefs().all.toMap()
+                    val before = currentPrefs()
                     latinIME.keyboardActionListener.onCodeInput(code, 0, 0, false)
-                    assertTrue(before != latinIME.prefs().all)
+                    assertTrue(before != currentPrefs())
                     assertEquals(keyboard, switcher.keyboard)
                 }
             }
@@ -229,10 +249,10 @@ class InputLogicTest {
             latinIME.onStartInputInternal(editorInfo, false)
             latinIME.onStartInputViewInternal(editorInfo, false)
             assertTrue(settingsValues.mAutoCorrectEnabled)
-            val before = latinIME.prefs().all.toMap()
+            val before = currentPrefs()
             latinIME.keyboardActionListener.onCodeInput(-10079, 0, 0, false)
             latinIME.keyboardActionListener.onCodeInput(-10080, 0, 0, false)
-            assertEquals(before + mapOf(Settings.PREF_AUTO_CAP to false, Settings.PREF_FORCE_AUTO_CAPS to true), latinIME.prefs().all)
+            assertEquals(before + mapOf(Settings.PREF_AUTO_CAP to false, Settings.PREF_FORCE_AUTO_CAPS to true), currentPrefs())
             assertFalse(settingsValues.mAutoCap)
             assertTrue(settingsValues.mForceAutoCaps)
             assertTrue(settingsValues.mAutoCorrectEnabled)
@@ -486,6 +506,7 @@ class InputLogicTest {
 
     @Test fun testHelloHowAreYouSuggestionsBackspaceTwice() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true) }
         chainInput("hello how are ")
         pickSuggestion("you")
         functionalKeyPress(KeyCode.DELETE)
@@ -985,6 +1006,7 @@ class InputLogicTest {
 
     @Test fun autospace() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         setText("hello")
         input('.')
         input('a')
@@ -998,6 +1020,7 @@ class InputLogicTest {
 
     @Test fun autospaceButWithTextAfter() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         setText("hello there")
         setCursorPosition(5) // after hello
         input('.')
@@ -1063,16 +1086,19 @@ class InputLogicTest {
 
     @Test fun urlDetectionThings() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("...h")
         assertEquals("...h", text)
         assertEquals("h", composingText)
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla..")
         assertEquals("bla..", text)
         assertEquals("", composingText)
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla.c")
         assertEquals("bla.c", text)
@@ -1091,6 +1117,7 @@ class InputLogicTest {
 
     @Test fun stripSeparatorsBeforeAddingToHistoryWithURLDetection() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("example.com.")
         assertEquals("example.com.", composingText)
@@ -1210,6 +1237,7 @@ class InputLogicTest {
 
     @Test fun `intermediate commit in text field without protocol and with URL detection`() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla.com/img.jpg")
         assertEquals("bla", lastAddedWord)
@@ -1372,6 +1400,27 @@ class InputLogicTest {
         assertEquals("\"this i", text)
     }
 
+    @Test fun `more spaces after double space change the punctuation only if enabled`() {
+        reset()
+        chainInput("hello")
+        input(' ')
+        input(' ')
+        assertEquals("hello. ", text)
+        input(' ')
+        assertEquals("hello.  ", text)
+
+        reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_FLEKSY_DOUBLE_SPACE_CYCLE, true) }
+        chainInput("hello")
+        input(' ')
+        input(' ')
+        assertEquals("hello. ", text)
+        input(' ')
+        assertEquals("hello, ", text)
+        input(' ')
+        assertEquals("hello? ", text)
+    }
+
     @Test fun `double space results in period and space, and delete removes the period`() {
         reset()
         chainInput("hello")
@@ -1471,6 +1520,7 @@ class InputLogicTest {
 
     @Test fun `revert autocorrect on delete`() {
         reset()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true) }
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
         chainInput("hullo")
         getAutocorrectedWithSpaceAfter("hello", "hullo")
@@ -1811,6 +1861,9 @@ class InputLogicTest {
             .first { it.languageTag == "en-US" })
         setText("") // (re)sets selection and composing word for the English subtype
     }
+
+    /** Without the mark written in background when a dictionary has been extracted, which can happen at any time. */
+    private fun currentPrefs() = latinIME.prefs().all.filterKeys { !it.startsWith("pref_extracted_asset_") }
 
     private fun chainInput(text: String) = text.forEach { input(it.code) }
 

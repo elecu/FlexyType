@@ -5,6 +5,13 @@
  */
 package helium314.keyboard.latin.suggestions
 
+import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.utils.FleksyPhraseBank
+import android.widget.ImageView
+import android.os.SystemClock
+import android.graphics.Paint
+import android.graphics.Canvas
+import android.content.Intent
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import java.util.Locale
@@ -149,7 +156,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var stripSwipeStartX = 0f
     private var stripSwipeStartY = 0f
     private var stripSwipeConsumed = false
-    private var fleksyTopBarPage = 0 // 0 = suggestions, 1 = editor, 2 = hotkeys, 3 = tools
+    private var fleksyTopBarPage = FleksyTopBarPage.SUGGESTIONS
+    private var fleksyPageDotsUntil = 0L
+    private var appBarPackage: String? = null // the app the launcher page offers to add
+    private val fleksyPageDotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var lastAnimatedSuggestions: List<String> = emptyList()
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
@@ -587,6 +598,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setToolbarVisibility(shouldShow, saveState = false)
         }
         updateSplitToolbarState()
+        hideSuggestionsBelowFleksyBar()
+        animateChangedSuggestions()
     }
 
     fun pickSuggestionByVisualPosition(positionInStrip: Int): Boolean {
@@ -678,12 +691,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Change proofread key icon to cancel/close icon
         val closeIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.CLOSE_HISTORY.name.lowercase(java.util.Locale.US), context)
         if (closeIcon != null) {
-            val proofreadKey = toolbar.findViewWithTag<ImageButton>(ToolbarKey.PROOFREAD)
-                ?: pinnedKeys.findViewWithTag<ImageButton>(ToolbarKey.PROOFREAD)
-            proofreadKey?.setImageDrawable(closeIcon)
-            if (proofreadKey != null) {
-                Settings.getValues().mColors.setColor(proofreadKey, ColorType.TOOL_BAR_KEY)
-            }
+            setProofreadKeyIcon(closeIcon)
         }
         
         // Get accent color from theme (GESTURE_TRAIL is the accent color)
@@ -703,6 +711,89 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
     }
 
+    private var proofreadReview: View? = null
+
+    /** Covers the whole bar with the corrections: tap applies one, long press copies it. */
+    fun showProofreadReview(
+        fixes: List<String>, onAccept: (Int) -> Unit, onCopy: (Int) -> Unit,
+        onAcceptAll: () -> Unit, onCopyAll: () -> Unit, onClose: () -> Unit
+    ) {
+        hideProofreadReview()
+        dismissMoreSuggestionsPanel()
+        val colors = Settings.getValues().mColors
+        val textColor = colors.get(ColorType.KEY_TEXT)
+        fun chip(label: CharSequence, hasBackground: Boolean, onClick: (View) -> Unit) = TextView(context).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            maxLines = 1
+            maxWidth = 260.dpToPx(resources)
+            ellipsize = TextUtils.TruncateAt.END
+            val horizontal = 10.dpToPx(resources)
+            setPadding(horizontal, 0, horizontal, 0)
+            if (hasBackground) background = GradientDrawable().apply {
+                setColor(colors.get(ColorType.FUNCTIONAL_KEY_BACKGROUND))
+                setStroke(1.dpToPx(resources), (textColor and 0x00FFFFFF) or 0x55000000)
+                cornerRadius = 14.dpToPx(resources).toFloat()
+            }
+            val margin = if (hasBackground) 3.dpToPx(resources) else 0
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
+                .apply { setMargins(margin, margin * 2, margin, margin * 2) }
+            setOnClickListener {
+                AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
+                onClick(it)
+            }
+        }
+        val chips = LinearLayout(context)
+        fixes.forEachIndexed { i, fix ->
+            chips.addView(chip(fix, true) {
+                chips.removeView(it)
+                onAccept(i)
+            }.apply {
+                setOnLongClickListener {
+                    onCopy(i)
+                    true
+                }
+            })
+        }
+        val bar = LinearLayout(context).apply {
+            id = R.id.proofread_review
+            setBackgroundColor(colors.get(ColorType.STRIP_BACKGROUND) or 0xFF000000.toInt())
+            isClickable = true // nothing below should be touched
+            addView(chip("✕", false) { onClose() }.apply { contentDescription = context.getString(android.R.string.cancel) })
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                isFillViewport = true
+                addView(chips, LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            addView(chip(context.getString(android.R.string.copy), false) { onCopyAll() })
+            addView(chip(context.getString(R.string.proofread_accept_all), false) { onAcceptAll() }.apply {
+                typeface = Typeface.DEFAULT_BOLD
+            })
+        }
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, height.takeIf { it > 0 } ?: LayoutParams.MATCH_PARENT))
+        proofreadReview = bar
+        if (!context.prefs().getBoolean(PREF_REVIEW_HINT_SHOWN, false)) {
+            context.prefs().edit().putBoolean(PREF_REVIEW_HINT_SHOWN, true).apply()
+            KeyboardSwitcher.getInstance().showToast(context.getString(R.string.proofread_review_hint), false)
+        }
+    }
+
+    fun hideProofreadReview() {
+        proofreadReview?.let { removeView(it) }
+        proofreadReview = null
+    }
+
+    // the key can be in the toolbar and pinned at the same time
+    private fun setProofreadKeyIcon(icon: Drawable) {
+        for (group in listOf(toolbar, pinnedKeys)) {
+            val key = group.findViewWithTag<ImageButton>(ToolbarKey.PROOFREAD) ?: continue
+            key.setImageDrawable(icon.constantState?.newDrawable()?.mutate() ?: icon)
+            Settings.getValues().mColors.setColor(key, ColorType.TOOL_BAR_KEY)
+        }
+    }
+
     /**
      * Hides the pulse border loading animation.
      */
@@ -718,12 +809,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Restore proofread key icon
         val proofreadIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.PROOFREAD.name.lowercase(java.util.Locale.US), context)
         if (proofreadIcon != null) {
-            val proofreadKey = toolbar.findViewWithTag<ImageButton>(ToolbarKey.PROOFREAD)
-                ?: pinnedKeys.findViewWithTag<ImageButton>(ToolbarKey.PROOFREAD)
-            proofreadKey?.setImageDrawable(proofreadIcon)
-            if (proofreadKey != null) {
-                Settings.getValues().mColors.setColor(proofreadKey, ColorType.TOOL_BAR_KEY)
-            }
+            setProofreadKeyIcon(proofreadIcon)
         }
     }
 
@@ -1092,6 +1178,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onInterceptTouchEvent(motionEvent: MotionEvent): Boolean {
+        if (proofreadReview != null) return false
         // Fleksy-style horizontal swipe on the top bar to switch between Suggestions / Hotkeys / Tools
         when (motionEvent.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1337,39 +1424,147 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         disarmDeleteMode()
 
         updateSplitToolbarState()
+        hideSuggestionsBelowFleksyBar()
     }
 
     private fun cycleFleksyTopBar(step: Int) {
-        fleksyTopBarPage = (fleksyTopBarPage + step + 4) % 4
+        val pages = FleksyTopBarPage.getEnabled(context)
+        // the current page may have been disabled in the meantime, then start at the suggestions
+        val current = pages.indexOf(fleksyTopBarPage).coerceAtLeast(0)
+        fleksyTopBarPage = pages[(current + step + pages.size) % pages.size]
         AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_PRESS)
-        when (fleksyTopBarPage) {
-            0 -> {
-                isToolbarManuallyOpen = false
-                setToolbarVisibility(false, saveState = false)
-                fleksyPhraseBarContainer?.isVisible = false
-                fleksyEditorBar?.isVisible = false
-                suggestionsStrip.isVisible = true
-            }
-            1 -> {
-                // Authentic Fleksy 5-slot EditorExtensionBar: [All] [Copy] [ ⇄ Cursor ] [Paste] [Cut]
-                isToolbarManuallyOpen = false
-                setToolbarVisibility(false, saveState = false)
-                fleksyPhraseBarContainer?.isVisible = false
-                showFleksyEditorBar()
-            }
-            2 -> {
-                isToolbarManuallyOpen = false
-                setToolbarVisibility(false, saveState = false)
-                fleksyEditorBar?.isVisible = false
-                showFleksyPhraseBarForce()
-            }
-            3 -> {
-                fleksyPhraseBarContainer?.isVisible = false
-                fleksyEditorBar?.isVisible = false
-                isToolbarManuallyOpen = true
-                setToolbarVisibility(true, saveState = false)
-            }
+
+        fleksyPhraseBarContainer?.isVisible = false
+        fleksyEditorBar?.isVisible = false
+        isToolbarManuallyOpen = fleksyTopBarPage == FleksyTopBarPage.TOOLS
+        setToolbarVisibility(isToolbarManuallyOpen, saveState = false)
+        val shownView: View? = when (fleksyTopBarPage) {
+            FleksyTopBarPage.SUGGESTIONS -> suggestionsStrip.also { it.isVisible = true }
+            FleksyTopBarPage.TOOLS -> toolbarContainer
+            else -> showFleksyBar()
         }
+        slideIn(shownView, step)
+        fleksyPageDotsUntil = SystemClock.uptimeMillis() + PAGE_DOTS_DURATION_MS
+        invalidate()
+    }
+
+    /** Fills and shows the bar belonging to the current page, for all pages that are neither suggestions nor tools. */
+    private fun showFleksyBar(): View? {
+        val isScrollable = fleksyTopBarPage == FleksyTopBarPage.HOTKEYS || fleksyTopBarPage == FleksyTopBarPage.APPS
+        when (fleksyTopBarPage) {
+            FleksyTopBarPage.EDITOR -> showFleksyEditorBar()
+            FleksyTopBarPage.NUMBERS -> showFleksyNumberBar()
+            FleksyTopBarPage.HOTKEYS -> populatePhraseBar(fleksyPhraseBar ?: return null, FleksyPhraseBank.getPhrases(context))
+            FleksyTopBarPage.APPS -> populateAppBar(fleksyPhraseBar ?: return null)
+            else -> return null
+        }
+        suggestionsStrip.isVisible = false
+        pinnedKeys.isVisible = false // the bars need the space
+        fleksyPhraseBarContainer?.isVisible = isScrollable
+        fleksyEditorBar?.isVisible = !isScrollable
+        return if (isScrollable) fleksyPhraseBarContainer?.also { it.scrollTo(0, 0) } else fleksyEditorBar
+    }
+
+    private fun slideIn(view: View?, step: Int) {
+        val duration = Settings.getAnimationDuration(140)
+        if (view == null || duration <= 0L || !isAttachedToWindow) return
+        view.animate().cancel()
+        view.translationX = width * 0.3f * step
+        view.alpha = 0f
+        view.animate().translationX(0f).alpha(1f).setDuration(duration).setInterpolator(TOOLBAR_INTERPOLATOR).start()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val remaining = fleksyPageDotsUntil - SystemClock.uptimeMillis()
+        if (remaining <= 0) return
+        // shortly after changing pages, show where we are
+        val pages = FleksyTopBarPage.getEnabled(context)
+        val radius = 1.5f.times(resources.displayMetrics.density)
+        val distance = radius * 5
+        var x = (width - distance * (pages.size - 1)) / 2
+        fleksyPageDotPaint.color = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        for (page in pages) {
+            fleksyPageDotPaint.alpha = if (page == fleksyTopBarPage) 255 else 90
+            canvas.drawCircle(x, height - radius * 1.5f, radius, fleksyPageDotPaint)
+            x += distance
+        }
+        postInvalidateDelayed(remaining)
+    }
+
+    private fun showFleksyNumberBar() {
+        val bar = fleksyEditorBar ?: return
+        bar.removeAllViews()
+        val color = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        for (digit in "1234567890") {
+            bar.addView(TextView(context).apply {
+                text = digit.toString()
+                gravity = Gravity.CENTER
+                setTextColor(color)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+                typeface = Settings.getInstance().customTypeface ?: Typeface.DEFAULT
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener { view ->
+                    AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(digit.code, view, HapticEvent.KEY_PRESS)
+                    listener.onCodeInput(digit.code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                }
+            })
+        }
+    }
+
+    /** Tap opens an app, long press removes it, + adds the app the keyboard is used in. */
+    private fun populateAppBar(bar: LinearLayout) {
+        bar.removeAllViews()
+        val packageManager = context.packageManager
+        val size = 34.dpToPx(resources)
+        val margin = 7.dpToPx(resources)
+        fun params() = LinearLayout.LayoutParams(size, size).apply { setMargins(margin, 0, margin, 0) }
+        val apps = FleksyTopBarPage.getApps(context)
+        for (app in apps) {
+            val icon = runCatching { packageManager.getApplicationIcon(app) }.getOrNull() ?: continue // uninstalled
+            bar.addView(ImageView(context).apply {
+                setImageDrawable(icon)
+                contentDescription = runCatching {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0))
+                }.getOrNull() ?: app
+                layoutParams = params()
+                setOnClickListener { view ->
+                    AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(Constants.CODE_SPACE, view, HapticEvent.KEY_PRESS)
+                    if (isDeviceLocked(context)) return@setOnClickListener
+                    val intent = packageManager.getLaunchIntentForPackage(app)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (intent != null) runCatching { context.startActivity(intent) }
+                }
+                setOnLongClickListener {
+                    FleksyTopBarPage.setApps(context, FleksyTopBarPage.getApps(context) - app)
+                    populateAppBar(bar)
+                    true
+                }
+            })
+        }
+        val currentApp = LatinIME.getInstance()?.currentInputEditorInfo?.packageName
+        appBarPackage = currentApp
+        fun textView(content: String) = TextView(context).apply {
+            text = content
+            gravity = Gravity.CENTER
+            setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, size).apply { setMargins(margin, 0, margin, 0) }
+        }
+        // adding the keyboard itself would only open its settings
+        if (currentApp == null || currentApp == context.packageName || currentApp in apps
+            || packageManager.getLaunchIntentForPackage(currentApp) == null) {
+            if (bar.childCount == 0) bar.addView(textView("App shortcuts: open the keyboard in an app to add it here"))
+            return
+        }
+        val appName = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(currentApp, 0))
+        }.getOrNull() ?: currentApp
+        bar.addView(textView("+ Shortcut to $appName").apply {
+            setOnClickListener {
+                FleksyTopBarPage.setApps(context, FleksyTopBarPage.getApps(context) + currentApp)
+                populateAppBar(bar)
+            }
+        })
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1387,6 +1582,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val tv = TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER
+                maxLines = 1
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                 typeface = Typeface.DEFAULT_BOLD
@@ -1442,22 +1638,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         addEditorButton("◀  Cursor  ▶", 2f, true, KeyCode.NOT_SPECIFIED)
         addEditorButton("Paste", 1f, false, KeyCode.CLIPBOARD_PASTE)
         addEditorButton("Cut", 1f, false, KeyCode.CLIPBOARD_CUT)
-
-        suggestionsStrip.isVisible = false
-        bar.isVisible = true
-    }
-
-    private fun showFleksyPhraseBarForce() {
-        val container = fleksyPhraseBarContainer ?: return
-        val bar = fleksyPhraseBar ?: return
-        val phrases = helium314.keyboard.latin.utils.FleksyPhraseBank.getPhrases(context)
-        if (phrases.isEmpty()) {
-            cycleFleksyTopBar(1)
-            return
-        }
-        populatePhraseBar(bar, phrases)
-        suggestionsStrip.isVisible = false
-        container.isVisible = true
     }
 
     private fun populatePhraseBar(bar: LinearLayout, phrases: List<String>) {
@@ -1500,30 +1680,54 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun updateFleksyPhraseBarVisibility(hasSuggestions: Boolean) {
         val container = fleksyPhraseBarContainer ?: return
         val bar = fleksyPhraseBar ?: return
-        if (hasSuggestions) {
-            fleksyTopBarPage = 0
-            container.isVisible = false
-            fleksyEditorBar?.isVisible = false
+        // typing brings back the suggestions, except for pages that are useful while typing
+        if (hasSuggestions && isFleksyBarPage() && fleksyTopBarPage != FleksyTopBarPage.NUMBERS) {
+            fleksyTopBarPage = FleksyTopBarPage.SUGGESTIONS
+            suggestionsStrip.isVisible = !toolbarContainer.isVisible
+            val sv = Settings.getValues()
+            pinnedKeys.isVisible = !sv.mSplitToolbar && !toolbarContainer.isVisible
+                && sv.mToolbarMode != ToolbarMode.SUGGESTION_STRIP && !isDeviceLocked(context)
+        }
+        val isCovered = toolbarContainer.isVisible || isTranslateLanguageSelectorVisible
+        if (!isCovered && isFleksyBarPage()) {
+            // it's already there if only the suggestions changed
+            val isShowing = container.isVisible || fleksyEditorBar?.isVisible == true
+            val isOtherApp = fleksyTopBarPage == FleksyTopBarPage.APPS
+                && appBarPackage != LatinIME.getInstance()?.currentInputEditorInfo?.packageName
+            if (!isShowing || isOtherApp) showFleksyBar()
             return
         }
-        if (fleksyTopBarPage == 1) {
-            container.isVisible = false
-            showFleksyEditorBar()
-            return
-        }
-        val show = (Settings.getValues().mFleksyShowPhraseBar || fleksyTopBarPage == 2) && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
-        if (!show) {
-            container.isVisible = false
-            return
-        }
-        val phrases = helium314.keyboard.latin.utils.FleksyPhraseBank.getPhrases(context)
-        if (phrases.isEmpty()) {
-            container.isVisible = false
-            return
-        }
+        fleksyEditorBar?.isVisible = false
+        val phrases = if (Settings.getValues().mFleksyShowPhraseBar && !isCovered && !hasSuggestions)
+            FleksyPhraseBank.getPhrases(context) else emptyList()
+        container.isVisible = phrases.isNotEmpty()
+        if (phrases.isEmpty()) return
         populatePhraseBar(bar, phrases)
         suggestionsStrip.isVisible = false
-        container.isVisible = true
+    }
+
+    /** Other code shows the suggestions when the toolbar is closed, but they share the space with our bars. */
+    private fun hideSuggestionsBelowFleksyBar() {
+        if (fleksyPhraseBarContainer?.isVisible == true || fleksyEditorBar?.isVisible == true)
+            suggestionsStrip.isVisible = false
+        if (isFleksyBarPage()) pinnedKeys.isVisible = false
+    }
+
+    private fun isFleksyBarPage() = fleksyTopBarPage != FleksyTopBarPage.SUGGESTIONS && fleksyTopBarPage != FleksyTopBarPage.TOOLS
+
+    private fun animateChangedSuggestions() {
+        if (!Settings.getValues().mFleksyPredictionAnimation) return
+        val words = (0 until suggestedWords.size().coerceAtMost(3)).map { suggestedWords.getWord(it) }
+        if (words == lastAnimatedSuggestions) return
+        lastAnimatedSuggestions = words
+        val duration = Settings.getAnimationDuration(130)
+        if (duration <= 0L || !suggestionsStrip.isVisible) return
+        wordViews.filter { it.parent === suggestionsStrip }.forEachIndexed { index, view ->
+            view.animate().cancel()
+            view.translationY = height * 0.35f
+            view.alpha = 0f
+            view.animate().translationY(0f).alpha(1f).setStartDelay(index * 20L).setDuration(duration).start()
+        }
     }
 
     private fun removeAllDebugInfoViews() {
@@ -2135,6 +2339,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     companion object {
+        private const val PAGE_DOTS_DURATION_MS = 1200L
+        private const val PREF_REVIEW_HINT_SHOWN = "fleksy_review_hint_shown"
         var DEBUG_SUGGESTIONS = false
         private const val DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.5f
         private val TAG = SuggestionStripView::class.java.simpleName

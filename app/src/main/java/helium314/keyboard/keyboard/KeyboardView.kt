@@ -324,7 +324,7 @@ open class KeyboardView @JvmOverloads constructor(
         if (this is PopupKeysKeyboardView || this is EmojiPageKeyboardView) return
         if (!kb.mId.isAlphabetKeyboard) return
         val sv = Settings.getValues()
-        if (sv.mFleksyInvisibleMode != Settings.FLEKSY_INVISIBLE_OFF) return
+        if (!sv.mFleksyShowHomerow || sv.mFleksyInvisibleMode != Settings.FLEKSY_INVISIBLE_OFF) return
         // Fleksy's iconic subtle translucent band across the middle letter row (ASDFGHJKL)
         val rowYs = kb.sortedKeys.map { it.y }.distinct().sorted()
         val middleRowIndex = if (sv.mShowsNumberRow) 2 else 1
@@ -342,10 +342,10 @@ open class KeyboardView @JvmOverloads constructor(
     private fun drawFleksySwipeFlash(canvas: Canvas) {
         if (this is PopupKeysKeyboardView || this is EmojiPageKeyboardView) return
         val dir = sFleksyFlashDir
-        if (dir == 0) return
+        if (dir == FLEKSY_NO_FLASH) return
         val elapsed = android.os.SystemClock.uptimeMillis() - sFleksyFlashTime
         if (elapsed < 0 || elapsed >= FLEKSY_FLASH_DURATION_MS) {
-            sFleksyFlashDir = 0
+            sFleksyFlashDir = FLEKSY_NO_FLASH
             return
         }
         val progress = 1f - (elapsed.toFloat() / FLEKSY_FLASH_DURATION_MS)
@@ -402,7 +402,7 @@ open class KeyboardView @JvmOverloads constructor(
         }
 
         if (invisibleMode == Settings.FLEKSY_INVISIBLE_MINIMAL) {
-            params.mAnimAlpha = if (key.isPressed) 220 else 72
+            params.mAnimAlpha = if (key.isPressed) 220 else FLEKSY_MINIMAL_ALPHA
             if (!key.isSpacer && key.isPressed) {
                 val background = key.selectBackgroundDrawable(mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground)
                 onDrawKeyBackground(key, canvas, background)
@@ -564,11 +564,13 @@ open class KeyboardView @JvmOverloads constructor(
         val centerY = keyHeight * 0.5f
 
         val kb = keyboard
+        if (key.code == KeyCode.TOGGLE_AUTOCORRECT && !Settings.getValues().mAutoCorrectionEnabledPerUserSettings)
+            params.mAnimAlpha = params.mAnimAlpha * 2 / 5 // dimmed while off
         val icon = kb?.let { key.getIcon(it.mIconsSet, params.mAnimAlpha) }
         var labelX = centerX
         var labelBaseline = centerY
         val isHexSpace = keyboard?.isHexagonal == true && (key.code == Constants.CODE_SPACE || key.backgroundType == Key.BACKGROUND_TYPE_SPACEBAR) && key.drawWidth <= key.height * 1.4f
-        val label = if (isHexSpace) null else key.label
+        val label = if (isHexSpace) null else kb?.mId?.let { key.label?.toFleksyCase(it) } ?: key.label
         
         if (label != null) {
             val isEmojiKey = isEmoji(label) || (this is EmojiPageKeyboardView && keyboard?.mId?.mElementId != KeyboardId.ELEMENT_EMOJI_CATEGORY10)
@@ -613,6 +615,8 @@ open class KeyboardView @JvmOverloads constructor(
                     paint.color = getContrastingColor(customBgColor)
                 } else if (isEmoji(label)) {
                     paint.color = key.selectTextColor(params) or 0xFF000000.toInt()
+                } else if (isDrawnWithoutBackground(key)) {
+                    paint.color = mColors.get(ColorType.KEY_TEXT)
                 } else if (key.hasActionKeyBackground() || (keyboard?.isHexagonal == true && key.code == Constants.CODE_ENTER)) {
                     paint.color = mColors.get(ColorType.ACTION_KEY_ICON)
                 } else if (this is EmojiPageKeyboardView) {
@@ -770,12 +774,19 @@ open class KeyboardView @JvmOverloads constructor(
         return 0xFF000000.toInt() or (r shl 16) or (g shl 8) or b
     }
 
+    /** Fleksy minimal mode draws only the labels, so the action key must not use the color meant for its background. */
+    private fun isDrawnWithoutBackground(key: Key) = !key.isPressed
+        && this !is PopupKeysKeyboardView && this !is EmojiPageKeyboardView
+        && Settings.getValues().mFleksyInvisibleMode == Settings.FLEKSY_INVISIBLE_MINIMAL
+
     private fun setKeyIconColor(key: Key, icon: Drawable, keyboard: Keyboard?) {
         val isTextEditMode = KeyboardActionListenerImpl.sPersistentTextEditModeActive || (keyboard?.mId?.mElementId == KeyboardId.ELEMENT_TEXT_EDIT)
         val customBgColor = mKeyCustomBgColors[key]
         if (customBgColor != null && isTextEditMode) {
             DrawableCompat.setTintList(icon, null)
             icon.setColorFilter(getContrastingColor(customBgColor), PorterDuff.Mode.SRC_IN)
+        } else if (isDrawnWithoutBackground(key)) {
+            mColors.setColor(icon, ColorType.KEY_ICON)
         } else if (key.hasActionKeyBackground() || (keyboard?.isHexagonal == true && key.code == Constants.CODE_ENTER)) {
             mColors.setColor(icon, ColorType.ACTION_KEY_ICON)
         } else if (key.isShift() && keyboard != null) {
@@ -800,8 +811,11 @@ open class KeyboardView @JvmOverloads constructor(
     }
 
     companion object {
+        /** faded, but still readable on any theme */
+        private const val FLEKSY_MINIMAL_ALPHA = 150
+        private const val FLEKSY_NO_FLASH = -1 // 0 is FLEKSY_RIGHT
         private const val FLEKSY_FLASH_DURATION_MS = 180L
-        @Volatile private var sFleksyFlashDir: Int = 0
+        @Volatile private var sFleksyFlashDir: Int = FLEKSY_NO_FLASH
         @Volatile private var sFleksyFlashTime: Long = 0L
 
         fun triggerFleksySwipeFlash(direction: Int) {
@@ -815,4 +829,11 @@ open class KeyboardView @JvmOverloads constructor(
             paint.setARGB((paint.alpha * alpha) / Constants.Color.ALPHA_OPAQUE, Color.red(color), Color.green(color), Color.blue(color))
         }
     }
+}
+
+/** Fleksy shows capital letters all the time, unless its "case sensitive layout" is enabled. */
+internal fun String.toFleksyCase(id: KeyboardId): String {
+    if (Settings.getValues().mFleksyCaseSensitiveLayout || !id.isAlphabetKeyboard || codePointCount(0, length) != 1) return this
+    // some letters have no single capital letter, e.g. ß
+    return uppercase(id.mSubtype.locale).takeIf { it.codePointCount(0, it.length) == 1 } ?: this
 }

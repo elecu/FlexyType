@@ -12,6 +12,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputConnection
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.settings.SettingsWithoutKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,7 +71,8 @@ object ProofreadHelper {
         onSuccess: (String) -> Unit,
         onError: (String) -> Unit,
         allowEmptyInput: Boolean = false,
-        skipApiKeyCheck: Boolean = false
+        skipApiKeyCheck: Boolean = false,
+        loadingMessageResId: Int? = null
     ) {
         val service = ProofreadService(context)
 
@@ -140,11 +142,19 @@ object ProofreadHelper {
         // Show loading animation on suggestion strip
         mainHandler.post {
             KeyboardSwitcher.getInstance().showLoadingAnimation()
+            loadingMessageResId?.let { KeyboardSwitcher.getInstance().showToast(context.getString(it), false) }
         }
 
         // Launch coroutine for API call and track it for cancellation
         currentJob = scope.launch {
-            val result = apiCall(service)
+            val result = try {
+                apiCall(service)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e("ProofreadHelper", "AI request failed", e)
+                Result.failure(e)
+            }
 
             mainHandler.post {
                 currentJob = null
@@ -188,18 +198,11 @@ object ProofreadHelper {
             text = text,
             noTextErrorResId = R.string.proofread_no_text,
             errorResId = R.string.proofread_error,
+            loadingMessageResId = R.string.proofread_loading,
             apiCall = { service -> service.proofread(text) },
             onSuccess = { corrected ->
-                if (corrected.trim() != text.trim()) {
-                    val rec = FleksyLearningLog.recordCorrection(context, text, corrected)
-                    if (rec.isRelapse && rec.shortDiff.isNotBlank()) {
-                        KeyboardSwitcher.getInstance().showToast("Again (×${rec.timesMade}): ${rec.shortDiff}", false)
-                    } else if (rec.isRepeat && rec.shortDiff.isNotBlank()) {
-                        KeyboardSwitcher.getInstance().showToast("Note (×${rec.timesMade}): ${rec.shortDiff}", false)
-                    }
-                } else {
-                    FleksyLearningLog.recordCleanCheck(context)
-                }
+                // accepted corrections are recorded after the user has reviewed them
+                if (corrected.trim() == text.trim()) FleksyLearningLog.recordCleanCheck(context)
                 onSuccess(corrected)
             },
             onError = onError

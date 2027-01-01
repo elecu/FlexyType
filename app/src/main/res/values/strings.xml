@@ -707,11 +707,20 @@
     <!-- Proofreading feature strings -->
     <string name="proofread" tools:keep="@string/proofread">Proofread</string>
     <string name="proofread_loading">Proofreading…</string>
+    <string name="proofread_no_changes">Nothing to correct</string>
+    <string name="proofread_cancelled">Proofreading cancelled</string>
+    <string name="proofread_text_changed">The text changed meanwhile, correction not applied</string>
     <string name="proofread_success">Text proofread</string>
+    <string name="proofread_accept_all">✓ All</string>
+    <string name="proofread_copied">Copied</string>
+    <string name="proofread_review_hint">Tap a correction to apply it, hold it to copy it</string>
     <string name="proofread_error">Proofreading failed: %s</string>
     <string name="proofread_no_text">No text to proofread</string>
     <string name="api_error_rate_limit">Rate limit reached. Please wait a moment and try again.</string>
     <string name="api_error_service_unavailable">Service temporarily unavailable. Please try again later.</string>
+    <string name="api_error_invalid_key">Invalid API key. Check it in Settings → AI integration.</string>
+    <string name="api_error_model_not_found">AI model not available. Choose another model in Settings → AI integration.</string>
+    <string name="api_error_timeout">The AI service took too long to respond.</string>
     <string name="proofread_no_api_key">Gemini API key not set. Go to Settings → AI integration.</string>
     <string name="gemini_api_key_title">Gemini API Key</string>
     <string name="gemini_api_key_summary">Enter your Google Gemini API key for proofreading</string>
@@ -1925,7 +1934,7 @@ New dictionary:
     <string name="setup_enabled_languages_title">Enabled Languages:</string>
     <string name="setup_choose_languages_button">Choose Languages</string>
     <string name="setup_step4_title_libraries">Libraries</string>
-    <string name="setup_step4_instruction_libraries">Download emoji and gesture libraries to improve typing and suggestions.</string>
+    <string name="setup_step4_instruction_libraries">Download the emoji library to improve typing and suggestions.</string>
     <string name="setup_enable_gesture_typing">Enable Gesture Typing</string>
     <string name="setup_gesture_typing_summary">Slide across keys to type words</string>
     <string name="setup_step5_title_offline_ai">Offline AI Integration</string>

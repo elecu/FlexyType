@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.keyboard
 
+import android.app.WallpaperManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
-import androidx.core.graphics.ColorUtils
+import android.os.Build
 import androidx.core.graphics.toColorInt
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
 
 /**
- * Fleksy-style Chameleon adaptive theming: picks the accent/surface tint
- * from the active foreground app package, with an automatic launcher-icon
- * color fallback for apps not in the curated table.
+ * Fleksy-style Chameleon theme: the keyboard takes the color of the app it is used in
+ * (known brand color or dominant color of the icon), or of the wallpaper on the home screen.
+ * An input method can't see the actual screen content, so this is as close as it gets.
  */
 object FleksyChameleon {
     private val BRAND_COLORS = mapOf(
@@ -48,110 +50,72 @@ object FleksyChameleon {
         "com.amazon.mShop.android.shopping" to "#FF9900".toColorInt(),
     )
 
-    private val iconColorCache = HashMap<String, Int>()
-    private val DEFAULT_ACCENT = "#00D2FF".toColorInt()
+    private val iconColorCache = HashMap<String, Int?>()
 
-    @Volatile
-    var currentPackageName: String? = null
-        private set
+    private var currentPackageName: String? = null
 
+    /** Color of the current app, null if it has no usable one. */
     @Volatile
-    var currentAccentColor: Int = DEFAULT_ACCENT
-        private set
+    private var currentColor: Int? = null
+
+    /** The wallpaper is what is really visible behind the keyboard, so unlike app colors it's not darkened in dark mode. */
+    @Volatile
+    private var isWallpaperColor = false
 
     /**
-     * Updates the active package color. Returns true if Chameleon theme is active
-     * and the resolved accent color changed (meaning the keyboard theme should reload).
+     * Updates the active package color. Returns true if the Chameleon theme is active
+     * and the resolved color changed (meaning the keyboard theme should reload).
      */
     fun updateCurrentPackage(context: Context, packageName: String?): Boolean {
         val prefs = context.prefs()
-        val themeDay = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
-        val themeNight = prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
-        val isChameleonActive = themeDay == KeyboardTheme.THEME_FLEKSY_CHAMELEON || themeNight == KeyboardTheme.THEME_FLEKSY_CHAMELEON
+        val isChameleonActive = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
+            || prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_FLEKSY_CHAMELEON
 
-        if (packageName == currentPackageName) return false
+        // the wallpaper may have changed since the launcher was last used
+        if (packageName == currentPackageName && !isWallpaperColor) return false
         currentPackageName = packageName
-        val newColor = resolveColorForPackage(context, packageName)
-        val changed = newColor != currentAccentColor
-        currentAccentColor = newColor
-        return isChameleonActive && changed
+        val previousColor = currentColor
+        val wasWallpaperColor = isWallpaperColor
+        isWallpaperColor = packageName != null && packageName == getLauncherPackage(context)
+        currentColor = if (isWallpaperColor) getWallpaperColor(context) else resolveColorForPackage(context, packageName)
+        return isChameleonActive && (currentColor != previousColor || isWallpaperColor != wasWallpaperColor)
     }
 
-    private fun resolveColorForPackage(context: Context, packageName: String?): Int {
-        if (packageName.isNullOrBlank()) return DEFAULT_ACCENT
+    fun buildPalette(context: Context): FleksyPalette {
+        val isNight = ResourceUtils.isNight(context.resources)
+        val color = currentColor ?: return FleksyPalettes.fromBackground(if (isNight) NEUTRAL_DARK else NEUTRAL_LIGHT)
+        return FleksyPalettes.fromBackground(FleksyPalettes.tame(color, isNight && !isWallpaperColor))
+    }
+
+    private fun getLauncherPackage(context: Context): String? = runCatching {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }.getOrNull()
+
+    private fun getWallpaperColor(context: Context): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
+        return runCatching {
+            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb()
+        }.getOrNull()
+    }
+
+    private fun resolveColorForPackage(context: Context, packageName: String?): Int? {
+        if (packageName.isNullOrBlank()) return null
         BRAND_COLORS[packageName]?.let { return it }
-        iconColorCache[packageName]?.let { return it }
-
-        val extracted = runCatching {
-            val drawable = context.packageManager.getApplicationIcon(packageName)
-            val bmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
-                drawable.bitmap
-            } else {
-                val b = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
-                val c = Canvas(b)
-                drawable.setBounds(0, 0, c.width, c.height)
-                drawable.draw(c)
-                b
-            }
-            extractVibrantColor(bmp)
-        }.getOrNull() ?: DEFAULT_ACCENT
-
-        iconColorCache[packageName] = extracted
-        return extracted
-    }
-
-    private fun extractVibrantColor(bitmap: Bitmap): Int {
-        val scaled = Bitmap.createScaledBitmap(bitmap, 16, 16, true)
-        var bestColor = DEFAULT_ACCENT
-        var bestScore = -1f
-        val hsv = FloatArray(3)
-        for (y in 0 until scaled.height) {
-            for (x in 0 until scaled.width) {
-                val px = scaled.getPixel(x, y)
-                if (Color.alpha(px) < 180) continue
-                Color.colorToHSV(px, hsv)
-                val sat = hsv[1]
-                val value = hsv[2]
-                // Prefer colorful, non-white, non-black pixels
-                if (value < 0.2f || (sat < 0.2f && value > 0.85f)) continue
-                val score = sat * 2f + value * 0.5f
-                if (score > bestScore) {
-                    bestScore = score
-                    bestColor = px
-                }
-            }
+        return iconColorCache.getOrPut(packageName) {
+            runCatching {
+                val icon = context.packageManager.getApplicationIcon(packageName)
+                val bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888)
+                icon.setBounds(0, 0, ICON_SIZE, ICON_SIZE)
+                icon.draw(Canvas(bitmap))
+                val pixels = IntArray(ICON_SIZE * ICON_SIZE)
+                bitmap.getPixels(pixels, 0, ICON_SIZE, 0, 0, ICON_SIZE, ICON_SIZE)
+                FleksyPalettes.dominantColor(pixels)
+            }.getOrNull()
         }
-        return bestColor
     }
 
-    /**
-     * Builds authentic Fleksy Chameleon palette: the keyboard background IS the app's
-     * brand color, with subtle tonal shifts for keys and automatic light/dark text contrast.
-     */
-    fun buildChameleonColors(): ChameleonColors {
-        val brand = currentAccentColor
-        val isLight = ColorUtils.calculateLuminance(brand) > 0.52
-        val keyBg = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.06f) else ColorUtils.blendARGB(brand, Color.WHITE, 0.08f)
-        val funcBg = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.14f) else ColorUtils.blendARGB(brand, Color.BLACK, 0.18f)
-        val text = if (isLight) "#2B2B2B".toColorInt() else "#F2F2F2".toColorInt()
-        val hint = if (isLight) "#802B2B2B".toColorInt() else "#80F2F2F2".toColorInt()
-        val accent = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.25f) else ColorUtils.blendARGB(brand, Color.WHITE, 0.35f)
-        return ChameleonColors(
-            accent = accent,
-            background = brand,
-            keyBg = keyBg,
-            funcBg = funcBg,
-            text = text,
-            hint = hint,
-        )
-    }
-
-    data class ChameleonColors(
-        val accent: Int,
-        val background: Int,
-        val keyBg: Int,
-        val funcBg: Int,
-        val text: Int,
-        val hint: Int,
-    )
+    private const val ICON_SIZE = 48
+    private val NEUTRAL_DARK = "#1C1C1C".toColorInt()
+    private val NEUTRAL_LIGHT = "#D4D4D4".toColorInt()
 }

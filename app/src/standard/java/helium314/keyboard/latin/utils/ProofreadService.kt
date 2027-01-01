@@ -23,13 +23,19 @@ import com.leanbitlab.leantype.voice.VoiceConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.Locale
 
@@ -416,8 +422,9 @@ class ProofreadService(private val context: Context) {
                 Result.success(context.getString(R.string.gemini_api_key_valid))
             }
         } catch (e: Exception) {
+            ensureNotCancelled(e)
             Log.e("ProofreadService", "API key test failed", e)
-            Result.failure(ProofreadException(e.message ?: "Unknown error"))
+            Result.failure(ProofreadException(friendlyErrorMessage(e), e))
         }
     }
 
@@ -460,6 +467,47 @@ class ProofreadService(private val context: Context) {
 
     // ======================== Gemini Implementation ========================
 
+    // The SDK wraps cancellation in its own exception types, so checking the type alone is not enough
+    private suspend fun ensureNotCancelled(e: Exception) {
+        if (e is CancellationException) throw e
+        currentCoroutineContext().ensureActive()
+    }
+
+    /**
+     * Runs [request], retrying on server overload and finally trying [FALLBACK_GEMINI_MODEL].
+     * The SDK may wait forever for an answer, so a request without answer goes to the fallback model too.
+     */
+    private suspend fun <T : Any> withGeminiRetry(modelName: String, request: suspend (String) -> T): T {
+        var model = modelName
+        var attempt = 0
+        while (true) {
+            try {
+                return withTimeoutOrNull(GEMINI_TIMEOUT_MS) { request(model) }
+                    ?: throw SocketTimeoutException("request timed out")
+            } catch (e: Exception) {
+                ensureNotCancelled(e)
+                val error = classifyAiError(e)
+                if (error != AiError.SERVICE_UNAVAILABLE && error != AiError.TIMEOUT) throw e
+                Log.w("ProofreadService", "Gemini model $model: $error (attempt ${attempt + 1})")
+                // waiting for the same slow model again makes no sense
+                if (error == AiError.SERVICE_UNAVAILABLE && attempt < RETRY_BACKOFF_MS.size) delay(RETRY_BACKOFF_MS[attempt])
+                else if (model != FALLBACK_GEMINI_MODEL) model = FALLBACK_GEMINI_MODEL
+                else throw e
+                attempt++
+            }
+        }
+    }
+
+    private fun friendlyErrorMessage(e: Throwable): String = when (classifyAiError(e)) {
+        AiError.INVALID_API_KEY -> context.getString(R.string.api_error_invalid_key)
+        AiError.RATE_LIMIT -> context.getString(R.string.api_error_rate_limit)
+        AiError.MODEL_NOT_FOUND -> context.getString(R.string.api_error_model_not_found)
+        AiError.SERVICE_UNAVAILABLE -> context.getString(R.string.api_error_service_unavailable)
+        AiError.TIMEOUT -> context.getString(R.string.api_error_timeout)
+        AiError.NO_NETWORK -> context.getString(R.string.voice_no_internet_warning)
+        AiError.OTHER -> shortAiErrorMessage(e)
+    }
+
     private suspend fun geminiProofread(text: String, overridePrompt: String?): Result<String> {
         val apiKey = getApiKey()
         if (apiKey.isNullOrBlank()) {
@@ -469,8 +517,8 @@ class ProofreadService(private val context: Context) {
         }
 
         return try {
-            val model = GenerativeModel(
-                modelName = getModelName(),
+            fun buildModel(name: String) = GenerativeModel(
+                modelName = name,
                 apiKey = apiKey,
                 generationConfig = generationConfig {
                     temperature = 0.1f
@@ -498,7 +546,7 @@ class ProofreadService(private val context: Context) {
                 getProofreadPrompt(text)
             }
             
-            val response = model.generateContent(fullInput)
+            val response = withGeminiRetry(getModelName()) { buildModel(it).generateContent(fullInput) }
             val finishReason = response.candidates.firstOrNull()?.finishReason?.name ?: ""
             if (finishReason.contains("MAX_TOKENS", ignoreCase = true) || finishReason.contains("LENGTH", ignoreCase = true)) {
                 Log.w("ProofreadService", "Gemini response was truncated due to max_tokens limit")
@@ -515,8 +563,9 @@ class ProofreadService(private val context: Context) {
                 Result.success(cleaned)
             }
         } catch (e: Exception) {
+            ensureNotCancelled(e)
             Log.e("ProofreadService", "Gemini proofreading failed", e)
-            Result.failure(ProofreadException("Proofreading failed: ${e.message}"))
+            Result.failure(ProofreadException(friendlyErrorMessage(e), e))
         }
     }
 
@@ -531,8 +580,8 @@ class ProofreadService(private val context: Context) {
         return try {
             val translateModel = getTranslateModelName()
             val modelToUse = if (translateModel.isBlank()) getModelName() else translateModel
-            val model = GenerativeModel(
-                modelName = modelToUse,
+            fun buildModel(name: String) = GenerativeModel(
+                modelName = name,
                 apiKey = apiKey,
                 generationConfig = generationConfig {
                     temperature = 0.3f
@@ -549,7 +598,8 @@ class ProofreadService(private val context: Context) {
             )
 
             val targetLanguage = getResolvedTargetLanguage()
-            val response = model.generateContent(getTranslatePrompt(targetLanguage, text))
+            val prompt = getTranslatePrompt(targetLanguage, text)
+            val response = withGeminiRetry(modelToUse) { buildModel(it).generateContent(prompt) }
             val finishReason = response.candidates.firstOrNull()?.finishReason?.name ?: ""
             if (finishReason.contains("MAX_TOKENS", ignoreCase = true) || finishReason.contains("LENGTH", ignoreCase = true)) {
                 Log.w("ProofreadService", "Gemini translation response was truncated due to max_tokens limit")
@@ -566,8 +616,9 @@ class ProofreadService(private val context: Context) {
                 Result.success(translatedText)
             }
         } catch (e: Exception) {
+            ensureNotCancelled(e)
             Log.e("ProofreadService", "Gemini translation failed", e)
-            Result.failure(TranslateException("Translation failed: ${e.message}"))
+            Result.failure(TranslateException(friendlyErrorMessage(e), e))
         }
     }
 
@@ -655,6 +706,13 @@ class ProofreadService(private val context: Context) {
             var requestBody = buildOpenAiRequestBody(modelName, messagesArray, maxTokens, useMaxCompletion)
 
             var (responseCode, responseText) = executeOpenAiRequest(endpoint, token, allowInsecure, requestBody)
+
+            if (responseCode == HttpURLConnection.HTTP_INTERNAL_ERROR || responseCode == HttpURLConnection.HTTP_UNAVAILABLE) {
+                Thread.sleep(RETRY_BACKOFF_MS.first())
+                val retryResult = executeOpenAiRequest(endpoint, token, allowInsecure, requestBody)
+                responseCode = retryResult.first
+                responseText = retryResult.second
+            }
 
             // Auto-recovery fallback if the endpoint explicitly requires the alternate parameter
             if (responseCode == 400) {
@@ -896,8 +954,8 @@ class ProofreadService(private val context: Context) {
         }
         return try {
             val modelName = getVoiceGeminiModel().ifBlank { DEFAULT_VOICE_GEMINI_MODEL }
-            val model = GenerativeModel(
-                modelName = modelName,
+            fun buildModel(name: String) = GenerativeModel(
+                modelName = name,
                 apiKey = apiKey,
                 generationConfig = generationConfig {
                     temperature = 0.1f
@@ -929,7 +987,7 @@ class ProofreadService(private val context: Context) {
                 )
             )
 
-            val response = model.generateContent(inputContent)
+            val response = withGeminiRetry(modelName) { buildModel(it).generateContent(inputContent) }
             val text = response.text?.trim()?.removeSurrounding("\"")?.trim()
             if (text.isNullOrBlank()) {
                 Result.failure(ProofreadException("Empty transcription received from Gemini"))
@@ -937,8 +995,9 @@ class ProofreadService(private val context: Context) {
                 Result.success(text)
             }
         } catch (e: Exception) {
+            ensureNotCancelled(e)
             Log.e("ProofreadService", "Gemini audio transcription failed", e)
-            Result.failure(ProofreadException("Gemini transcription failed: ${e.message}"))
+            Result.failure(ProofreadException(friendlyErrorMessage(e), e))
         }
     }
 
@@ -1059,11 +1118,15 @@ class ProofreadService(private val context: Context) {
         }
     }
 
-    class ProofreadException(message: String) : Exception(message)
-    class TranslateException(message: String) : Exception(message)
+    // the cause is kept so callers can still detect network errors behind the short message
+    class ProofreadException(message: String, cause: Throwable? = null) : Exception(message, cause)
+    class TranslateException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     companion object {
         private const val PREFS_NAME = "gemini_prefs"
+        private const val FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest"
+        private const val GEMINI_TIMEOUT_MS = 30_000L
+        private val RETRY_BACKOFF_MS = longArrayOf(1000L, 2500L)
         private const val KEY_API_KEY = "gemini_api_key"
         private const val KEY_MODEL_NAME = "gemini_model_name"
         private const val KEY_TRANSLATE_MODEL_NAME = "translate_gemini_model_name"

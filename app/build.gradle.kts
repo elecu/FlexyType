@@ -183,6 +183,7 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { it.maxHeapSize = "1g" } // several simulated Android versions are loaded at the same time
         }
     }
 

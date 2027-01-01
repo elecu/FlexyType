@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
@@ -51,12 +52,6 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         // new themes that are just colors
         const val THEME_FLEKSY_CHAMELEON = "fleksy_chameleon"
         const val THEME_FLEKSY_JET_BLACK = "fleksy_jet_black"
-        const val THEME_FLEKSY_DEEP_BLUE = "fleksy_deep_blue"
-        const val THEME_FLEKSY_FRESH = "fleksy_fresh"
-        const val THEME_FLEKSY_KEY_LIME = "fleksy_key_lime"
-        const val THEME_FLEKSY_SUNFLOWER = "fleksy_sunflower"
-        const val THEME_FLEKSY_HOT_PINK = "fleksy_hot_pink"
-        const val THEME_FLEKSY_NEW_LIGHT = "fleksy_new_light"
         const val THEME_LIGHT = "light"
         const val THEME_LEANBITLAB_LIGHT = "leanbitlab_light"
         const val THEME_LEANBITLAB_DARK = "leanbitlab_dark"
@@ -75,15 +70,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         const val THEME_PINK = "pink"
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
-        fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
-            THEME_FLEKSY_CHAMELEON,
-            THEME_FLEKSY_JET_BLACK,
-            THEME_FLEKSY_DEEP_BLUE,
-            THEME_FLEKSY_FRESH,
-            THEME_FLEKSY_KEY_LIME,
-            THEME_FLEKSY_SUNFLOWER,
-            THEME_FLEKSY_HOT_PINK,
-            if (!isNight) THEME_FLEKSY_NEW_LIGHT else null,
+        fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOf(THEME_FLEKSY_CHAMELEON) + FleksyPalettes.PRESETS.map { it.id } + listOfNotNull(
             if (!isNight) THEME_LIGHT else null,
             if (!isNight) THEME_LEANBITLAB_LIGHT else null,
             THEME_LEANBITLAB_DARK,
@@ -170,6 +157,10 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {
             val hasBorders = prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
             val backgroundImage = Settings.readUserBackgroundImage(context, isNight)
+            val fleksyPalette = if (themeName == THEME_FLEKSY_CHAMELEON) FleksyChameleon.buildPalette(context)
+                else FleksyPalettes.find(themeName)?.palette
+            if (fleksyPalette != null)
+                return fleksyPalette.toColors(themeStyle, hasBorders, backgroundImage)
             return when (themeName) {
                 THEME_DYNAMIC -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) DynamicColors(context, themeStyle, hasBorders, backgroundImage)
@@ -247,105 +238,6 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.key_background_normal_lxx_dark_border),
                     ContextCompat.getColor(context, R.color.key_text_color_lxx_dark),
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_CHAMELEON -> {
-                    val c = FleksyChameleon.buildChameleonColors()
-                    DefaultColors(
-                        themeStyle,
-                        hasBorders,
-                        c.accent,
-                        c.background,
-                        c.keyBg,
-                        c.funcBg,
-                        c.keyBg,
-                        c.text,
-                        c.hint,
-                        keyboardBackground = backgroundImage
-                    )
-                }
-                THEME_FLEKSY_JET_BLACK -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#6EC3B9".toColorInt(),
-                    "#1C1C1C".toColorInt(),
-                    "#262626".toColorInt(),
-                    "#151515".toColorInt(),
-                    "#262626".toColorInt(),
-                    "#E1E1E1".toColorInt(),
-                    "#80E1E1E1".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_DEEP_BLUE -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#38BDF8".toColorInt(),
-                    "#082C4A".toColorInt(),
-                    "#0E3A5E".toColorInt(),
-                    "#062038".toColorInt(),
-                    "#0E3A5E".toColorInt(),
-                    "#E1E1E1".toColorInt(),
-                    "#80E1E1E1".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_FRESH -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#6EC3B9".toColorInt(),
-                    "#FFFFFF".toColorInt(),
-                    "#F4F6F8".toColorInt(),
-                    "#E9EEF2".toColorInt(),
-                    "#F4F6F8".toColorInt(),
-                    "#322659".toColorInt(),
-                    "#80322659".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_KEY_LIME -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#404040".toColorInt(),
-                    "#7BD852".toColorInt(),
-                    "#8AE063".toColorInt(),
-                    "#62C23B".toColorInt(),
-                    "#8AE063".toColorInt(),
-                    "#303030".toColorInt(),
-                    "#80303030".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_SUNFLOWER -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#404040".toColorInt(),
-                    "#FBC02D".toColorInt(),
-                    "#FFCA3A".toColorInt(),
-                    "#E5A91B".toColorInt(),
-                    "#FFCA3A".toColorInt(),
-                    "#303030".toColorInt(),
-                    "#80303030".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_HOT_PINK -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#FF80AB".toColorInt(),
-                    "#C2185B".toColorInt(),
-                    "#D4236A".toColorInt(),
-                    "#A3134B".toColorInt(),
-                    "#D4236A".toColorInt(),
-                    "#F2F2F2".toColorInt(),
-                    "#80F2F2F2".toColorInt(),
-                    keyboardBackground = backgroundImage
-                )
-                THEME_FLEKSY_NEW_LIGHT -> DefaultColors(
-                    themeStyle,
-                    hasBorders,
-                    "#6EC3B9".toColorInt(),
-                    "#D4D4D4".toColorInt(),
-                    "#E2E2E2".toColorInt(),
-                    "#C5C5C5".toColorInt(),
-                    "#E2E2E2".toColorInt(),
-                    "#404040".toColorInt(),
-                    "#80404040".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_BLACK -> DefaultColors(
@@ -484,15 +376,31 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                 )
                 else -> { // user-defined theme
                     val colorSettings = readUserColors(prefs, themeName)
-                    val colors = readUserColorTheme(themeStyle, hasBorders, colorSettings, context, isNight, backgroundImage)
+                    val themeImage = FleksyCustomThemes.readImage(context, themeName,
+                        determineUserColor(colorSettings, context, COLOR_BACKGROUND, isNight)) ?: backgroundImage
+                    val colors = readUserColorTheme(themeStyle, hasBorders, colorSettings, context, isNight, themeImage)
                     if (readUserMoreColors(prefs, themeName) == 2)
-                        AllColors(readUserAllColors(prefs, themeName, colors), themeStyle, hasBorders, backgroundImage)
+                        AllColors(readUserAllColors(prefs, themeName, colors), themeStyle, hasBorders, themeImage)
                     else {
                         colors
                     }
                 }
             }
         }
+
+        private fun FleksyPalette.toColors(themeStyle: String, hasBorders: Boolean, backgroundImage: Drawable?) = DefaultColors(
+            themeStyle,
+            hasBorders,
+            accent,
+            background,
+            key,
+            functionalKey,
+            key,
+            text,
+            hint,
+            keyboardBackground = backgroundImage
+                ?: gradient?.let { GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, it.toIntArray()) }
+        )
 
         fun readUserColorTheme(themeStyle: String, hasBorders: Boolean, colorSettings: List<ColorSetting>, context: Context, isNight: Boolean, backgroundImage: Drawable?): Colors {
             return DefaultColors(
@@ -575,7 +483,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
             return "$initialName$i"
         }
 
-        private fun getExistingThemeNames(prefs: SharedPreferences) =
+        fun getExistingThemeNames(prefs: SharedPreferences) =
             prefs.all.keys.mapNotNull {
                 when {
                     it.startsWith(Settings.PREF_USER_COLORS_PREFIX) -> it.substringAfter(Settings.PREF_USER_COLORS_PREFIX)
@@ -605,6 +513,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                     putInt(Settings.PREF_USER_MORE_COLORS_PREFIX + to, prefs.getInt(Settings.PREF_USER_MORE_COLORS_PREFIX + from, 0))
                     remove(Settings.PREF_USER_MORE_COLORS_PREFIX + from)
                 }
+                FleksyCustomThemes.renameImage(prefs, this, from, to)
                 if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == from)
                     putString(Settings.PREF_THEME_COLORS, to)
                 if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == from)

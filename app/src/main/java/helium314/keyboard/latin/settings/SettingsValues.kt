@@ -146,6 +146,18 @@ open class SettingsValues(
     val mFleksyTwoFingerVertical: Boolean
     val mFleksySwipeThresholdDp: Int
     val mFleksyShowPhraseBar: Boolean
+    val mFleksyVShape: Boolean
+    val mFleksyShowHomerow: Boolean
+    val mFleksyPopupShape: String
+    val mFleksyPopupEffect: String
+    val mFleksyPredictionAnimation: Boolean
+    val mFleksySpacebarLogo: Boolean
+    val mFleksySwipeRight: Boolean
+    val mFleksySwipeLeft: Boolean
+    val mFleksySwipeUp: Boolean
+    val mFleksySwipeDown: Boolean
+    val mFleksyDoubleSpaceCycle: Boolean
+    val mFleksyCaseSensitiveLayout: Boolean
     val mGestureInputEnabled: Boolean
     val mGestureTrailEnabled: Boolean
     val mGestureFloatingPreviewTextEnabled: Boolean
@@ -425,6 +437,18 @@ open class SettingsValues(
         mFleksyTwoFingerVertical = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_VERTICAL, Defaults.PREF_FLEKSY_TWO_FINGER_VERTICAL)
         mFleksySwipeThresholdDp = prefs.getInt(Settings.PREF_FLEKSY_SWIPE_THRESHOLD_DP, Defaults.PREF_FLEKSY_SWIPE_THRESHOLD_DP).coerceIn(14, 44)
         mFleksyShowPhraseBar = prefs.getBoolean(Settings.PREF_FLEKSY_SHOW_PHRASE_BAR, Defaults.PREF_FLEKSY_SHOW_PHRASE_BAR)
+        mFleksyVShape = prefs.getBoolean(Settings.PREF_FLEKSY_V_SHAPE, Defaults.PREF_FLEKSY_V_SHAPE)
+        mFleksyShowHomerow = prefs.getBoolean(Settings.PREF_FLEKSY_SHOW_HOMEROW, Defaults.PREF_FLEKSY_SHOW_HOMEROW)
+        mFleksyPopupShape = prefs.getString(Settings.PREF_FLEKSY_POPUP_SHAPE, Defaults.PREF_FLEKSY_POPUP_SHAPE) ?: Defaults.PREF_FLEKSY_POPUP_SHAPE
+        mFleksyPopupEffect = prefs.getString(Settings.PREF_FLEKSY_POPUP_EFFECT, Defaults.PREF_FLEKSY_POPUP_EFFECT) ?: Defaults.PREF_FLEKSY_POPUP_EFFECT
+        mFleksyPredictionAnimation = prefs.getBoolean(Settings.PREF_FLEKSY_PREDICTION_ANIMATION, Defaults.PREF_FLEKSY_PREDICTION_ANIMATION)
+        mFleksySpacebarLogo = prefs.getBoolean(Settings.PREF_FLEKSY_SPACEBAR_LOGO, Defaults.PREF_FLEKSY_SPACEBAR_LOGO)
+        mFleksySwipeRight = prefs.getBoolean(Settings.PREF_FLEKSY_SWIPE_RIGHT, Defaults.PREF_FLEKSY_SWIPE_RIGHT)
+        mFleksySwipeLeft = prefs.getBoolean(Settings.PREF_FLEKSY_SWIPE_LEFT, Defaults.PREF_FLEKSY_SWIPE_LEFT)
+        mFleksySwipeUp = prefs.getBoolean(Settings.PREF_FLEKSY_SWIPE_UP, Defaults.PREF_FLEKSY_SWIPE_UP)
+        mFleksySwipeDown = prefs.getBoolean(Settings.PREF_FLEKSY_SWIPE_DOWN, Defaults.PREF_FLEKSY_SWIPE_DOWN)
+        mFleksyDoubleSpaceCycle = prefs.getBoolean(Settings.PREF_FLEKSY_DOUBLE_SPACE_CYCLE, Defaults.PREF_FLEKSY_DOUBLE_SPACE_CYCLE)
+        mFleksyCaseSensitiveLayout = prefs.getBoolean(Settings.PREF_FLEKSY_CASE_SENSITIVE_LAYOUT, Defaults.PREF_FLEKSY_CASE_SENSITIVE_LAYOUT)
         mGestureInputEnabled = JniUtils.sHaveGestureLib && mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL)
         mGestureFloatingPreviewTextEnabled = !mInputAttributes.mDisableGestureFloatingPreviewText && prefs.getBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)

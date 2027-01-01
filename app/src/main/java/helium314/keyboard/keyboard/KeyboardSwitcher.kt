@@ -89,6 +89,7 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
     var editorSession: Long = 1L
         private set
     private var mFakeToastView: TextView? = null
+    private var mHideFakeToast: Runnable? = null
     private var mLatinIME: LatinIME? = null
     private var mRichImm: RichInputMethodManager? = null
     private var mIsHardwareAcceleratedDrawingEnabled: Boolean = false
@@ -1088,12 +1089,34 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
 
     fun hideLoadingAnimation() {
         mSuggestionStripView?.hideLoadingAnimation()
+        // the message that the request is running
+        mHideFakeToast?.let {
+            mFakeToastView?.removeCallbacks(it)
+            mFakeToastView?.visibility = View.GONE
+            mHideFakeToast = null
+        }
+    }
+
+    /** Returns whether the corrections can be shown. */
+    fun showProofreadReview(
+        fixes: List<String>, onAccept: (Int) -> Unit, onCopy: (Int) -> Unit,
+        onAcceptAll: () -> Unit, onCopyAll: () -> Unit, onClose: () -> Unit
+    ): Boolean {
+        val strip = mSuggestionStripView?.takeIf { it.isShown } ?: return false
+        strip.showProofreadReview(fixes, onAccept, onCopy, onAcceptAll, onCopyAll, onClose)
+        return true
+    }
+
+    fun hideProofreadReview() {
+        mSuggestionStripView?.hideProofreadReview()
     }
 
     private fun showFakeToast(text: String, timeMillis: Int) {
         val fakeToastView = mFakeToastView ?: return
         val latinIme = mLatinIME ?: return
-        if (fakeToastView.visibility == View.VISIBLE) return
+        // a newer message replaces the visible one, it's usually the more important one
+        mHideFakeToast?.let { fakeToastView.removeCallbacks(it) }
+        val wasVisible = fakeToastView.visibility == View.VISIBLE
 
         val appIcon = fakeToastView.compoundDrawables[0]
         if (appIcon != null) {
@@ -1104,12 +1127,14 @@ class KeyboardSwitcher private constructor() : KeyboardState.SwitchActions {
         fakeToastView.text = text
         fakeToastView.visibility = View.VISIBLE
         fakeToastView.bringToFront()
-        fakeToastView.startAnimation(AnimationUtils.loadAnimation(latinIme, R.anim.fade_in))
+        if (!wasVisible) fakeToastView.startAnimation(AnimationUtils.loadAnimation(latinIme, R.anim.fade_in))
 
-        fakeToastView.postDelayed({
+        val hide = Runnable {
             fakeToastView.startAnimation(AnimationUtils.loadAnimation(latinIme, R.anim.fade_out))
             fakeToastView.visibility = View.GONE
-        }, timeMillis.toLong())
+        }
+        mHideFakeToast = hide
+        fakeToastView.postDelayed(hide, timeMillis.toLong())
     }
 
     override val isInDoubleTapShiftKeyTimeout: Boolean
