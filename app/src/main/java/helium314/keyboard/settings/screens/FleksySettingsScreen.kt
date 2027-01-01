@@ -118,6 +118,9 @@ fun FleksySettingsScreen(
     var sizePreset by remember {
         mutableStateOf(prefs.getString(Settings.PREF_FLEKSY_SIZE_PRESET, Defaults.PREF_FLEKSY_SIZE_PRESET) ?: "medium")
     }
+    var magicButton by remember {
+        mutableStateOf(prefs.getString(Settings.PREF_FLEKSY_MAGIC_BUTTON, Defaults.PREF_FLEKSY_MAGIC_BUTTON) ?: "emoji")
+    }
     var showPopups by remember {
         mutableStateOf(prefs.getBoolean(Settings.PREF_POPUP_ON, Defaults.PREF_POPUP_ON))
     }
@@ -329,6 +332,37 @@ fun FleksySettingsScreen(
                             reloadKeyboard()
                         }
                     )
+                    if (!hideSpacebar) {
+                        Text(
+                            text = "Magic button",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "emoji" to "Emoji",
+                                "comma" to "Comma",
+                                "language" to "Language",
+                                "voice" to "Voice",
+                                "settings" to "Settings"
+                            ).forEach { (id, label) ->
+                                FilterChip(
+                                    selected = magicButton == id,
+                                    onClick = {
+                                        magicButton = id
+                                        prefs.edit { putString(Settings.PREF_FLEKSY_MAGIC_BUTTON, id) }
+                                        reloadKeyboard()
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
                     FleksySwitchRow(
                         title = "Keypress popups",
                         checked = showPopups,

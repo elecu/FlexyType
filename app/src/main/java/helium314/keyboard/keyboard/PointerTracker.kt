@@ -128,6 +128,13 @@ class PointerTracker private constructor(
     // true if a keyswipe gesture is enabled and warranted.
     private var mKeySwipeAllowed = false
     private var mFullSwipeStarted = false
+    private val mFleksyHoldHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var mFleksyHoldRunnable: Runnable? = null
+
+    private fun cancelFleksyHoldTimer() {
+        mFleksyHoldRunnable?.let { mFleksyHoldHandler.removeCallbacks(it) }
+        mFleksyHoldRunnable = null
+    }
 
     private var mInTouchpadMode = false
     private var mTouchpadLastX = 0
@@ -847,6 +854,29 @@ class PointerTracker private constructor(
                 }
                 mInHorizontalSwipe = direction == KeyboardActionListener.FLEKSY_LEFT
                 sListener.onFleksySwipe(direction, 1)
+
+                // Authentic Fleksy Flick & Hold:
+                // - Flick Left & Hold -> keep deleting words automatically
+                // - Flick Right & Hold -> Enter / Search / Send
+                cancelFleksyHoldTimer()
+                if (direction == KeyboardActionListener.FLEKSY_LEFT) {
+                    val repeatDelete = object : Runnable {
+                        override fun run() {
+                            if (!mFullSwipeStarted) return
+                            sListener.onFleksySwipe(KeyboardActionListener.FLEKSY_LEFT, 1)
+                            mFleksyHoldHandler.postDelayed(this, 180L)
+                        }
+                    }
+                    mFleksyHoldRunnable = repeatDelete
+                    mFleksyHoldHandler.postDelayed(repeatDelete, 320L)
+                } else if (direction == KeyboardActionListener.FLEKSY_RIGHT) {
+                    val enterHold = Runnable {
+                        if (!mFullSwipeStarted) return@Runnable
+                        sListener.onFleksySwipe(KeyboardActionListener.FLEKSY_RIGHT, 3)
+                    }
+                    mFleksyHoldRunnable = enterHold
+                    mFleksyHoldHandler.postDelayed(enterHold, 420L)
+                }
             } else if (mInHorizontalSwipe) {
                 // Continuous chained swipe-left deletes additional words smoothly
                 val chainStepPx = max(28, sv.mFleksySwipeThresholdDp + 18).dpToPx(Resources.getSystem())
@@ -1131,6 +1161,7 @@ class PointerTracker private constructor(
     }
 
     private fun onUpEventInternal(x: Int, y: Int, eventTime: Long) {
+        cancelFleksyHoldTimer()
         getTimerProxy().cancelKeyTimersOf(this)
         val isInDraggingFinger = mIsInDraggingFinger
         val isInSlidingKeyInput = mIsInSlidingKeyInput
@@ -1282,6 +1313,7 @@ class PointerTracker private constructor(
     }
 
     private fun onCancelEventInternal() {
+        cancelFleksyHoldTimer()
         mFullSwipeStarted = false
         mInHorizontalSwipe = false
         mInVerticalSwipe = false

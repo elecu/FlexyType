@@ -45,6 +45,17 @@ class FleksyGestureHandler(
     }
 
     fun onSwipe(direction: Int, steps: Int = 1): Boolean {
+        if (steps == 3 && direction == KeyboardActionListener.FLEKSY_RIGHT) {
+            // Flick Right & Hold -> remove the trailing space added on initial flick right (if any) and trigger Enter/Search/Send
+            reset()
+            if (connection.getTextBeforeCursor(1, 0)?.toString() == " ") {
+                connection.deleteTextBeforeCursor(1)
+            }
+            listener.onCodeInput(Constants.CODE_ENTER, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            KeyboardView.triggerFleksySwipeFlash(KeyboardActionListener.FLEKSY_RIGHT)
+            haptic()
+            return true
+        }
         if (steps == 2 && (direction == KeyboardActionListener.FLEKSY_UP || direction == KeyboardActionListener.FLEKSY_DOWN)) {
             handleTwoFingerVerticalSwipe(isDown = direction == KeyboardActionListener.FLEKSY_DOWN)
             KeyboardView.triggerFleksySwipeFlash(direction)

@@ -419,6 +419,7 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val FLEKSY_INVISIBLE_MINIMAL = 1
         const val FLEKSY_INVISIBLE_FULL = 2
         const val PREF_FLEKSY_HIDE_SPACEBAR = "fleksy_hide_spacebar"
+        const val PREF_FLEKSY_MAGIC_BUTTON = "fleksy_magic_button"
         const val PREF_FLEKSY_SIZE_PRESET = "fleksy_size_preset"
         const val PREF_FLEKSY_TWO_FINGER_LANG = "fleksy_two_finger_lang"
         const val PREF_FLEKSY_TWO_FINGER_VERTICAL = "fleksy_two_finger_vertical"
@@ -948,8 +949,17 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         fun getCustomEmojiFontFile(context: Context): File = File(DeviceProtectedUtils.getFilesDir(context), "custom_emoji_font")
 
         fun readDefaultLayoutName(type: LayoutType, prefs: SharedPreferences): String {
-            if (type == LayoutType.FUNCTIONAL && prefs.getBoolean(PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)) {
-                return "functional_keys_no_spacebar"
+            if (type == LayoutType.FUNCTIONAL) {
+                if (prefs.getBoolean(PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)) {
+                    return "functional_keys_no_spacebar"
+                }
+                when (prefs.getString(PREF_FLEKSY_MAGIC_BUTTON, Defaults.PREF_FLEKSY_MAGIC_BUTTON)) {
+                    "emoji" -> return "functional_keys_magic_emoji"
+                    "comma" -> return "functional_keys_magic_comma"
+                    "language" -> return "functional_keys_magic_language"
+                    "voice" -> return "functional_keys_magic_voice"
+                    "settings" -> return "functional_keys_magic_settings"
+                }
             }
             return prefs.getString(PREF_LAYOUT_PREFIX + type.name, type.default) ?: type.default
         }

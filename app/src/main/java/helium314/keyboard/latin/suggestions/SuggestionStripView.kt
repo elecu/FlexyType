@@ -145,10 +145,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val fleksyPhraseBarContainer: HorizontalScrollView? = findViewById(R.id.fleksy_phrase_bar_container)
     private val fleksyPhraseBar: LinearLayout? = findViewById(R.id.fleksy_phrase_bar)
+    private val fleksyEditorBar: LinearLayout? = findViewById(R.id.fleksy_editor_bar)
     private var stripSwipeStartX = 0f
     private var stripSwipeStartY = 0f
     private var stripSwipeConsumed = false
-    private var fleksyTopBarPage = 0 // 0 = suggestions, 1 = hotkeys, 2 = tools/extensions
+    private var fleksyTopBarPage = 0 // 0 = suggestions, 1 = editor, 2 = hotkeys, 3 = tools
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
@@ -387,7 +388,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // Overload for Java compatibility (default saveState = false)
     @JvmOverloads
     fun setToolbarVisibility(toolbarVisible: Boolean, saveState: Boolean = false) {
-        if (toolbarVisible) fleksyPhraseBarContainer?.isVisible = false
+        if (toolbarVisible) {
+            fleksyPhraseBarContainer?.isVisible = false
+            fleksyEditorBar?.isVisible = false
+        }
         // avoid showing toolbar keys when locked
         val locked = isDeviceLocked(context)
         val split = Settings.getValues().mSplitToolbar
@@ -1336,29 +1340,111 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun cycleFleksyTopBar(step: Int) {
-        fleksyTopBarPage = (fleksyTopBarPage + step + 3) % 3
+        fleksyTopBarPage = (fleksyTopBarPage + step + 4) % 4
         AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_PRESS)
         when (fleksyTopBarPage) {
             0 -> {
-                // Suggestions mode
                 isToolbarManuallyOpen = false
                 setToolbarVisibility(false, saveState = false)
                 fleksyPhraseBarContainer?.isVisible = false
+                fleksyEditorBar?.isVisible = false
                 suggestionsStrip.isVisible = true
             }
             1 -> {
-                // Hotkeys / Phrase Bank mode
+                // Authentic Fleksy 5-slot EditorExtensionBar: [All] [Copy] [ ⇄ Cursor ] [Paste] [Cut]
                 isToolbarManuallyOpen = false
                 setToolbarVisibility(false, saveState = false)
-                showFleksyPhraseBarForce()
+                fleksyPhraseBarContainer?.isVisible = false
+                showFleksyEditorBar()
             }
             2 -> {
-                // Tools / Extensions mode (Voice, Proofread, Clipboard, Editor, Numpad...)
+                isToolbarManuallyOpen = false
+                setToolbarVisibility(false, saveState = false)
+                fleksyEditorBar?.isVisible = false
+                showFleksyPhraseBarForce()
+            }
+            3 -> {
                 fleksyPhraseBarContainer?.isVisible = false
+                fleksyEditorBar?.isVisible = false
                 isToolbarManuallyOpen = true
                 setToolbarVisibility(true, saveState = false)
             }
         }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun showFleksyEditorBar() {
+        val bar = fleksyEditorBar ?: return
+        bar.removeAllViews()
+        val colors = Settings.getValues().mColors
+        val keyBg = colors.get(ColorType.KEY_BACKGROUND)
+        val cursorBg = colors.get(ColorType.ACTION_KEY_BACKGROUND)
+        val textColor = colors.get(ColorType.KEY_TEXT)
+        val marginH = 2.dpToPx(resources)
+        val radius = 10.dpToPx(resources).toFloat()
+
+        fun addEditorButton(label: String, weight: Float, isCursorPad: Boolean, actionCode: Int) {
+            val tv = TextView(context).apply {
+                text = label
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.DEFAULT_BOLD
+                background = GradientDrawable().apply {
+                    setColor(if (isCursorPad) Color.argb(55, Color.red(cursorBg), Color.green(cursorBg), Color.blue(cursorBg)) else keyBg)
+                    cornerRadius = radius
+                }
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight).apply {
+                    setMargins(marginH, 4.dpToPx(resources), marginH, 4.dpToPx(resources))
+                }
+                if (isCursorPad) {
+                    var lastX = 0f
+                    val stepPx = 11.dpToPx(resources).toFloat().coerceAtLeast(8f)
+                    setOnTouchListener { v, ev ->
+                        when (ev.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                                lastX = ev.x
+                                true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val delta = ev.x - lastX
+                                if (kotlin.math.abs(delta) >= stepPx) {
+                                    val steps = (delta / stepPx).toInt()
+                                    val code = if (steps > 0) KeyCode.ARROW_RIGHT else KeyCode.ARROW_LEFT
+                                    repeat(kotlin.math.abs(steps)) {
+                                        listener.onCodeInput(code, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false)
+                                    }
+                                    AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(v, HapticEvent.GESTURE_MOVE)
+                                    lastX += steps * stepPx
+                                }
+                                true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                v.parent?.requestDisallowInterceptTouchEvent(false)
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                } else {
+                    setOnClickListener { v ->
+                        AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(actionCode, v, HapticEvent.KEY_PRESS)
+                        listener.onCodeInput(actionCode, Constants.SUGGESTION_STRIP_COORDINATE, Constants.SUGGESTION_STRIP_COORDINATE, false)
+                    }
+                }
+            }
+            bar.addView(tv)
+        }
+
+        addEditorButton("All", 1f, false, KeyCode.CLIPBOARD_SELECT_ALL)
+        addEditorButton("Copy", 1f, false, KeyCode.CLIPBOARD_COPY)
+        addEditorButton("◀  Cursor  ▶", 2f, true, KeyCode.NOT_SPECIFIED)
+        addEditorButton("Paste", 1f, false, KeyCode.CLIPBOARD_PASTE)
+        addEditorButton("Cut", 1f, false, KeyCode.CLIPBOARD_CUT)
+
+        suggestionsStrip.isVisible = false
+        bar.isVisible = true
     }
 
     private fun showFleksyPhraseBarForce() {
@@ -1417,9 +1503,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (hasSuggestions) {
             fleksyTopBarPage = 0
             container.isVisible = false
+            fleksyEditorBar?.isVisible = false
             return
         }
-        val show = (Settings.getValues().mFleksyShowPhraseBar || fleksyTopBarPage == 1) && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
+        if (fleksyTopBarPage == 1) {
+            container.isVisible = false
+            showFleksyEditorBar()
+            return
+        }
+        val show = (Settings.getValues().mFleksyShowPhraseBar || fleksyTopBarPage == 2) && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
         if (!show) {
             container.isVisible = false
             return

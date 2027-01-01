@@ -230,6 +230,7 @@ object Defaults {
     const val PREF_FLEKSY_INVERT_VERTICAL = false
     const val PREF_FLEKSY_INVISIBLE_MODE = Settings.FLEKSY_INVISIBLE_OFF
     const val PREF_FLEKSY_HIDE_SPACEBAR = false
+    const val PREF_FLEKSY_MAGIC_BUTTON = "emoji"
     const val PREF_FLEKSY_SIZE_PRESET = "medium"
     const val PREF_FLEKSY_TWO_FINGER_LANG = true
     const val PREF_FLEKSY_TWO_FINGER_VERTICAL = true

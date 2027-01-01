@@ -36,11 +36,12 @@ private data class TutorialGestureItem(
 )
 
 private val TUTORIAL_ITEMS = listOf(
-    TutorialGestureItem("→", "Swipe right", "Space & autocorrect"),
+    TutorialGestureItem("→", "Swipe right", "Space & autocorrect (hold for Enter)"),
     TutorialGestureItem("→ →", "Swipe right twice", "Insert full stop (. )"),
-    TutorialGestureItem("←", "Swipe left", "Delete word (hold to delete more)"),
+    TutorialGestureItem("←", "Swipe left", "Delete word (hold to keep deleting)"),
     TutorialGestureItem("↓", "Swipe down", "Next suggestion or punctuation"),
     TutorialGestureItem("↑", "Swipe up", "Previous suggestion, or add / remove word"),
+    TutorialGestureItem("⇄", "Top bar swipe", "Cycle Suggestions · Editor · Hotkeys · Tools"),
     TutorialGestureItem("⇄", "Spacebar or 2 fingers", "Switch language"),
     TutorialGestureItem("⇅", "2 fingers up / down", "Resize & toggle invisible mode"),
 )
