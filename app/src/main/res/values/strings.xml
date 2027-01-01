@@ -1365,6 +1365,7 @@ New dictionary:
     <string name="theme_name_fleksy_deep_blue" tools:keep="@string/theme_name_fleksy_deep_blue">Fleksy Deep Blue</string>
     <string name="theme_name_fleksy_fresh" tools:keep="@string/theme_name_fleksy_fresh">Fleksy Fresh</string>
     <string name="theme_name_fleksy_key_lime" tools:keep="@string/theme_name_fleksy_key_lime">Fleksy Key Lime</string>
+    <string name="theme_name_fleksy_sunflower" tools:keep="@string/theme_name_fleksy_sunflower">Fleksy Sunflower</string>
     <string name="theme_name_fleksy_hot_pink" tools:keep="@string/theme_name_fleksy_hot_pink">Fleksy Hot Pink</string>
     <string name="theme_name_fleksy_new_light" tools:keep="@string/theme_name_fleksy_new_light">Fleksy New Light</string>
     <string name="theme_name_black" tools:keep="@string/theme_name_black">Black</string>

@@ -69,12 +69,13 @@ private data class FleksyThemePreset(
 
 private val FLEKSY_THEME_PRESETS = listOf(
     FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_CHAMELEON, "Chameleon", Color(0xFF075E55), Color(0xFF2DD4BF)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_JET_BLACK, "Jet Black", Color(0xFF000000), Color(0xFF00D2FF)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_DEEP_BLUE, "Deep Blue", Color(0xFF0A192F), Color(0xFF38BDF8)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_FRESH, "Fresh", Color(0xFF0F292E), Color(0xFF2DD4BF)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_KEY_LIME, "Key Lime", Color(0xFF141A10), Color(0xFFA3E635)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_HOT_PINK, "Hot Pink", Color(0xFF1C0D16), Color(0xFFF43F5E)),
-    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_NEW_LIGHT, "Light", Color(0xFFECEFF4), Color(0xFF0284C7)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_JET_BLACK, "Jet Black", Color(0xFF1C1C1C), Color(0xFF6EC3B9)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_DEEP_BLUE, "Deep Blue", Color(0xFF082C4A), Color(0xFF38BDF8)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_FRESH, "Fresh", Color(0xFFFFFFFF), Color(0xFF322659)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_KEY_LIME, "Key Lime", Color(0xFF7BD852), Color(0xFF303030)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_SUNFLOWER, "Sunflower", Color(0xFFFBC02D), Color(0xFF303030)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_HOT_PINK, "Hot Pink", Color(0xFFC2185B), Color(0xFFFF80AB)),
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_NEW_LIGHT, "Light", Color(0xFFD4D4D4), Color(0xFF404040)),
 )
 
 @OptIn(ExperimentalLayoutApi::class)

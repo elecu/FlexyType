@@ -219,7 +219,7 @@ class LatinIME : InputMethodService(),
 
     private fun applyFlexyCleanDefaultsOnce() {
         val prefs = DeviceProtectedUtils.getSharedPreferences(this)
-        if (prefs.getBoolean("flexy_clean_defaults_v3", false)) return
+        if (prefs.getBoolean("flexy_clean_defaults_v4", false)) return
         prefs.edit()
             .putBoolean(Settings.PREF_AUTO_CORRECTION, true)
             .putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
@@ -230,11 +230,13 @@ class LatinIME : InputMethodService(),
             .putBoolean(Settings.PREF_INLINE_MATH_CALCULATION, true)
             .putString(Settings.PREF_FULL_KEYBOARD_SWIPE, "fleksy")
             .putBoolean(Settings.PREF_GESTURE_INPUT, false)
+            .putString(Settings.PREF_THEME_STYLE, helium314.keyboard.keyboard.KeyboardTheme.STYLE_MATERIAL)
+            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, false)
             .putString(Settings.PREF_THEME_COLORS, helium314.keyboard.keyboard.KeyboardTheme.THEME_FLEKSY_JET_BLACK)
             .putString(Settings.PREF_THEME_COLORS_NIGHT, helium314.keyboard.keyboard.KeyboardTheme.THEME_FLEKSY_JET_BLACK)
             .putString(Settings.PREF_TOOLBAR_KEYS, helium314.keyboard.latin.utils.defaultToolbarPref)
             .putString(Settings.PREF_PINNED_TOOLBAR_KEYS, helium314.keyboard.latin.utils.defaultPinnedToolbarPref)
-            .putBoolean("flexy_clean_defaults_v3", true)
+            .putBoolean("flexy_clean_defaults_v4", true)
             .apply()
     }
 

@@ -124,12 +124,34 @@ object FleksyChameleon {
         return bestColor
     }
 
-    /** Builds dark-tinted background, key, and functional key colors from the app's accent. */
-    fun buildChameleonPalette(): Triple<Int, Int, Int> {
-        val accent = currentAccentColor
-        val bg = ColorUtils.blendARGB("#0B0C10".toColorInt(), accent, 0.26f)
-        val keyBg = ColorUtils.blendARGB("#151820".toColorInt(), accent, 0.34f)
-        val funcBg = ColorUtils.blendARGB("#10131A".toColorInt(), accent, 0.20f)
-        return Triple(bg, keyBg, funcBg)
+    /**
+     * Builds authentic Fleksy Chameleon palette: the keyboard background IS the app's
+     * brand color, with subtle tonal shifts for keys and automatic light/dark text contrast.
+     */
+    fun buildChameleonColors(): ChameleonColors {
+        val brand = currentAccentColor
+        val isLight = ColorUtils.calculateLuminance(brand) > 0.52
+        val keyBg = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.06f) else ColorUtils.blendARGB(brand, Color.WHITE, 0.08f)
+        val funcBg = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.14f) else ColorUtils.blendARGB(brand, Color.BLACK, 0.18f)
+        val text = if (isLight) "#2B2B2B".toColorInt() else "#F2F2F2".toColorInt()
+        val hint = if (isLight) "#802B2B2B".toColorInt() else "#80F2F2F2".toColorInt()
+        val accent = if (isLight) ColorUtils.blendARGB(brand, Color.BLACK, 0.25f) else ColorUtils.blendARGB(brand, Color.WHITE, 0.35f)
+        return ChameleonColors(
+            accent = accent,
+            background = brand,
+            keyBg = keyBg,
+            funcBg = funcBg,
+            text = text,
+            hint = hint,
+        )
     }
+
+    data class ChameleonColors(
+        val accent: Int,
+        val background: Int,
+        val keyBg: Int,
+        val funcBg: Int,
+        val text: Int,
+        val hint: Int,
+    )
 }

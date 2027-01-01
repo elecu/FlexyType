@@ -54,6 +54,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         const val THEME_FLEKSY_DEEP_BLUE = "fleksy_deep_blue"
         const val THEME_FLEKSY_FRESH = "fleksy_fresh"
         const val THEME_FLEKSY_KEY_LIME = "fleksy_key_lime"
+        const val THEME_FLEKSY_SUNFLOWER = "fleksy_sunflower"
         const val THEME_FLEKSY_HOT_PINK = "fleksy_hot_pink"
         const val THEME_FLEKSY_NEW_LIGHT = "fleksy_new_light"
         const val THEME_LIGHT = "light"
@@ -80,6 +81,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
             THEME_FLEKSY_DEEP_BLUE,
             THEME_FLEKSY_FRESH,
             THEME_FLEKSY_KEY_LIME,
+            THEME_FLEKSY_SUNFLOWER,
             THEME_FLEKSY_HOT_PINK,
             if (!isNight) THEME_FLEKSY_NEW_LIGHT else null,
             if (!isNight) THEME_LIGHT else null,
@@ -248,90 +250,102 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_CHAMELEON -> {
-                    val (bg, keyBg, funcBg) = FleksyChameleon.buildChameleonPalette()
+                    val c = FleksyChameleon.buildChameleonColors()
                     DefaultColors(
                         themeStyle,
                         hasBorders,
-                        FleksyChameleon.currentAccentColor,
-                        bg,
-                        keyBg,
-                        funcBg,
-                        keyBg,
-                        "#FFFFFF".toColorInt(),
-                        "#A6FFFFFF".toColorInt(),
+                        c.accent,
+                        c.background,
+                        c.keyBg,
+                        c.funcBg,
+                        c.keyBg,
+                        c.text,
+                        c.hint,
                         keyboardBackground = backgroundImage
                     )
                 }
                 THEME_FLEKSY_JET_BLACK -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    "#00D2FF".toColorInt(),
-                    "#000000".toColorInt(),
-                    "#121216".toColorInt(),
-                    "#1A1A20".toColorInt(),
-                    "#121216".toColorInt(),
-                    "#FFFFFF".toColorInt(),
-                    "#8AFFFFFF".toColorInt(),
+                    "#6EC3B9".toColorInt(),
+                    "#1C1C1C".toColorInt(),
+                    "#262626".toColorInt(),
+                    "#151515".toColorInt(),
+                    "#262626".toColorInt(),
+                    "#E1E1E1".toColorInt(),
+                    "#80E1E1E1".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_DEEP_BLUE -> DefaultColors(
                     themeStyle,
                     hasBorders,
                     "#38BDF8".toColorInt(),
-                    "#0A192F".toColorInt(),
-                    "#13294B".toColorInt(),
-                    "#0F213E".toColorInt(),
-                    "#13294B".toColorInt(),
-                    "#F8FAFC".toColorInt(),
-                    "#99CBD5E1".toColorInt(),
+                    "#082C4A".toColorInt(),
+                    "#0E3A5E".toColorInt(),
+                    "#062038".toColorInt(),
+                    "#0E3A5E".toColorInt(),
+                    "#E1E1E1".toColorInt(),
+                    "#80E1E1E1".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_FRESH -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    "#2DD4BF".toColorInt(),
-                    "#0F292E".toColorInt(),
-                    "#173C44".toColorInt(),
-                    "#123036".toColorInt(),
-                    "#173C44".toColorInt(),
-                    "#F0FDFA".toColorInt(),
-                    "#9999F6E4".toColorInt(),
+                    "#6EC3B9".toColorInt(),
+                    "#FFFFFF".toColorInt(),
+                    "#F4F6F8".toColorInt(),
+                    "#E9EEF2".toColorInt(),
+                    "#F4F6F8".toColorInt(),
+                    "#322659".toColorInt(),
+                    "#80322659".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_KEY_LIME -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    "#A3E635".toColorInt(),
-                    "#141A10".toColorInt(),
-                    "#1F2A18".toColorInt(),
-                    "#182113".toColorInt(),
-                    "#1F2A18".toColorInt(),
-                    "#F7FEE7".toColorInt(),
-                    "#99BEF264".toColorInt(),
+                    "#404040".toColorInt(),
+                    "#7BD852".toColorInt(),
+                    "#8AE063".toColorInt(),
+                    "#62C23B".toColorInt(),
+                    "#8AE063".toColorInt(),
+                    "#303030".toColorInt(),
+                    "#80303030".toColorInt(),
+                    keyboardBackground = backgroundImage
+                )
+                THEME_FLEKSY_SUNFLOWER -> DefaultColors(
+                    themeStyle,
+                    hasBorders,
+                    "#404040".toColorInt(),
+                    "#FBC02D".toColorInt(),
+                    "#FFCA3A".toColorInt(),
+                    "#E5A91B".toColorInt(),
+                    "#FFCA3A".toColorInt(),
+                    "#303030".toColorInt(),
+                    "#80303030".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_HOT_PINK -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    "#F43F5E".toColorInt(),
-                    "#1C0D16".toColorInt(),
-                    "#2D1623".toColorInt(),
-                    "#24111C".toColorInt(),
-                    "#2D1623".toColorInt(),
-                    "#FFF1F2".toColorInt(),
-                    "#99FDA4AF".toColorInt(),
+                    "#FF80AB".toColorInt(),
+                    "#C2185B".toColorInt(),
+                    "#D4236A".toColorInt(),
+                    "#A3134B".toColorInt(),
+                    "#D4236A".toColorInt(),
+                    "#F2F2F2".toColorInt(),
+                    "#80F2F2F2".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_FLEKSY_NEW_LIGHT -> DefaultColors(
                     themeStyle,
                     hasBorders,
-                    "#0284C7".toColorInt(),
-                    "#ECEFF4".toColorInt(),
-                    "#FFFFFF".toColorInt(),
-                    "#DCE3EC".toColorInt(),
-                    "#FFFFFF".toColorInt(),
-                    "#1E293B".toColorInt(),
-                    "#99475569".toColorInt(),
+                    "#6EC3B9".toColorInt(),
+                    "#D4D4D4".toColorInt(),
+                    "#E2E2E2".toColorInt(),
+                    "#C5C5C5".toColorInt(),
+                    "#E2E2E2".toColorInt(),
+                    "#404040".toColorInt(),
+                    "#80404040".toColorInt(),
                     keyboardBackground = backgroundImage
                 )
                 THEME_BLACK -> DefaultColors(

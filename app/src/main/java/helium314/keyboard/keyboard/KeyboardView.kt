@@ -297,6 +297,7 @@ open class KeyboardView @JvmOverloads constructor(
                 canvas.drawColor(Color.BLACK, PorterDuff.Mode.CLEAR)
                 background.draw(canvas)
             }
+            drawFleksyHomerowBand(kb, canvas, paint)
             for (key in kb.sortedKeys) onDrawKey(key, canvas, paint)
         } else {
             for (key in mInvalidatedKeys) {
@@ -317,6 +318,25 @@ open class KeyboardView @JvmOverloads constructor(
         mInvalidatedKeys.clear()
         mInvalidateAllKeys = false
         drawFleksySwipeFlash(canvas)
+    }
+
+    private fun drawFleksyHomerowBand(kb: Keyboard, canvas: Canvas, paint: Paint) {
+        if (this is PopupKeysKeyboardView || this is EmojiPageKeyboardView) return
+        if (!kb.mId.isAlphabetKeyboard) return
+        val sv = Settings.getValues()
+        if (sv.mFleksyInvisibleMode != Settings.FLEKSY_INVISIBLE_OFF) return
+        // Fleksy's iconic subtle translucent band across the middle letter row (ASDFGHJKL)
+        val rowYs = kb.sortedKeys.map { it.y }.distinct().sorted()
+        val middleRowIndex = if (sv.mShowsNumberRow) 2 else 1
+        if (middleRowIndex !in rowYs.indices) return
+        val targetY = rowYs[middleRowIndex]
+        val rowKey = kb.sortedKeys.firstOrNull { it.y == targetY } ?: return
+        val textColor = mColors.get(ColorType.KEY_TEXT)
+        val prevStyle = paint.style
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(24, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
+        canvas.drawRect(0f, (targetY + paddingTop).toFloat(), width.toFloat(), (targetY + rowKey.height + paddingTop).toFloat(), paint)
+        paint.style = prevStyle
     }
 
     private fun drawFleksySwipeFlash(canvas: Canvas) {
