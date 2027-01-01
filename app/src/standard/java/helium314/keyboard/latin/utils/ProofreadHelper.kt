@@ -189,7 +189,19 @@ object ProofreadHelper {
             noTextErrorResId = R.string.proofread_no_text,
             errorResId = R.string.proofread_error,
             apiCall = { service -> service.proofread(text) },
-            onSuccess = onSuccess,
+            onSuccess = { corrected ->
+                if (corrected.trim() != text.trim()) {
+                    val rec = FleksyLearningLog.recordCorrection(context, text, corrected)
+                    if (rec.isRelapse && rec.shortDiff.isNotBlank()) {
+                        KeyboardSwitcher.getInstance().showToast("Volvió a pasar (×${rec.timesMade}): ${rec.shortDiff}", false)
+                    } else if (rec.isRepeat && rec.shortDiff.isNotBlank()) {
+                        KeyboardSwitcher.getInstance().showToast("Ojo (×${rec.timesMade}): ${rec.shortDiff}", false)
+                    }
+                } else {
+                    FleksyLearningLog.recordCleanCheck(context)
+                }
+                onSuccess(corrected)
+            },
             onError = onError
         )
     }

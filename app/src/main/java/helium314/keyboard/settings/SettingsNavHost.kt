@@ -30,6 +30,7 @@ import helium314.keyboard.settings.screens.FleksyTutorialScreen
 import helium314.keyboard.settings.screens.LibrariesHubScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
+import helium314.keyboard.settings.screens.LearningLogScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.PersonalDictionariesScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
@@ -215,6 +216,9 @@ fun SettingsNavHost(
         composable(SettingsDestination.PhraseBank) {
             PhraseBankScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.LearningLog) {
+            LearningLogScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.BackgroundServices) {
             helium314.keyboard.settings.screens.BackgroundServicesScreen(onClickBack = ::goBack)
         }
@@ -278,6 +282,7 @@ object SettingsDestination {
     const val FleksyMode = "fleksy_mode"
     const val FleksyTutorial = "fleksy_tutorial"
     const val PhraseBank = "phrase_bank"
+    const val LearningLog = "learning_log"
     const val BackgroundServices = "background_services"
     const val OfflineVoice = "offline_voice"
     const val Translation = "translation"

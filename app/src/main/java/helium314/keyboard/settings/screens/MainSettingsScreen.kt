@@ -167,6 +167,18 @@ fun MainSettingsScreen(
                             icon = R.drawable.sym_keyboard_voice_rounded
                         ) { NextScreenIcon() }
                         Preference(
+                            name = "Corrector IA (Gemini Flash gratis · EN-UK / ES-MX)",
+                            description = "Corrige verbos y orden de palabras respetando inglés británico y modismos locales",
+                            onClick = onClickAIIntegration,
+                            icon = R.drawable.ic_proofread
+                        ) { NextScreenIcon() }
+                        Preference(
+                            name = "Cuaderno de Aprendizaje (Puntuación y errores)",
+                            description = "Precisión, racha limpia y repaso de correcciones",
+                            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.LearningLog) },
+                            icon = R.drawable.ic_edit
+                        ) { NextScreenIcon() }
+                        Preference(
                             name = stringResource(R.string.settings_screen_preferences),
                             onClick = onClickPreferences,
                             icon = R.drawable.ic_settings_preferences

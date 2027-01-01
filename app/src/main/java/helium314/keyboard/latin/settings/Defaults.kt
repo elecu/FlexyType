@@ -246,7 +246,7 @@ object Defaults {
     const val PREF_OFFLINE_TOP_K = 40
     const val PREF_OFFLINE_MIN_P = 0.05f
     const val PREF_OFFLINE_SHOW_THINKING = false
-    const val PREF_OFFLINE_SYSTEM_PROMPT = "Correct the grammar and spelling. Keep the same language as the input. Do not translate. Output only the corrected text."
+    const val PREF_OFFLINE_SYSTEM_PROMPT = "Fix grammar, verb conjugation, word order, and spelling only. Use British English (UK) spelling and preserve regional dialects, colloquialisms, and Mexican Spanish idioms. Keep the same language. Output only the corrected text."
     const val PREF_OFFLINE_TRANSLATE_SYSTEM_PROMPT = "Translate the following text to {lang}. Output only the translation, nothing else:\n\n"
     const val PREF_OFFLINE_MAX_TOKENS = 64  // Accurate (64 tokens) default
     const val PREF_OFFLINE_TRANSLATE_TARGET_LANGUAGE = "French"

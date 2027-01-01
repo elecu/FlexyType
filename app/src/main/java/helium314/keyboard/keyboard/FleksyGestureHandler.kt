@@ -193,8 +193,9 @@ class FleksyGestureHandler(
     /** Called when a word in the suggestion strip is tapped. Returns true if it was one of our alternatives. */
     fun onSuggestionTapped(word: String): Boolean {
         if (shownStrip == null || !isStateValid()) return false
-        if (word == SAVE_MARKER) {
+        if (word == SAVE_MARKER || word == REMOVE_MARKER) {
             toggleDictionaryWord(candidates[0])
+            showStrip()
             return true
         }
         val idx = candidates.indexOf(word)
@@ -242,7 +243,9 @@ class FleksyGestureHandler(
 
     /** Strip layout with autocorrect on: index 1 is the highlighted centre, index 0 left, index 2+ right. */
     private fun showStrip() {
-        val left = if (shownIndex == 0) SAVE_MARKER else candidates[shownIndex - 1]
+        val left = if (shownIndex == 0) {
+            if (isInUserDictionary(candidates[0])) REMOVE_MARKER else SAVE_MARKER
+        } else candidates[shownIndex - 1]
         val words = listOf(left, candidates[shownIndex]) + candidates.drop(shownIndex + 1)
         val infos = ArrayList(words.mapIndexed { i, w ->
             SuggestedWordInfo(
@@ -283,6 +286,19 @@ class FleksyGestureHandler(
         return body.substring(start).ifEmpty { null }
     }
 
+    private fun isInUserDictionary(word: String): Boolean {
+        if (word.length < 2) return false
+        return runCatching {
+            latinIME.contentResolver.query(
+                UserDictionary.Words.CONTENT_URI,
+                arrayOf(UserDictionary.Words._ID),
+                "${UserDictionary.Words.WORD} = ?",
+                arrayOf(word),
+                null
+            )?.use { it.count > 0 } ?: false
+        }.getOrElse { false }
+    }
+
     private fun toggleDictionaryWord(word: String) {
         if (word.length < 2) return
         runCatching {
@@ -294,11 +310,12 @@ class FleksyGestureHandler(
                 arrayOf(word)
             )
             if (deleted > 0) {
-                Toast.makeText(latinIME, "\"$word\" ✕", Toast.LENGTH_SHORT).show()
+                Toast.makeText(latinIME, "\"$word\" eliminada ✕", Toast.LENGTH_SHORT).show()
             } else {
                 UserDictionary.Words.addWord(latinIME, word, 250, null, locale)
-                Toast.makeText(latinIME, "\"$word\" ✓", Toast.LENGTH_SHORT).show()
+                Toast.makeText(latinIME, "\"$word\" guardada ✓", Toast.LENGTH_SHORT).show()
             }
+            if (isStateValid()) showStrip()
         }
     }
 
@@ -313,6 +330,7 @@ class FleksyGestureHandler(
         private const val MAX_CANDIDATES = 8
         /** Shown left of the typed word: swipe up (or tap it) to save/remove the word. */
         private const val SAVE_MARKER = "+"
+        private const val REMOVE_MARKER = "−"
 
         @Volatile
         var instance: FleksyGestureHandler? = null
