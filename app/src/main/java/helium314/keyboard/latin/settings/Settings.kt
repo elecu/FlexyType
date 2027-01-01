@@ -421,6 +421,8 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val PREF_FLEKSY_HIDE_SPACEBAR = "fleksy_hide_spacebar"
         const val PREF_FLEKSY_SIZE_PRESET = "fleksy_size_preset"
         const val PREF_FLEKSY_TWO_FINGER_LANG = "fleksy_two_finger_lang"
+        const val PREF_FLEKSY_TWO_FINGER_VERTICAL = "fleksy_two_finger_vertical"
+        const val PREF_FLEKSY_SWIPE_THRESHOLD_DP = "fleksy_swipe_threshold_dp"
         const val PREF_FLEKSY_PHRASE_BANK = "fleksy_phrase_bank"
         const val PREF_FLEKSY_SHOW_PHRASE_BAR = "fleksy_show_phrase_bar"
         const val PREF_AUTOSPACE_AFTER_PUNCTUATION = "autospace_after_punctuation"

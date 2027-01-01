@@ -1360,6 +1360,7 @@ New dictionary:
     <!-- Theme name for darker theme (based on old border dark), todo: re-consider that stupid name -->
     <string name="theme_name_darker" tools:keep="@string/theme_name_darker">Darker</string>
     <!-- Theme name for black theme (based on old amoled black) -->
+    <string name="theme_name_fleksy_chameleon" tools:keep="@string/theme_name_fleksy_chameleon">Fleksy Chameleon</string>
     <string name="theme_name_fleksy_jet_black" tools:keep="@string/theme_name_fleksy_jet_black">Fleksy Jet Black</string>
     <string name="theme_name_fleksy_deep_blue" tools:keep="@string/theme_name_fleksy_deep_blue">Fleksy Deep Blue</string>
     <string name="theme_name_fleksy_fresh" tools:keep="@string/theme_name_fleksy_fresh">Fleksy Fresh</string>

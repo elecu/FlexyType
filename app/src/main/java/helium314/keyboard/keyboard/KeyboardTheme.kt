@@ -49,6 +49,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         const val STYLE_ROUNDED = "Rounded"
 
         // new themes that are just colors
+        const val THEME_FLEKSY_CHAMELEON = "fleksy_chameleon"
         const val THEME_FLEKSY_JET_BLACK = "fleksy_jet_black"
         const val THEME_FLEKSY_DEEP_BLUE = "fleksy_deep_blue"
         const val THEME_FLEKSY_FRESH = "fleksy_fresh"
@@ -74,6 +75,7 @@ private constructor(val themeId: Int, val mStyleId: Int) {
         const val THEME_SAND = "sand"
         const val THEME_VIOLETTE = "violette"
         fun getAvailableDefaultColors(prefs: SharedPreferences, isNight: Boolean) = listOfNotNull(
+            THEME_FLEKSY_CHAMELEON,
             THEME_FLEKSY_JET_BLACK,
             THEME_FLEKSY_DEEP_BLUE,
             THEME_FLEKSY_FRESH,
@@ -245,6 +247,21 @@ private constructor(val themeId: Int, val mStyleId: Int) {
                     ContextCompat.getColor(context, R.color.key_hint_letter_color_lxx_dark),
                     keyboardBackground = backgroundImage
                 )
+                THEME_FLEKSY_CHAMELEON -> {
+                    val (bg, keyBg, funcBg) = FleksyChameleon.buildChameleonPalette()
+                    DefaultColors(
+                        themeStyle,
+                        hasBorders,
+                        FleksyChameleon.currentAccentColor,
+                        bg,
+                        keyBg,
+                        funcBg,
+                        keyBg,
+                        "#FFFFFF".toColorInt(),
+                        "#A6FFFFFF".toColorInt(),
+                        keyboardBackground = backgroundImage
+                    )
+                }
                 THEME_FLEKSY_JET_BLACK -> DefaultColors(
                     themeStyle,
                     hasBorders,

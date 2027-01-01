@@ -316,6 +316,41 @@ open class KeyboardView @JvmOverloads constructor(
         }
         mInvalidatedKeys.clear()
         mInvalidateAllKeys = false
+        drawFleksySwipeFlash(canvas)
+    }
+
+    private fun drawFleksySwipeFlash(canvas: Canvas) {
+        if (this is PopupKeysKeyboardView || this is EmojiPageKeyboardView) return
+        val dir = sFleksyFlashDir
+        if (dir == 0) return
+        val elapsed = android.os.SystemClock.uptimeMillis() - sFleksyFlashTime
+        if (elapsed < 0 || elapsed >= FLEKSY_FLASH_DURATION_MS) {
+            sFleksyFlashDir = 0
+            return
+        }
+        val progress = 1f - (elapsed.toFloat() / FLEKSY_FLASH_DURATION_MS)
+        val alpha = (progress * 115f).toInt().coerceIn(0, 255)
+        val baseColor = if (dir == KeyboardActionListener.FLEKSY_LEFT) Color.rgb(239, 68, 68) else mColors.get(ColorType.ACCENT)
+        val startColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        val shader = when (dir) {
+            KeyboardActionListener.FLEKSY_LEFT -> LinearGradient(0f, 0f, w * 0.28f, 0f, startColor, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            KeyboardActionListener.FLEKSY_RIGHT -> LinearGradient(w, 0f, w * 0.72f, 0f, startColor, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            KeyboardActionListener.FLEKSY_UP -> LinearGradient(0f, 0f, 0f, h * 0.32f, startColor, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            KeyboardActionListener.FLEKSY_DOWN -> LinearGradient(0f, h, 0f, h * 0.68f, startColor, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            else -> return
+        }
+        val prevShader = mPaint.shader
+        val prevStyle = mPaint.style
+        mPaint.shader = shader
+        mPaint.style = Paint.Style.FILL
+        canvas.drawRect(0f, 0f, w, h, mPaint)
+        mPaint.shader = prevShader
+        mPaint.style = prevStyle
+        postInvalidateOnAnimation()
     }
 
     private fun onDrawKey(key: Key, canvas: Canvas, paint: Paint) {
@@ -745,6 +780,16 @@ open class KeyboardView @JvmOverloads constructor(
     }
 
     companion object {
+        private const val FLEKSY_FLASH_DURATION_MS = 180L
+        @Volatile private var sFleksyFlashDir: Int = 0
+        @Volatile private var sFleksyFlashTime: Long = 0L
+
+        fun triggerFleksySwipeFlash(direction: Int) {
+            sFleksyFlashDir = direction
+            sFleksyFlashTime = android.os.SystemClock.uptimeMillis()
+            KeyboardSwitcher.getInstance().mainKeyboardView?.postInvalidateOnAnimation()
+        }
+
         private fun blendAlpha(paint: Paint, alpha: Int) {
             val color = paint.color
             paint.setARGB((paint.alpha * alpha) / Constants.Color.ALPHA_OPAQUE, Color.red(color), Color.green(color), Color.blue(color))

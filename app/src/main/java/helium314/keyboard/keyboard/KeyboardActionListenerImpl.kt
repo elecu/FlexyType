@@ -491,7 +491,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         FleksyGestureHandler(latinIME, inputLogic, this) { performHapticFeedback(HapticEvent.KEY_PRESS) }
     }
 
-    override fun onFleksySwipe(direction: Int, steps: Int): Boolean = fleksyGestures.onSwipe(direction)
+    override fun onFleksySwipe(direction: Int, steps: Int): Boolean = fleksyGestures.onSwipe(direction, steps)
 
     override fun onFullKeyboardSwipe(steps: Int, action: Int): Boolean = when (action) {
         KeyboardActionListener.SWIPE_MOVE_CURSOR -> onMoveCursorHorizontally(steps)

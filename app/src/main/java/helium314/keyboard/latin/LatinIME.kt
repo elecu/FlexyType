@@ -805,6 +805,9 @@ class LatinIME : InputMethodService(),
         }
 
         val switcher = keyboardSwitcher
+        if (helium314.keyboard.keyboard.FleksyChameleon.updateCurrentPackage(this, editorInfo.packageName)) {
+            switcher.setThemeNeedsReload()
+        }
         switcher.updateKeyboardTheme(displayContext ?: this)
         val mainKeyboardView = switcher.mainKeyboardView
         

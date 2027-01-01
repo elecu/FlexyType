@@ -143,6 +143,8 @@ open class SettingsValues(
     val mFleksyInvisibleMode: Int
     val mFleksyHideSpacebar: Boolean
     val mFleksyTwoFingerLang: Boolean
+    val mFleksyTwoFingerVertical: Boolean
+    val mFleksySwipeThresholdDp: Int
     val mFleksyShowPhraseBar: Boolean
     val mGestureInputEnabled: Boolean
     val mGestureTrailEnabled: Boolean
@@ -420,6 +422,8 @@ open class SettingsValues(
         mFleksyInvisibleMode = prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE)
         mFleksyHideSpacebar = prefs.getBoolean(Settings.PREF_FLEKSY_HIDE_SPACEBAR, Defaults.PREF_FLEKSY_HIDE_SPACEBAR)
         mFleksyTwoFingerLang = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, Defaults.PREF_FLEKSY_TWO_FINGER_LANG)
+        mFleksyTwoFingerVertical = prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_VERTICAL, Defaults.PREF_FLEKSY_TWO_FINGER_VERTICAL)
+        mFleksySwipeThresholdDp = prefs.getInt(Settings.PREF_FLEKSY_SWIPE_THRESHOLD_DP, Defaults.PREF_FLEKSY_SWIPE_THRESHOLD_DP).coerceIn(14, 44)
         mFleksyShowPhraseBar = prefs.getBoolean(Settings.PREF_FLEKSY_SHOW_PHRASE_BAR, Defaults.PREF_FLEKSY_SHOW_PHRASE_BAR)
         mGestureInputEnabled = JniUtils.sHaveGestureLib && mFullKeyboardSwipe == KeyboardActionListener.SWIPE_NO_ACTION && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
         mGestureTrailEnabled = prefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL)

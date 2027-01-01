@@ -232,6 +232,8 @@ object Defaults {
     const val PREF_FLEKSY_HIDE_SPACEBAR = false
     const val PREF_FLEKSY_SIZE_PRESET = "medium"
     const val PREF_FLEKSY_TWO_FINGER_LANG = true
+    const val PREF_FLEKSY_TWO_FINGER_VERTICAL = true
+    const val PREF_FLEKSY_SWIPE_THRESHOLD_DP = 24
     const val PREF_FLEKSY_PHRASE_BANK = "[\"¡Hola!\",\"Gracias 🙌\",\"Ahora te llamo\",\"En camino\",\"👍\",\"😂\"]"
     const val PREF_FLEKSY_SHOW_PHRASE_BAR = false
     const val PREF_TOUCHPAD_SENSITIVITY = 50

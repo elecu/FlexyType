@@ -3,6 +3,7 @@ package helium314.keyboard.keyboard
 
 import android.provider.UserDictionary
 import android.widget.Toast
+import androidx.core.content.edit
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.LatinIME
@@ -12,7 +13,9 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.inputlogic.InputLogic
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
 
 /**
  * Fleksy-style gestures anywhere on the keyboard:
@@ -41,7 +44,13 @@ class FleksyGestureHandler(
         instance = this
     }
 
-    fun onSwipe(direction: Int): Boolean {
+    fun onSwipe(direction: Int, steps: Int = 1): Boolean {
+        if (steps == 2 && (direction == KeyboardActionListener.FLEKSY_UP || direction == KeyboardActionListener.FLEKSY_DOWN)) {
+            handleTwoFingerVerticalSwipe(isDown = direction == KeyboardActionListener.FLEKSY_DOWN)
+            KeyboardView.triggerFleksySwipeFlash(direction)
+            haptic()
+            return true
+        }
         val invertVertical = Settings.getValues().mFleksyInvertVertical
         val effectiveDir = when (direction) {
             KeyboardActionListener.FLEKSY_DOWN -> if (invertVertical) KeyboardActionListener.FLEKSY_UP else KeyboardActionListener.FLEKSY_DOWN
@@ -55,12 +64,69 @@ class FleksyGestureHandler(
             KeyboardActionListener.FLEKSY_UP -> swipeUp()
             else -> return false
         }
+        KeyboardView.triggerFleksySwipeFlash(effectiveDir)
         haptic()
         AudioAndHapticFeedbackManager.getInstance().performAudioFeedback(
             if (effectiveDir == KeyboardActionListener.FLEKSY_LEFT) KeyCode.DELETE else Constants.CODE_SPACE,
             helium314.keyboard.event.HapticEvent.KEY_PRESS
         )
         return true
+    }
+
+    /**
+     * Classic Fleksy 2-finger vertical gesture:
+     * Swipe down: Big -> Medium -> Small -> Minimal 30% -> Invisible 0%
+     * Swipe up:   Invisible 0% -> Minimal 30% -> Small -> Medium -> Big
+     */
+    private fun handleTwoFingerVerticalSwipe(isDown: Boolean) {
+        val prefs = latinIME.prefs()
+        val invMode = prefs.getInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Defaults.PREF_FLEKSY_INVISIBLE_MODE)
+        val size = prefs.getString(Settings.PREF_FLEKSY_SIZE_PRESET, Defaults.PREF_FLEKSY_SIZE_PRESET) ?: "medium"
+
+        val label: String = if (isDown) {
+            when {
+                invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "big" -> {
+                    Settings.applyFleksySizePreset(prefs, "medium")
+                    "Tamaño: Mediano"
+                }
+                invMode == Settings.FLEKSY_INVISIBLE_OFF && size == "medium" -> {
+                    Settings.applyFleksySizePreset(prefs, "small")
+                    "Tamaño: Pequeño"
+                }
+                invMode == Settings.FLEKSY_INVISIBLE_OFF -> {
+                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
+                    "Teclado Minimalista (30%)"
+                }
+                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
+                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_FULL) }
+                    "Teclado Invisible (0%)"
+                }
+                else -> "Teclado Invisible (0%)"
+            }
+        } else {
+            when {
+                invMode == Settings.FLEKSY_INVISIBLE_FULL -> {
+                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_MINIMAL) }
+                    "Teclado Minimalista (30%)"
+                }
+                invMode == Settings.FLEKSY_INVISIBLE_MINIMAL -> {
+                    prefs.edit { putInt(Settings.PREF_FLEKSY_INVISIBLE_MODE, Settings.FLEKSY_INVISIBLE_OFF) }
+                    "Teclado Visible"
+                }
+                size == "small" -> {
+                    Settings.applyFleksySizePreset(prefs, "medium")
+                    "Tamaño: Mediano"
+                }
+                size == "medium" -> {
+                    Settings.applyFleksySizePreset(prefs, "big")
+                    "Tamaño: Grande"
+                }
+                else -> "Tamaño: Grande"
+            }
+        }
+        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        KeyboardSwitcher.getInstance().updateKeyboardTheme(latinIME)
+        Toast.makeText(latinIME, label, Toast.LENGTH_SHORT).show()
     }
 
     private fun swipeLeft() {

@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +60,7 @@ private data class FleksyThemePreset(
 )
 
 private val FLEKSY_THEME_PRESETS = listOf(
+    FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_CHAMELEON, "Chameleon (Auto)", Color(0xFF075E55), Color(0xFF2DD4BF)),
     FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_JET_BLACK, "Jet Black", Color(0xFF000000), Color(0xFF00D2FF)),
     FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_DEEP_BLUE, "Deep Blue", Color(0xFF0A192F), Color(0xFF38BDF8)),
     FleksyThemePreset(KeyboardTheme.THEME_FLEKSY_FRESH, "Fresh", Color(0xFF0F292E), Color(0xFF2DD4BF)),
@@ -86,6 +88,12 @@ fun FleksySettingsScreen(
     }
     var twoFingerLang by remember {
         mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, Defaults.PREF_FLEKSY_TWO_FINGER_LANG))
+    }
+    var twoFingerVertical by remember {
+        mutableStateOf(prefs.getBoolean(Settings.PREF_FLEKSY_TWO_FINGER_VERTICAL, Defaults.PREF_FLEKSY_TWO_FINGER_VERTICAL))
+    }
+    var swipeThresholdDp by remember {
+        mutableIntStateOf(prefs.getInt(Settings.PREF_FLEKSY_SWIPE_THRESHOLD_DP, Defaults.PREF_FLEKSY_SWIPE_THRESHOLD_DP))
     }
     var aggressiveAutocorrect by remember {
         mutableStateOf(prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION))
@@ -161,6 +169,34 @@ fun FleksySettingsScreen(
                             prefs.edit { putBoolean(Settings.PREF_FLEKSY_TWO_FINGER_LANG, it) }
                         }
                     )
+                    FleksySwitchRow(
+                        title = "Swipe 2 dedos arriba / abajo (Tamaño e Invisible)",
+                        subtitle = "Encoge el teclado y activa modo invisible al vuelo con 2 dedos",
+                        checked = twoFingerVertical,
+                        onCheckedChange = {
+                            twoFingerVertical = it
+                            prefs.edit { putBoolean(Settings.PREF_FLEKSY_TWO_FINGER_VERTICAL, it) }
+                        }
+                    )
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(
+                            text = "Sensibilidad del swipe (${swipeThresholdDp}dp)",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Menor valor = gestos más cortos y rápidos · Mayor valor = menos falsos positivos",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Slider(
+                            value = swipeThresholdDp.toFloat(),
+                            onValueChange = { swipeThresholdDp = it.toInt() },
+                            onValueChangeFinished = {
+                                prefs.edit { putInt(Settings.PREF_FLEKSY_SWIPE_THRESHOLD_DP, swipeThresholdDp) }
+                            },
+                            valueRange = 14f..44f
+                        )
+                    }
                     FleksySwitchRow(
                         title = "Autocorrección agresiva estilo Fleksy",
                         subtitle = "Más tolerante al escribir rápido o en modo invisible",

@@ -793,7 +793,7 @@ class PointerTracker private constructor(
             val dY = y - mStartY
             val absDx = abs(dX)
             val absDy = abs(dY)
-            val thresholdPx = FLEKSY_SWIPE_THRESHOLD_DP.dpToPx(Resources.getSystem())
+            val thresholdPx = sv.mFleksySwipeThresholdDp.dpToPx(Resources.getSystem())
             if (!mFullSwipeStarted) {
                 if (max(absDx, absDy) < thresholdPx) return
                 // Reject ambiguous 45-degree diagonals slightly to avoid accidental misfires during rapid typing
@@ -807,8 +807,8 @@ class PointerTracker private constructor(
                 dismissPopupKeysPanel()
                 mCurrentKey?.let { setReleasedKeyGraphics(it, false) }
 
-                // Two-finger horizontal swipe switches language (classic Fleksy gesture)
-                if (sv.mFleksyTwoFingerLang && getActivePointerTrackerCount() >= 2 && absDx >= absDy) {
+                // Two-finger swipe gestures (horizontal = language, vertical = size / invisible mode)
+                if (getActivePointerTrackerCount() >= 2) {
                     for (tracker in sTrackers) {
                         if (tracker.mKeySwipeAllowed) {
                             tracker.mFullSwipeStarted = true
@@ -816,8 +816,14 @@ class PointerTracker private constructor(
                             tracker.mCurrentKey?.let { tracker.setReleasedKeyGraphics(it, false) }
                         }
                     }
-                    sListener.onCodeInput(KeyCode.LANGUAGE_SWITCH, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
-                    return
+                    if (absDx >= absDy && sv.mFleksyTwoFingerLang) {
+                        sListener.onCodeInput(KeyCode.LANGUAGE_SWITCH, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                        return
+                    } else if (absDy > absDx && sv.mFleksyTwoFingerVertical) {
+                        val dir = if (dY > 0) KeyboardActionListener.FLEKSY_DOWN else KeyboardActionListener.FLEKSY_UP
+                        sListener.onFleksySwipe(dir, 2)
+                        return
+                    }
                 }
 
                 val direction = if (absDx >= absDy) {
@@ -829,7 +835,7 @@ class PointerTracker private constructor(
                 sListener.onFleksySwipe(direction, 1)
             } else if (mInHorizontalSwipe) {
                 // Continuous chained swipe-left deletes additional words smoothly
-                val chainStepPx = FLEKSY_CHAIN_DELETE_STEP_DP.dpToPx(Resources.getSystem())
+                val chainStepPx = max(28, sv.mFleksySwipeThresholdDp + 18).dpToPx(Resources.getSystem())
                 if (mStartX - x >= chainStepPx) {
                     mStartX = x
                     sListener.onFleksySwipe(KeyboardActionListener.FLEKSY_LEFT, 1)
