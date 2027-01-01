@@ -226,6 +226,7 @@ class LatinIME : InputMethodService(),
             .putFloat(Settings.PREF_AUTO_CORRECT_THRESHOLD, 0.067f)
             .putInt(Settings.PREF_AUTO_CORRECT_AGGRESSIVENESS, Settings.AUTO_CORRECT_LEVEL_AGGRESSIVE)
             .putBoolean(Settings.PREF_POPUP_ON, true)
+            .putBoolean(Settings.PREF_INLINE_MATH_CALCULATION, true)
             .putString(Settings.PREF_FULL_KEYBOARD_SWIPE, "fleksy")
             .putBoolean(Settings.PREF_GESTURE_INPUT, false)
             .putString(Settings.PREF_TOOLBAR_KEYS, helium314.keyboard.latin.utils.defaultToolbarPref)

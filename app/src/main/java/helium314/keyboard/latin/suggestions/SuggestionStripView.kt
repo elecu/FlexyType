@@ -145,6 +145,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val fleksyPhraseBarContainer: HorizontalScrollView? = findViewById(R.id.fleksy_phrase_bar_container)
     private val fleksyPhraseBar: LinearLayout? = findViewById(R.id.fleksy_phrase_bar)
+    private var stripSwipeStartX = 0f
+    private var stripSwipeStartY = 0f
+    private var stripSwipeConsumed = false
+    private var fleksyTopBarPage = 0 // 0 = suggestions, 1 = hotkeys, 2 = tools/extensions
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private var toolbarRow: LinearLayout? = null
     private var missingDictPromptView: TextView? = null
@@ -1084,6 +1088,40 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onInterceptTouchEvent(motionEvent: MotionEvent): Boolean {
+        // Fleksy-style horizontal swipe on the top bar to switch between Suggestions / Hotkeys / Tools
+        when (motionEvent.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                stripSwipeStartX = motionEvent.x
+                stripSwipeStartY = motionEvent.y
+                stripSwipeConsumed = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!stripSwipeConsumed) {
+                    val dx = motionEvent.x - stripSwipeStartX
+                    val dy = motionEvent.y - stripSwipeStartY
+                    val threshold = 44.dpToPx(resources).toFloat()
+                    if (kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f) {
+                        val canChildScroll = when {
+                            toolbarContainer.isVisible -> toolbarContainer.canScrollHorizontally(if (dx > 0) -1 else 1)
+                            fleksyPhraseBarContainer?.isVisible == true -> fleksyPhraseBarContainer.canScrollHorizontally(if (dx > 0) -1 else 1)
+                            else -> false
+                        }
+                        if (!canChildScroll) {
+                            stripSwipeConsumed = true
+                            cycleFleksyTopBar(step = if (dx < 0) 1 else -1)
+                            return true
+                        }
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (stripSwipeConsumed) {
+                    stripSwipeConsumed = false
+                    return true
+                }
+            }
+        }
+
         // Disable More Suggestions if external suggestions are visible
         if (isExternalSuggestionVisible) {
             return false
@@ -1297,19 +1335,46 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         updateSplitToolbarState()
     }
 
-    private fun updateFleksyPhraseBarVisibility(hasSuggestions: Boolean) {
+    private fun cycleFleksyTopBar(step: Int) {
+        fleksyTopBarPage = (fleksyTopBarPage + step + 3) % 3
+        AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_PRESS)
+        when (fleksyTopBarPage) {
+            0 -> {
+                // Suggestions mode
+                isToolbarManuallyOpen = false
+                setToolbarVisibility(false, saveState = false)
+                fleksyPhraseBarContainer?.isVisible = false
+                suggestionsStrip.isVisible = true
+            }
+            1 -> {
+                // Hotkeys / Phrase Bank mode
+                isToolbarManuallyOpen = false
+                setToolbarVisibility(false, saveState = false)
+                showFleksyPhraseBarForce()
+            }
+            2 -> {
+                // Tools / Extensions mode (Voice, Proofread, Clipboard, Editor, Numpad...)
+                fleksyPhraseBarContainer?.isVisible = false
+                isToolbarManuallyOpen = true
+                setToolbarVisibility(true, saveState = false)
+            }
+        }
+    }
+
+    private fun showFleksyPhraseBarForce() {
         val container = fleksyPhraseBarContainer ?: return
         val bar = fleksyPhraseBar ?: return
-        val show = Settings.getValues().mFleksyShowPhraseBar && !hasSuggestions && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
-        if (!show) {
-            container.isVisible = false
-            return
-        }
         val phrases = helium314.keyboard.latin.utils.FleksyPhraseBank.getPhrases(context)
         if (phrases.isEmpty()) {
-            container.isVisible = false
+            cycleFleksyTopBar(1)
             return
         }
+        populatePhraseBar(bar, phrases)
+        suggestionsStrip.isVisible = false
+        container.isVisible = true
+    }
+
+    private fun populatePhraseBar(bar: LinearLayout, phrases: List<String>) {
         bar.removeAllViews()
         val colors = Settings.getValues().mColors
         val chipBg = colors.get(ColorType.KEY_BACKGROUND)
@@ -1344,6 +1409,27 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
             bar.addView(tv)
         }
+    }
+
+    private fun updateFleksyPhraseBarVisibility(hasSuggestions: Boolean) {
+        val container = fleksyPhraseBarContainer ?: return
+        val bar = fleksyPhraseBar ?: return
+        if (hasSuggestions) {
+            fleksyTopBarPage = 0
+            container.isVisible = false
+            return
+        }
+        val show = (Settings.getValues().mFleksyShowPhraseBar || fleksyTopBarPage == 1) && !toolbarContainer.isVisible && !isTranslateLanguageSelectorVisible
+        if (!show) {
+            container.isVisible = false
+            return
+        }
+        val phrases = helium314.keyboard.latin.utils.FleksyPhraseBank.getPhrases(context)
+        if (phrases.isEmpty()) {
+            container.isVisible = false
+            return
+        }
+        populatePhraseBar(bar, phrases)
         suggestionsStrip.isVisible = false
         container.isVisible = true
     }
