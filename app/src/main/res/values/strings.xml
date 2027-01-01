@@ -1430,7 +1430,7 @@ New dictionary:
     <string name="updates_github_sponsor_desc">Sponsor monthly or one-time via GitHub Sponsors</string>
     <string name="updates_opencollective_title">Donate on Open Collective</string>
     <string name="updates_opencollective_desc">Support our open-source development via Open Collective</string>
-    <string name="updates_community_title">Community &amp; Socials</string>
+    <string name="updates_community_title">LeanType community</string>
     <string name="updates_community_summary">Join our official channels for updates, feedback, and discussions</string>
     <string name="social_website">Website</string>
     <string name="social_telegram">Telegram</string>
@@ -2507,4 +2507,9 @@ New dictionary:
     </string-array>
     <string name="automation_broadcasts">Allow switching by other apps</string>
     <string name="automation_broadcasts_summary">Automation apps (Tasker, MacroDroid, ADB) may switch the language, layout or mode, e.g. to the clipboard. Any installed app can do this when switched on</string>
+    <string name="support_title">Support</string>
+    <string name="support_flexytype">Support FlexyType</string>
+    <string name="support_flexytype_summary">Donate to the developer of this keyboard</string>
+    <string name="support_leantype">Support LeanType</string>
+    <string name="support_leantype_summary">Donate to LeanBitLab, whose keyboard FlexyType is based on</string>
 </resources>

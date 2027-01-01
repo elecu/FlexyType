@@ -73,6 +73,7 @@ fun AboutScreen(
         SettingsWithoutKey.RESTART_IME,
         SettingsWithoutKey.LICENSE,
         SettingsWithoutKey.GITHUB,
+        SettingsWithoutKey.SPONSOR,
         SettingsWithoutKey.SAVE_LOG,
         SettingsWithoutKey.SOCIAL_LINKS,
     )
@@ -248,6 +249,24 @@ fun createAboutSettings(context: Context) = listOf(
             },
             icon = R.drawable.ic_settings_about_github
         )
+    },
+    Setting(context, SettingsWithoutKey.SPONSOR, R.string.support_title) {
+        val ctx = LocalContext.current
+        fun open(url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        Column {
+            Preference(
+                name = stringResource(R.string.support_flexytype),
+                description = stringResource(R.string.support_flexytype_summary),
+                onClick = { open(Links.SUPPORT_FLEXYTYPE) },
+                icon = R.drawable.ic_emoji_emoticons
+            )
+            Preference(
+                name = stringResource(R.string.support_leantype),
+                description = stringResource(R.string.support_leantype_summary),
+                onClick = { open(Links.SPONSOR) },
+                icon = R.drawable.ic_settings_about_github
+            )
+        }
     },
 
     Setting(context, SettingsWithoutKey.SAVE_LOG, R.string.save_log) { setting ->

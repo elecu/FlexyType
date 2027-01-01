@@ -15,6 +15,9 @@ object Links {
     // LeanBitBoard fork repo
     const val GITHUB = "https://github.com/LeanBitLab/LeanType"
     const val LICENSE = "$GITHUB/blob/main/LICENSE"
+    /** Donation page of FlexyType. */
+    const val SUPPORT_FLEXYTYPE = "https://buymeacoffee.com/cowboyedwin"
+    /** Donation page of LeanType, which FlexyType is based on. */
     const val SPONSOR = "https://github.com/sponsors/LeanBitLab?frequency=recurring"
     const val OPEN_COLLECTIVE = "https://opencollective.com/leanbitlab-org/donate/5/month"
     const val GITHUB_RELEASES_API = "https://api.github.com/repos/LeanBitLab/LeanType/releases/latest"

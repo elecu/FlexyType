@@ -108,4 +108,13 @@ class FleksySettingsScreenTest {
         icon.draw(Canvas(bitmap))
         File(folder, "icon.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    @Test fun aboutOffersToSupportBothProjects() {
+        Robolectric.setupService(LatinIME::class.java)
+        SettingsActivity.settingsContainer = SettingsContainer(rule.activity)
+        rule.setContent { MaterialTheme { Surface { helium314.keyboard.settings.screens.AboutScreen {} } } }
+        rule.onNodeWithText("Support FlexyType").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Support LeanType").performScrollTo().assertIsDisplayed()
+        screenshot("about")
+    }
 }
